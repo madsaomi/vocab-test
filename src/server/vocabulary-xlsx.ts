@@ -1,5 +1,20 @@
 import ExcelJS from "exceljs";
+import type { Cell, CellRichTextValue } from "exceljs";
 import { fromBuffer } from "yauzl";
+
+export const genericVocabularyReadError =
+  "Не удалось прочитать XLSX. Проверьте формат, ограничения файла и отсутствие макросов или внешних подключений.";
+
+export class VocabularyValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "VocabularyValidationError";
+  }
+}
+
+export function vocabularyErrorMessage(error: unknown): string {
+  return error instanceof VocabularyValidationError ? error.message : genericVocabularyReadError;
+}
 
 export const vocabularyHeaders = [
   "Level", "Unit", "Day", "Word", "Translation", "Part of Speech", "Definition",
@@ -36,7 +51,7 @@ function inspectArchive(bytes: Buffer): Promise<void> {
         if (expanded > maxExpanded || zip.entryCount > 100 || active.test(entry.fileName)
           || (entry.generalPurposeBitFlag & 1)) {
           zip.close();
-          reject(new Error("Архив превышает лимит или содержит защищённые, внешние либо активные компоненты."));
+          reject(new VocabularyValidationError("Архив превышает лимит или содержит защищённые, внешние либо активные компоненты."));
           return;
         }
         if (entry.fileName.endsWith("/")) {
@@ -58,7 +73,7 @@ function inspectArchive(bytes: Buffer): Promise<void> {
             if (actual > maxExpanded) {
               stream.destroy();
               zip.close();
-              reject(new Error("Превышен лимит распакованного файла."));
+              reject(new VocabularyValidationError("Превышен лимит распакованного файла."));
             }
           });
           stream.on("end", () => zip.readEntry());
@@ -69,13 +84,30 @@ function inspectArchive(bytes: Buffer): Promise<void> {
   });
 }
 
+function readCellText(cell: Cell): string {
+  const raw = cell.text as unknown;
+  if (typeof raw === "string") return raw;
+  if (raw && typeof raw === "object" && "richText" in raw && Array.isArray((raw as CellRichTextValue).richText)) {
+    return (raw as CellRichTextValue).richText.map((part) => part.text ?? "").join("");
+  }
+  return raw == null ? "" : String(raw);
+}
+
+function readCellValue(cell: Cell, header: Header): string {
+  if ((header === "Image" || header === "Audio") && cell.type === ExcelJS.ValueType.Hyperlink) {
+    const target = typeof cell.hyperlink === "string" ? cell.hyperlink.trim() : "";
+    if (target) return target.normalize("NFC");
+  }
+  return readCellText(cell).trim().normalize("NFC");
+}
+
 export async function readVocabulary(bytes: Buffer) {
-  if (!bytes.length || bytes.length > maxFile) throw new Error("Допустим XLSX объёмом до 2 МБ.");
+  if (!bytes.length || bytes.length > maxFile) throw new VocabularyValidationError("Допустим XLSX объёмом до 2 МБ.");
   await inspectArchive(bytes);
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(Uint8Array.from(bytes).buffer);
   const sheet = workbook.worksheets[0];
-  if (!sheet || workbook.worksheets.length !== 1) throw new Error("Поместите словарь на один лист.");
+  if (!sheet || workbook.worksheets.length !== 1) throw new VocabularyValidationError("Поместите словарь на один лист.");
 
   const columns = new Map<Header, number>();
   const errors: string[] = [];
@@ -89,7 +121,7 @@ export async function readVocabulary(bytes: Buffer) {
     if (!columns.has(header as Header)) errors.push(`Строка 1: отсутствует столбец ${header}.`);
   }
   if (errors.length) return { rows: [], errors };
-  if (sheet.rowCount > maxRows + 1) throw new Error("Файл должен содержать не более 1 000 строк данных.");
+  if (sheet.rowCount > maxRows + 1) throw new VocabularyValidationError("Файл должен содержать не более 1 000 строк данных.");
 
   const rows: VocabularyRow[] = [];
   const senses = new Map<string, number>();
@@ -112,7 +144,7 @@ export async function readVocabulary(bytes: Buffer) {
       if (cell.type === ExcelJS.ValueType.Number && !["Day", "Unit"].includes(header)) {
         rowErrors.push(`${header}: введите текст.`);
       }
-      const value = cell.text.trim().normalize("NFC");
+      const value = readCellValue(cell, header);
       if (value.length > (limits[header] ?? 1000)) rowErrors.push(`${header}: значение слишком длинное.`);
       if (required.includes(header) && !value) rowErrors.push(`${header}: обязательное поле.`);
       values.set(header, value);

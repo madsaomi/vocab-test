@@ -2,7 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { accountRoles, currentAccount, supabase } from "../../../server/supabase";
-import { readVocabulary } from "../../../server/vocabulary-xlsx";
+import { readVocabulary, vocabularyErrorMessage } from "../../../server/vocabulary-xlsx";
 import type { VocabularyRow } from "../../../server/vocabulary-xlsx";
 
 export type ImportState = {
@@ -25,8 +25,8 @@ export async function previewVocabulary(_: ImportState, form: FormData): Promise
   let parsed;
   try {
     parsed = await readVocabulary(bytes);
-  } catch {
-    return { errors: ["Не удалось прочитать XLSX. Проверьте формат, ограничения файла и отсутствие макросов или внешних подключений."] };
+  } catch (error) {
+    return { errors: [vocabularyErrorMessage(error)] };
   }
   if (parsed.errors.length) return { errors: parsed.errors, rows: parsed.rows };
 
