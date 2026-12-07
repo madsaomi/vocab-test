@@ -239,4 +239,169 @@ begin
   end if;
 end
 $$;
+
+-- SPEC §7 p.4: Mastered applies to A1, A2 and B1 words; the level comes from the word's dictionary
+-- entry. SPEC §17: until the Beginner dictionary is approved, its level is a configurable value, so
+-- an administrator maps course levels to CEFR. There is no default mapping, and an explicit CEFR wins.
+create function pg_temp.run_to_monthly(learner uuid, version uuid, sense uuid, label text,
+  started timestamptz) returns timestamptz
+language plpgsql as $$
+declare
+  due timestamptz := started + interval '2 hours';
+  steps interval[] := array['2 days', '7 days', '30 days']::interval[];
+begin
+  perform private.apply_review_outcome(learner, version, 'initial', label || '-initial',
+    started, 'correct', 'unavailable', 800);
+  for step in 1..4 loop
+    perform private.apply_review_outcome(learner, version, 'review', label || '-review-' || step,
+      due, 'correct', 'unavailable', 800);
+    if step < 4 then due := due + steps[step]; end if;
+  end loop;
+  return due;
+end
+$$;
+
+create function pg_temp.mastered_at(learner uuid, sense uuid) returns timestamptz
+language sql as $$
+  select w.mastered_at from public.learner_word_state w
+    where w.student_id = learner and w.sense_id = sense and w.next_due_at is null
+$$;
+
+-- Without a mapping, a Beginner word without CEFR keeps returning every 60 days (current behaviour).
+do $$
+declare
+  dana uuid := gen_random_uuid();
+  admin_id uuid := '00000000-0000-4000-8000-000000000005';
+  batch uuid := gen_random_uuid();
+  sense uuid := gen_random_uuid();
+  version uuid := gen_random_uuid();
+  monthly timestamptz;
+begin
+  if to_regclass('public.review_level_cefr') is not null then
+    execute 'delete from public.review_level_cefr where true';
+  end if;
+  insert into auth.users(id, email) values (dana, dana || '@example.test');
+  insert into public.profiles(id, display_name) values (dana, 'Review test D');
+  insert into public.user_roles values (dana, 'student');
+  insert into public.vocabulary_imports(id, owner_id, file_hash, rows, committed_at)
+    values (batch, admin_id, md5(batch::text) || md5(batch::text), '[]', now());
+  insert into public.word_senses(id, word_key, sense_key) values (sense, sense::text, 'primary');
+  insert into public.word_versions(id, sense_id, version, import_id, content)
+    values (version, sense, 1, batch, jsonb_build_object('level', 'Beginner', 'day', 1,
+      'word', 'lantern', 'translation', 'Учебный стимул без CEFR'));
+  monthly := pg_temp.run_to_monthly(dana, version, sense, 'dana', now() - interval '200 days');
+  perform pg_temp.expect_schedule(dana, sense, 4, '60d', monthly + interval '60 days', false);
+  perform set_config('review_test.unmapped_learner', dana::text, true);
+  perform set_config('review_test.unmapped_sense', sense::text, true);
+  perform set_config('review_test.unmapped_version', version::text, true);
+  perform set_config('review_test.unmapped_due', (monthly + interval '60 days')::text, true);
+end
+$$;
+
+-- After the administrator maps Beginner to A1, the same word masters like an A1 word.
+do $$
+declare
+  dana uuid := current_setting('review_test.unmapped_learner')::uuid;
+  dana_sense uuid := current_setting('review_test.unmapped_sense')::uuid;
+  dana_version uuid := current_setting('review_test.unmapped_version')::uuid;
+  dana_due timestamptz := current_setting('review_test.unmapped_due')::timestamptz;
+  erin uuid := gen_random_uuid();
+  admin_id uuid := '00000000-0000-4000-8000-000000000005';
+  admin_session uuid := gen_random_uuid();
+  erin_session uuid := gen_random_uuid();
+  batch uuid := gen_random_uuid();
+  senses uuid[] := array[gen_random_uuid(), gen_random_uuid(), gen_random_uuid()];
+  versions uuid[] := array[gen_random_uuid(), gen_random_uuid(), gen_random_uuid()];
+  contents jsonb[] := array[
+    '{"level": "Beginner", "day": 1, "word": "candle", "translation": "Без CEFR"}',
+    '{"level": "Beginner", "cefr": "A1", "day": 1, "word": "pillow", "translation": "CEFR A1"}',
+    '{"level": "Beginner", "cefr": "B2", "day": 1, "word": "harbour", "translation": "CEFR B2"}'
+  ]::jsonb[];
+  monthly timestamptz;
+  started timestamptz := now() - interval '200 days';
+  result jsonb;
+begin
+  insert into auth.users(id, email) values (erin, erin || '@example.test');
+  insert into public.profiles(id, display_name) values (erin, 'Review test E');
+  insert into public.user_roles values (erin, 'student');
+  insert into auth.sessions(id, user_id) values (admin_session, admin_id), (erin_session, erin);
+  insert into public.vocabulary_imports(id, owner_id, file_hash, rows, committed_at)
+    values (batch, admin_id, md5(batch::text) || md5(batch::text), '[]', now());
+  for i in 1..3 loop
+    insert into public.word_senses(id, word_key, sense_key) values (senses[i], senses[i]::text, 'primary');
+    insert into public.word_versions(id, sense_id, version, import_id, content)
+      values (versions[i], senses[i], 1, batch, contents[i]);
+  end loop;
+
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', erin, 'session_id', erin_session, 'role', 'authenticated')::text, true);
+  begin
+    perform public.update_review_level_mapping('[{"level": "Beginner", "cefr": "A1"}]');
+    raise exception 'A learner changed the level mapping';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.get_review_level_mapping();
+    raise exception 'A learner read the level mapping';
+  exception when insufficient_privilege then null;
+  end;
+
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', admin_id, 'session_id', admin_session, 'role', 'authenticated')::text, true);
+  if public.get_review_level_mapping() is distinct from '[]'::jsonb then
+    raise exception 'A level mapping exists by default: %', public.get_review_level_mapping();
+  end if;
+  begin
+    perform public.update_review_level_mapping('[{"level": "Beginner", "cefr": "D1"}]');
+    raise exception 'The level mapping accepted a value outside A1-C2';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.update_review_level_mapping(
+      '[{"level": "Beginner", "cefr": "A1"}, {"level": " beginner ", "cefr": "A2"}]');
+    raise exception 'The level mapping accepted the same level twice';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.update_review_level_mapping('[{"level": "  ", "cefr": "A1"}]');
+    raise exception 'The level mapping accepted an empty level';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.update_review_level_mapping('[{"level": " beginner ", "cefr": "a1"}]');
+  result := public.get_review_level_mapping();
+  if result is distinct from '[{"level": "beginner", "cefr": "A1"}]'::jsonb then
+    raise exception 'Unexpected stored level mapping: %', result;
+  end if;
+  if not exists (select 1 from public.audit_logs l where l.relation_name = 'review_level_cefr'
+    and l.operation = 'INSERT' and l.actor_id = admin_id) then
+    raise exception 'A level mapping change was not audited';
+  end if;
+
+  -- The mapped Beginner word (no CEFR) and an explicit A1 word master on the same path.
+  monthly := pg_temp.run_to_monthly(erin, versions[1], senses[1], 'erin-mapped', started);
+  if pg_temp.mastered_at(erin, senses[1]) is distinct from monthly then
+    raise exception 'A Beginner word mapped to A1 did not master after its monthly review';
+  end if;
+  monthly := pg_temp.run_to_monthly(erin, versions[2], senses[2], 'erin-a1', started);
+  if pg_temp.mastered_at(erin, senses[2]) is distinct from monthly then
+    raise exception 'An A1 word did not master after its monthly review';
+  end if;
+  -- An explicit CEFR on the word overrides the course-level mapping.
+  monthly := pg_temp.run_to_monthly(erin, versions[3], senses[3], 'erin-b2', started);
+  perform pg_temp.expect_schedule(erin, senses[3], 4, '60d', monthly + interval '60 days', false);
+  -- A word already returning every 60 days masters at its next successful review once mapped.
+  perform private.apply_review_outcome(dana, dana_version, 'review', 'dana-sixty',
+    dana_due, 'correct', 'unavailable', 800);
+  if pg_temp.mastered_at(dana, dana_sense) is distinct from dana_due then
+    raise exception 'A mapped Beginner word in the 60-day cycle did not master';
+  end if;
+
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', admin_id, 'session_id', admin_session, 'role', 'authenticated')::text, true);
+  perform public.update_review_level_mapping('[]');
+  if public.get_review_level_mapping() is distinct from '[]'::jsonb then
+    raise exception 'Clearing the level mapping left entries behind';
+  end if;
+end
+$$;
 rollback;

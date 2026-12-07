@@ -8,3 +8,9 @@ export const reviewFields = [
 ] as const;
 
 export type ReviewSettings = Record<(typeof reviewFields)[number]["name"], number>;
+
+export const cefrLevels = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
+export const levelMaxLength = 60;
+export const blankMappingRows = 3;
+
+export type LevelMapping = { level: string; cefr: (typeof cefrLevels)[number] }[];
