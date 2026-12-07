@@ -42,6 +42,8 @@ export function PronunciationStep({
   const [maxAttempts, setMaxAttempts] = useState(4);
   const [referenceAudio, setReferenceAudio] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // A non-final attempt is always an "issue" result; the server keeps that status (SPEC §6).
+  const [issueRecorded, setIssueRecorded] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -89,6 +91,7 @@ export function PronunciationStep({
       if (result.finalized) {
         router.refresh();
       } else {
+        setIssueRecorded(true);
         setNotice(`Попробуйте произнести слово ещё раз (попытка ${result.attempts_used} из ${result.max_attempts}).`);
       }
     } catch {
@@ -168,7 +171,7 @@ export function PronunciationStep({
     </p>
     <form action={fallbackAction}>
       <button name="step" value="unavailable" disabled={recording || submitting}>
-        Продолжить без оценки произношения
+        {issueRecorded ? "Продолжить" : "Продолжить без оценки произношения"}
       </button>
     </form>
   </>;
