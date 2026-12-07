@@ -1,0 +1,43 @@
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: .65rem 1rem;
+}
+
+.student {
+  margin-block: 1.5rem;
+  padding-block: .75rem;
+  border-top: 1px solid #d6dfe9;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: .65rem;
+}
+
+.totals div {
+  padding: .65rem .8rem;
+  background: #eef2f6;
+  border-radius: .5rem;
+}
+
+.totals dd {
+  margin: .25rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.assignments {
+  list-style: none;
+  padding: 0;
+}
+
+.assignments li {
+  padding-block: .65rem;
+  border-bottom: 1px solid #d6dfe9;
+}
+
+.overdue {
+  color: #9e360d;
+}

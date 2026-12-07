@@ -1,0 +1,23 @@
+project_id = "stanford-vocabulary"
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/confirm"]
+enable_signup = false
+jwt_expiry = 900
+
+[auth.email]
+enabled = true
+enable_confirmations = false
+
+[auth.email.template.recovery]
+subject = "Сброс пароля Stanford Vocabulary"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.invite]
+subject = "Приглашение в Stanford Vocabulary"
+content_path = "./supabase/templates/invite.html"
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]

@@ -1,0 +1,54 @@
+.subtitle {
+  margin-top: -.4rem;
+  color: #42536a;
+}
+
+.dates, .metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: .65rem 1rem;
+}
+
+.dates input {
+  width: 100%;
+}
+
+.cards {
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid #d6dfe9;
+  border-radius: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.card h2, .card h3, .card p:first-child {
+  margin-top: 0;
+}
+
+.metrics {
+  margin-block: .5rem 1rem;
+}
+
+.metrics dt {
+  color: #42536a;
+  font-size: .9rem;
+}
+
+.metrics dd {
+  margin: .15rem 0 0;
+  font-weight: 600;
+}
+
+.card > :last-child {
+  margin-bottom: 0;
+}
+
+.table {
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,32 @@
+.wordTable {
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}
+
+.card {
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid #d6dfe9;
+  border-radius: .75rem;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 1rem;
+}
+
+.card h3 {
+  margin-block: 0 .25rem;
+}
+
+.card p, .card ul {
+  margin-block: .5rem;
+}
+
+.card img, .card audio {
+  display: block;
+  max-width: 100%;
+  margin-top: .75rem;
+}
+
+.card img {
+  max-height: 18rem;
+  object-fit: contain;
+}
