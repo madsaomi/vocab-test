@@ -29,6 +29,15 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
   if (!await currentAccount(client)) redirect("/");
   const { data, error } = await client.rpc("my_assignment_study", { target: id });
   const check = `/account/assignments/${id}/check`;
+  // SPEC §5/§12: these words wait for an oral answer in another check, retake or review session.
+  if (error?.code === "55000" && error.message === "Words are being assessed elsewhere") {
+    return <>
+      <p><a href="/account">Кабинет ученика</a></p>
+      <h1>Слова для изучения</h1>
+      <p role="status">Сейчас эти слова проверяются в другом задании или в повторении. Карточки откроются,
+        когда вы ответите на них устно.</p>
+    </>;
+  }
   if (error?.code === "55000") redirect(check);
   if (error?.code === "42501") notFound();
   if (error) throw new Error("Study assignment lookup failed");

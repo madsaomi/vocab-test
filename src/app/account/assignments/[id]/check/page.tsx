@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { RATE_LIMITED_MESSAGE, RATE_LIMITED_NOTICE } from "../../../../../server/rate-limit";
 import { currentAccount, supabase } from "../../../../../server/supabase";
 import { FocusTracker } from "../focus-tracker";
 import { PronunciationStep, type PronunciationRestore } from "../pronunciation-step";
@@ -18,8 +19,11 @@ type State =
     missed: MissedWord[];
   };
 
-export default async function CheckPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CheckPage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }>;
+}) {
   const { id } = await params;
+  const rateLimited = (await searchParams).notice === RATE_LIMITED_NOTICE;
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) notFound();
   const client = await supabase(true);
   if (!(await currentAccount(client))) redirect("/");
@@ -47,6 +51,7 @@ export default async function CheckPage({ params }: { params: Promise<{ id: stri
   return <>
     <p><Link href="/account">Кабинет</Link></p>
     <h1>Проверка слов</h1>
+    {rateLimited && <p role="alert">{RATE_LIMITED_MESSAGE}</p>}
     {state.phase === "ready" && <>
       <p>Вспомните английское слово по русскому переводу.</p>
       <form action={action}><button name="step" value="start">Начать проверку</button></form>

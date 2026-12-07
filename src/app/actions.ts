@@ -8,6 +8,8 @@ export async function signIn(form: FormData) {
   const password = String(form.get("password") ?? "");
   const client = await supabase();
   const { error } = await client.auth.signInWithPassword({ email, password });
+  // Supabase Auth limits sign-in attempts ([auth.rate_limit] sign_in_sign_ups in supabase/config.toml).
+  if (error?.status === 429) redirect("/?status=rate_limited");
   if (error) redirect("/?status=login");
   if (!(await currentAccount(client))) {
     await client.auth.signOut({ scope: "local" });

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { RATE_LIMITED_MESSAGE, RATE_LIMITED_NOTICE } from "../../../../../server/rate-limit";
 import { currentAccount, supabase } from "../../../../../server/supabase";
 import { FocusTracker } from "../focus-tracker";
 import { PronunciationStep, type PronunciationRestore } from "../pronunciation-step";
@@ -28,8 +29,11 @@ type State =
   | ({ phase: "question" | "pronunciation" } & Progress)
   | ({ phase: "feedback" } & Progress & Feedback);
 
-export default async function FollowupPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function FollowupPage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }>;
+}) {
   const { id } = await params;
+  const rateLimited = (await searchParams).notice === RATE_LIMITED_NOTICE;
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) notFound();
 
   const client = await supabase(true);
@@ -57,6 +61,7 @@ export default async function FollowupPage({ params }: { params: Promise<{ id: s
   return <>
     <p><Link href="/account" prefetch={false}>Кабинет</Link></p>
     <h1>{title}</h1>
+    {rateLimited && <p role="alert">{RATE_LIMITED_MESSAGE}</p>}
     {state.phase === "result" && <>
       <h2>{state.passed ? "Задание выполнено" : "Задание пока открыто"}</h2>
       <ul>

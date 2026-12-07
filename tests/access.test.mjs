@@ -137,6 +137,14 @@ test("pronunciation assessment enforces access, retries, and preserves written v
     "-v", "ON_ERROR_STOP=1"], { input: sql });
 });
 
+for (const file of ["spec12-answer-keys.sql", "spec12-rate-limits.sql"]) {
+  test(file, async () => {
+    const sql = await readFile(new URL(file, import.meta.url));
+    execFileSync("docker", ["exec", "-i", "supabase_db_stanford-vocabulary", "psql", "-U", "postgres",
+      "-v", "ON_ERROR_STOP=1"], { input: sql });
+  });
+}
+
 test("focus telemetry deduplicates events, isolates learners, and surfaces teacher metrics", async () => {
   const sql = await readFile(new URL("./focus-telemetry.sql", import.meta.url));
   execFileSync("docker", ["exec", "-i", "supabase_db_stanford-vocabulary", "psql", "-U", "postgres",

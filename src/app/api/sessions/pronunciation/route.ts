@@ -1,15 +1,16 @@
 import {
-  getPronunciationProvider, isMockPronunciationProvider, signPronunciationAttempt,
+  getPronunciationProvider, isMockPronunciationProvider, signPronunciationAttempt, signPronunciationWordRequest,
 } from "../../../../server/pronunciation";
 import { normalizeConfidence } from "../../../../server/pronunciation-canonical";
+import { isRateLimited, rateLimitedResponse } from "../../../../server/rate-limit";
 import { currentAccount, supabase } from "../../../../server/supabase";
 
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const sessionKinds = new Set(["check", "followup", "review"]);
 const maxAudioBytes = 2 * 1024 * 1024;
 
+// SPEC §12: the context carries no spelling; the word comes only from pronunciation_expected_word.
 type QuestionContext = {
-  word: string;
   audio: string | null;
   attempts_used: number;
   max_attempts: number;
@@ -56,6 +57,7 @@ export async function POST(request: Request) {
     question,
   });
 
+  if (isRateLimited(ctxError)) return rateLimitedResponse(ctxError);
   if (ctxError?.code === "42501") return Response.json({ error: "forbidden" }, { status: 403 });
   if (ctxError?.code === "22023") return Response.json({ error: "invalid_payload" }, { status: 400 });
   if (ctxError || !ctxData) return Response.json({ error: "context_lookup_failed" }, { status: 500 });
@@ -76,12 +78,41 @@ export async function POST(request: Request) {
     if (!(audioFile instanceof File) || audioFile.size === 0 || audioFile.size > maxAudioBytes) {
       return Response.json({ error: "invalid_audio" }, { status: 400 });
     }
+    // The expected word is released only against this server's fresh signature (never sent to the browser).
+    const wordIssuedAt = Date.now();
+    const wordSignature = signPronunciationWordRequest({
+      learnerId: account.id, sessionKind, sessionId, roundNumber, question, issuedAt: wordIssuedAt,
+    });
+    if (!wordSignature) {
+      return Response.json({ error: "pronunciation_signing_not_configured" }, { status: 503 });
+    }
+    const { data: expectedWord, error: wordError } = await client.rpc("pronunciation_expected_word", {
+      session_kind: sessionKind,
+      session_id: sessionId,
+      round_number: roundNumber,
+      question,
+      signature: wordSignature,
+      issued_at: wordIssuedAt,
+    });
+    if (isRateLimited(wordError)) return rateLimitedResponse(wordError);
+    if (wordError?.code === "55000") {
+      return Response.json({ error: "pronunciation_signing_not_configured" }, { status: 503 });
+    }
+    if (wordError?.code === "42501" && wordError.message.startsWith("pronunciation_word_signature_")) {
+      return Response.json({ error: "pronunciation_signature_rejected" }, { status: 409 });
+    }
+    if (wordError?.code === "42501") return Response.json({ error: "forbidden" }, { status: 403 });
+    if (wordError?.code === "22023") return Response.json({ error: "invalid_payload" }, { status: 400 });
+    if (wordError || typeof expectedWord !== "string") {
+      return Response.json({ error: "context_lookup_failed" }, { status: 500 });
+    }
+
     const audioBytes = new Uint8Array(await audioFile.arrayBuffer());
     const hint = isMockPronunciationProvider() && typeof form.get("mock_hint") === "string"
       ? (form.get("mock_hint") as string)
       : null;
     outcome = await getPronunciationProvider().evaluate({
-      expectedWord: ctx.word,
+      expectedWord,
       audioBytes,
       mimeType: audioFile.type || "audio/webm",
       hint,
@@ -128,6 +159,7 @@ export async function POST(request: Request) {
     issued_at: issuedAt,
   });
 
+  if (isRateLimited(attemptError)) return rateLimitedResponse(attemptError);
   if (attemptError?.code === "55000") {
     return Response.json({ error: "pronunciation_signing_not_configured" }, { status: 503 });
   }

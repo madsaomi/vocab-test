@@ -1,6 +1,7 @@
 "use server";
 
 import { notFound, redirect } from "next/navigation";
+import { isRateLimited, RATE_LIMITED_NOTICE } from "../../../../../server/rate-limit";
 import { supabase } from "../../../../../server/supabase";
 
 const steps = [
@@ -24,6 +25,7 @@ export async function submitFollowupStep(id: string, round: number, question: nu
     written,
   });
   if (error?.code === "42501") notFound();
+  if (isRateLimited(error)) redirect(`/account/assignments/${id}/followup?notice=${RATE_LIMITED_NOTICE}`);
   if (error && error.code !== "55000") throw new Error("Assignment followup update failed");
   redirect(`/account/assignments/${id}/followup`);
 }

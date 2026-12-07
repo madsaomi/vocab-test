@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { RATE_LIMITED_MESSAGE, RATE_LIMITED_NOTICE } from "../../../../server/rate-limit";
 import { currentAccount, supabase } from "../../../../server/supabase";
 import { FocusTracker } from "../../assignments/[id]/focus-tracker";
 import { PronunciationStep, type PronunciationRestore } from "../../assignments/[id]/pronunciation-step";
@@ -15,8 +16,11 @@ type State =
   | ({ phase: "feedback"; answer: string; expected: string; audio: string | null; verdict: Verdict } & Progress)
   | { phase: "result"; correct: number; total: number; missed: MissedWord[] };
 
-export default async function ReviewPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ReviewPage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }>;
+}) {
   const { id } = await params;
+  const rateLimited = (await searchParams).notice === RATE_LIMITED_NOTICE;
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) notFound();
 
   const client = await supabase(true);
@@ -51,6 +55,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
     <FocusTracker sessionKind="review" sessionId={id} question={state.question} phase={state.phase} />
     <p><Link href="/account#review" prefetch={false}>Кабинет</Link></p>
     <h1>Повторение слов</h1>
+    {rateLimited && <p role="alert">{RATE_LIMITED_MESSAGE}</p>}
     <p>Слово {state.question} из {state.total}</p>
     <h2>{state.prompt}</h2>
     {state.context && <p>{state.context}</p>}

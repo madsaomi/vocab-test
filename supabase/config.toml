@@ -6,6 +6,22 @@ additional_redirect_urls = ["http://localhost:3000/auth/confirm"]
 enable_signup = false
 jwt_expiry = 900
 
+# SPEC §12: request limits of Supabase Auth, per IP address. These are the CLI defaults, written out so
+# they are visible and reviewed (before this they applied implicitly). Sign-in runs in the Next.js server
+# action, so in production the limit sees the server's address unless the forwarded client IP is trusted.
+[auth.rate_limit]
+# Emails per hour (recovery, invite); applies only with a custom SMTP server ([auth.email.smtp]).
+email_sent = 2
+sms_sent = 30
+anonymous_users = 30
+# Token refreshes per 5 minutes.
+token_refresh = 150
+# Sign-in and sign-up requests per 5 minutes (password sign-in included).
+sign_in_sign_ups = 30
+# OTP / recovery-link verifications per 5 minutes.
+token_verifications = 30
+web3 = 30
+
 [auth.email]
 enabled = true
 enable_confirmations = false

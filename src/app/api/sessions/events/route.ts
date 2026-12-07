@@ -1,3 +1,4 @@
+import { isRateLimited, rateLimitedResponse } from "../../../../server/rate-limit";
 import { currentAccount, supabase } from "../../../../server/supabase";
 
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -70,6 +71,8 @@ export async function POST(request: Request) {
     client_event_id: eventId,
   });
 
+  // Per-minute limit or the per-session cap of focus events (both P0429); the tracker ignores the answer.
+  if (isRateLimited(error)) return rateLimitedResponse(error);
   if (error?.code === "42501") return Response.json({ error: "forbidden" }, { status: 403 });
   if (error?.code === "22023") return Response.json({ error: "invalid_payload" }, { status: 400 });
   if (error) return Response.json({ error: "event_recording_failed" }, { status: 500 });

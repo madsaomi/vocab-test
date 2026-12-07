@@ -1,6 +1,9 @@
 import "server-only";
 import { createHmac } from "node:crypto";
-import { canonicalPronunciationAttempt, type SignedPronunciationAttempt } from "./pronunciation-canonical";
+import {
+  canonicalPronunciationAttempt, canonicalPronunciationWordRequest,
+  type SignedPronunciationAttempt, type SignedPronunciationWordRequest,
+} from "./pronunciation-canonical";
 
 export type PronunciationStatus = "correct" | "issue" | "unavailable";
 
@@ -89,7 +92,20 @@ export function getPronunciationProvider(): PronunciationProvider {
  * then fail closed instead of recording an unsigned result. Never log or return the secret or signature.
  */
 export function signPronunciationAttempt(attempt: SignedPronunciationAttempt): string | null {
+  return sign(canonicalPronunciationAttempt(attempt));
+}
+
+/**
+ * HMAC-SHA256 (hex) of a request for the expected word, verified by public.pronunciation_expected_word
+ * (SPEC §12: the student-callable context no longer returns the spelling). Same key and the same
+ * fail-closed rule as signPronunciationAttempt. The word it unlocks goes only to the provider.
+ */
+export function signPronunciationWordRequest(request: SignedPronunciationWordRequest): string | null {
+  return sign(canonicalPronunciationWordRequest(request));
+}
+
+function sign(payload: string): string | null {
   const secret = process.env.PRONUNCIATION_SIGNING_SECRET ?? "";
   if (secret.length < 32) return null;
-  return createHmac("sha256", secret).update(canonicalPronunciationAttempt(attempt), "utf8").digest("hex");
+  return createHmac("sha256", secret).update(payload, "utf8").digest("hex");
 }

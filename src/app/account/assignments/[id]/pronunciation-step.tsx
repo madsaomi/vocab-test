@@ -97,6 +97,10 @@ export function PronunciationStep({
         body: form,
       });
 
+      if (response.status === 429) {
+        setNotice("Слишком много попыток подряд. Подождите минуту и попробуйте снова или продолжите без оценки произношения.");
+        return;
+      }
       if (!response.ok) {
         setNotice("Не удалось оценить произношение. Вы можете продолжить без оценки произношения.");
         return;

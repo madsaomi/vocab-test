@@ -46,3 +46,30 @@ export function canonicalPronunciationAttempt(attempt: SignedPronunciationAttemp
     String(attempt.issuedAt),
   ].join("\n");
 }
+
+// Request for the expected word of one question (public.pronunciation_expected_word). Separate payload
+// with its own version tag, so an attempt signature never unlocks the word and vice versa. Must stay
+// byte-for-byte identical to private.pronunciation_word_signature
+// (supabase/migrations/20261207000900_spec12_answers_and_rate_limits.sql).
+export type SignedPronunciationWordRequest = {
+  learnerId: string;
+  sessionKind: string;
+  sessionId: string;
+  roundNumber: number;
+  question: number;
+  /** Unix epoch milliseconds. */
+  issuedAt: number;
+};
+
+export function canonicalPronunciationWordRequest(request: SignedPronunciationWordRequest): string {
+  return [
+    "pronunciation-word-v1",
+    request.learnerId.toLowerCase(),
+    request.sessionKind,
+    request.sessionId.toLowerCase(),
+    String(request.roundNumber),
+    String(request.question),
+    "expected_word",
+    String(request.issuedAt),
+  ].join("\n");
+}

@@ -5,6 +5,7 @@ const messages = {
   reset: "Если аккаунт существует, придёт письмо со ссылкой для сброса.",
   changed: "Пароль обновлён. Войдите с новым паролем.",
   link: "Ссылка недействительна или срок её действия истёк.",
+  rate_limited: "Слишком много попыток входа. Подождите несколько минут и попробуйте снова.",
 };
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ status?: string }> }) {

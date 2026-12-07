@@ -1,6 +1,7 @@
 "use server";
 
 import { notFound, redirect } from "next/navigation";
+import { isRateLimited, RATE_LIMITED_NOTICE } from "../../../../../server/rate-limit";
 import { supabase } from "../../../../../server/supabase";
 
 export async function submitCheckStep(id: string, question: number, form: FormData) {
@@ -16,6 +17,7 @@ export async function submitCheckStep(id: string, question: number, form: FormDa
     written,
   });
   if (error?.code === "42501") notFound();
+  if (isRateLimited(error)) redirect(`/account/assignments/${id}/check?notice=${RATE_LIMITED_NOTICE}`);
   if (error) throw new Error("Assignment check update failed");
   redirect(`/account/assignments/${id}/check`);
 }

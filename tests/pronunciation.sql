@@ -333,9 +333,10 @@ begin
   perform set_config('request.jwt.claims',
     jsonb_build_object('sub', bob, 'session_id', bob_session, 'role', 'authenticated')::text, true);
 
-  -- SPEC §5/§12: no reference audio before the first oral attempt; counters start at zero
+  -- SPEC §5/§12: no spelling and no reference audio before the first oral attempt; counters start at zero
+  -- (the server gets the word only from pronunciation_expected_word, see tests/spec12-answer-keys.sql)
   ctx := public.pronunciation_question_context('check', target_assignment, 0, 1);
-  if ctx->>'word' is distinct from 'apple' or ctx->>'audio' is not null
+  if ctx ? 'word' or ctx->>'audio' is not null
     or ctx->>'attempts_used' is distinct from '0' or ctx->>'max_attempts' is distinct from '4'
     or ctx->>'issue_recorded' is distinct from 'false' then
     raise exception 'Context before the first attempt must not reveal audio: %', ctx;
