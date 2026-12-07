@@ -1,4 +1,6 @@
 import "server-only";
+import { createHmac } from "node:crypto";
+import { canonicalPronunciationAttempt, type SignedPronunciationAttempt } from "./pronunciation-canonical";
 
 export type PronunciationStatus = "correct" | "issue" | "unavailable";
 
@@ -63,13 +65,31 @@ const mockProvider: PronunciationProvider = {
   },
 };
 
+// The mock lets the client choose the outcome (mock_hint), so it is refused in production builds and
+// the deployment falls back to the unconfigured provider. Note that `next start` runs with
+// NODE_ENV=production: use `next dev` to exercise the mock locally.
+export function isMockPronunciationProvider(): boolean {
+  return process.env.PRONUNCIATION_PROVIDER === "mock" && process.env.NODE_ENV !== "production";
+}
+
 export function isPronunciationConfigured(): boolean {
-  return process.env.PRONUNCIATION_PROVIDER === "mock";
+  return isMockPronunciationProvider();
 }
 
 export function getPronunciationProvider(): PronunciationProvider {
-  if (process.env.PRONUNCIATION_PROVIDER === "mock") {
+  if (isMockPronunciationProvider()) {
     return mockProvider;
   }
   return unconfiguredProvider;
+}
+
+/**
+ * HMAC-SHA256 (hex) of the attempt with PRONUNCIATION_SIGNING_SECRET, verified by
+ * public.record_pronunciation_attempt. Returns null when the secret is not configured; callers must
+ * then fail closed instead of recording an unsigned result. Never log or return the secret or signature.
+ */
+export function signPronunciationAttempt(attempt: SignedPronunciationAttempt): string | null {
+  const secret = process.env.PRONUNCIATION_SIGNING_SECRET ?? "";
+  if (secret.length < 32) return null;
+  return createHmac("sha256", secret).update(canonicalPronunciationAttempt(attempt), "utf8").digest("hex");
 }

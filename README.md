@@ -14,6 +14,7 @@ $local = npx supabase status -o json | ConvertFrom-Json
   "NEXT_PUBLIC_SUPABASE_URL=$($local.API_URL)"
   "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$($local.PUBLISHABLE_KEY)"
   "APP_ORIGIN=http://localhost:3000"
+  "PRONUNCIATION_SIGNING_SECRET=dev-only-pronunciation-signing-secret-NOT-FOR-PRODUCTION"
 ) | Set-Content .env.local
 npm run dev -- --hostname localhost
 ```
@@ -71,6 +72,21 @@ npm run dev -- --hostname localhost
 ## Оценка произношения
 
 После письменного ответа ученик может записать произношение через `POST /api/sessions/pronunciation` (провайдер настраивается через `PRONUNCIATION_PROVIDER`, по умолчанию `unconfigured`, для локальной проверки — `mock`). При замечании к произношению система проигрывает эталонное аудио (если доступно) и даёт до 3 дополнительных попыток. Если проблема сохраняется или микрофон/провайдер недоступен, письменный балл сохраняется, а преподаватель видит отметку о произношении.
+
+Результаты `correct` и `issue` принимаются базой только с подписью сервера: Next.js подписывает ответ провайдера HMAC-SHA256 ключом `PRONUNCIATION_SIGNING_SECRET`, а `record_pronunciation_attempt` проверяет подпись тем же ключом из закрытой таблицы `private.app_secrets` (подпись привязана к ученику, вопросу и номеру попытки и действует 5 минут). Отметку `unavailable` (нет микрофона, браузер не поддерживается) по-прежнему можно передать без подписи. Без ключа в окружении или в базе оценки `correct`/`issue` отклоняются (`pronunciation_signing_not_configured`). Провайдер `mock` в production-сборке (`NODE_ENV=production`, в том числе `next start`) отключён; для проверки с `mock` используйте `npm run dev`.
+
+Локально `supabase/seed.sql` записывает в базу заведомо публичный dev-ключ, тот же, что в `.env.local` из раздела «Локальный запуск». В production этот ключ использовать нельзя:
+
+1. Сгенерируйте случайный ключ (не короче 32 символов), например `openssl rand -hex 32` или `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+2. Задайте его в переменной окружения `PRONUNCIATION_SIGNING_SECRET` сервера Next.js (только серверная переменная, без префикса `NEXT_PUBLIC_`).
+3. Запишите тот же ключ в базу через SQL Editor или `psql` под ролью `postgres` (не добавляйте ключ в миграции и в git):
+
+   ```sql
+   insert into private.app_secrets (name, value) values ('pronunciation_signing_secret', '<ключ>')
+   on conflict (name) do update set value = excluded.value;
+   ```
+
+При смене ключа обновите переменную окружения и строку в таблице одновременно: пока они различаются, оценки `correct`/`issue` отклоняются.
 
 ## Уведомления родителям (Telegram)
 

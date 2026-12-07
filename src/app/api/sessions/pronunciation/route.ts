@@ -1,4 +1,7 @@
-import { getPronunciationProvider } from "../../../../server/pronunciation";
+import {
+  getPronunciationProvider, isMockPronunciationProvider, signPronunciationAttempt,
+} from "../../../../server/pronunciation";
+import { normalizeConfidence } from "../../../../server/pronunciation-canonical";
 import { currentAccount, supabase } from "../../../../server/supabase";
 
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -14,7 +17,8 @@ type QuestionContext = {
 
 export async function POST(request: Request) {
   const client = await supabase();
-  if (!(await currentAccount(client))) {
+  const account = await currentAccount(client);
+  if (!account) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
 
@@ -26,7 +30,7 @@ export async function POST(request: Request) {
   }
 
   const sessionKind = form.get("session_kind");
-  const sessionId = form.get("session_id");
+  const sessionIdRaw = form.get("session_id");
   const roundRaw = form.get("round_number");
   const questionRaw = form.get("question");
   const unavailableReasonRaw = form.get("unavailable_reason");
@@ -37,12 +41,13 @@ export async function POST(request: Request) {
 
   if (
     typeof sessionKind !== "string" || !sessionKinds.has(sessionKind)
-    || typeof sessionId !== "string" || !uuid.test(sessionId)
+    || typeof sessionIdRaw !== "string" || !uuid.test(sessionIdRaw)
     || !Number.isInteger(roundNumber) || roundNumber < 0
     || !Number.isInteger(question) || question < 1
   ) {
     return Response.json({ error: "invalid_payload" }, { status: 400 });
   }
+  const sessionId = sessionIdRaw.toLowerCase();
 
   const { data: ctxData, error: ctxError } = await client.rpc("pronunciation_question_context", {
     session_kind: sessionKind,
@@ -72,7 +77,7 @@ export async function POST(request: Request) {
       return Response.json({ error: "invalid_audio" }, { status: 400 });
     }
     const audioBytes = new Uint8Array(await audioFile.arrayBuffer());
-    const hint = process.env.PRONUNCIATION_PROVIDER === "mock" && typeof form.get("mock_hint") === "string"
+    const hint = isMockPronunciationProvider() && typeof form.get("mock_hint") === "string"
       ? (form.get("mock_hint") as string)
       : null;
     outcome = await getPronunciationProvider().evaluate({
@@ -83,18 +88,52 @@ export async function POST(request: Request) {
     });
   }
 
+  // 'correct' and 'issue' are accepted by the database only with the server's signature over this exact
+  // result, the learner and the attempt number it expects next. 'unavailable' is client-reportable.
+  const confidence = normalizeConfidence(outcome.confidence);
+  let signature: string | null = null;
+  let issuedAt: number | null = null;
+  if (outcome.status !== "unavailable") {
+    issuedAt = Date.now();
+    signature = signPronunciationAttempt({
+      learnerId: account.id,
+      sessionKind,
+      sessionId,
+      roundNumber,
+      question,
+      attemptNumber: ctx.attempts_used + 1,
+      status: outcome.status,
+      confidence,
+      reason: outcome.reason,
+      provider: outcome.provider,
+      modelVersion: outcome.modelVersion,
+      issuedAt,
+    });
+    if (!signature) {
+      return Response.json({ error: "pronunciation_signing_not_configured" }, { status: 503 });
+    }
+  }
+
   const { data: attemptData, error: attemptError } = await client.rpc("record_pronunciation_attempt", {
     session_kind: sessionKind,
     session_id: sessionId,
     round_number: roundNumber,
     question,
     status: outcome.status,
-    confidence: outcome.confidence,
+    confidence,
     reason: outcome.reason,
     provider: outcome.provider,
     model_version: outcome.modelVersion,
+    signature,
+    issued_at: issuedAt,
   });
 
+  if (attemptError?.code === "55000") {
+    return Response.json({ error: "pronunciation_signing_not_configured" }, { status: 503 });
+  }
+  if (attemptError?.code === "42501" && attemptError.message.startsWith("pronunciation_signature_")) {
+    return Response.json({ error: "pronunciation_signature_rejected" }, { status: 409 });
+  }
   if (attemptError?.code === "42501") return Response.json({ error: "forbidden" }, { status: 403 });
   if (attemptError?.code === "22023") return Response.json({ error: "invalid_payload" }, { status: 400 });
   if (attemptError) return Response.json({ error: "recording_failed" }, { status: 500 });

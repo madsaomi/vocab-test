@@ -43,3 +43,9 @@ insert into public.teacher_groups values
 
 insert into public.manager_students values
   ('00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000001');
+
+-- DEV-ONLY pronunciation signing secret (see 20261207000500_signed_pronunciation.sql). It is public and
+-- must never be used outside local development; .env.local carries the same PRONUNCIATION_SIGNING_SECRET.
+insert into private.app_secrets (name, value)
+values ('pronunciation_signing_secret', 'dev-only-pronunciation-signing-secret-NOT-FOR-PRODUCTION')
+on conflict (name) do nothing;

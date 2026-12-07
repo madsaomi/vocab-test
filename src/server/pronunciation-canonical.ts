@@ -1,0 +1,48 @@
+import "server-only";
+
+// Canonical payload of a server-assessed pronunciation attempt. It holds no secret and must stay
+// byte-for-byte identical to private.pronunciation_attempt_signature
+// (supabase/migrations/20261207000500_signed_pronunciation.sql): fields joined by "\n", free-text fields
+// hex-encoded as UTF-8 so they cannot contain the separator, confidence with exactly 3 decimals.
+
+export type SignedPronunciationAttempt = {
+  learnerId: string;
+  sessionKind: string;
+  sessionId: string;
+  roundNumber: number;
+  question: number;
+  attemptNumber: number;
+  status: string;
+  /** Already rounded to 3 decimals, see normalizeConfidence. */
+  confidence: number | null;
+  reason: string | null;
+  provider: string;
+  modelVersion: string;
+  /** Unix epoch milliseconds. */
+  issuedAt: number;
+};
+
+/** Rounds to the 3 decimals the database stores (numeric(4,3)); send this value to the RPC. */
+export function normalizeConfidence(confidence: number | null): number | null {
+  return confidence === null ? null : Number(confidence.toFixed(3));
+}
+
+const hex = (value: string) => Buffer.from(value, "utf8").toString("hex");
+
+export function canonicalPronunciationAttempt(attempt: SignedPronunciationAttempt): string {
+  return [
+    "pronunciation-attempt-v1",
+    attempt.learnerId.toLowerCase(),
+    attempt.sessionKind,
+    attempt.sessionId.toLowerCase(),
+    String(attempt.roundNumber),
+    String(attempt.question),
+    String(attempt.attemptNumber),
+    attempt.status,
+    attempt.confidence === null ? "" : attempt.confidence.toFixed(3),
+    hex(attempt.provider),
+    hex(attempt.modelVersion),
+    hex(attempt.reason ?? ""),
+    String(attempt.issuedAt),
+  ].join("\n");
+}
