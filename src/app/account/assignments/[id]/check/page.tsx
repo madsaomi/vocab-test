@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { currentAccount, supabase } from "../../../../../server/supabase";
 import { FocusTracker } from "../focus-tracker";
-import { PronunciationStep } from "../pronunciation-step";
+import { PronunciationStep, type PronunciationRestore } from "../pronunciation-step";
 import { AnswerFeedback, MissedWords, WrittenAnswer, type MissedWord, type Verdict } from "../question-controls";
 import { submitCheckStep } from "./actions";
 
@@ -31,6 +31,17 @@ export default async function CheckPage({ params }: { params: Promise<{ id: stri
   const state = data as State;
   if (state.phase === "followup_active") redirect(followupPath);
   const studyPath = `/account/assignments/${id}/study`;
+  // Restores attempts, issue state and reference audio after a reload (SPEC §8); the word is not passed on.
+  let restored: PronunciationRestore | null = null;
+  if (state.phase === "pronunciation") {
+    const { data: ctx } = await client.rpc("pronunciation_question_context", {
+      session_kind: "check", session_id: id, round_number: 0, question: state.question,
+    });
+    if (ctx) {
+      const { attempts_used, max_attempts, issue_recorded, audio } = ctx as PronunciationRestore;
+      restored = { attempts_used, max_attempts, issue_recorded, audio };
+    }
+  }
   const action = submitCheckStep.bind(null, id, "question" in state ? state.question : 0);
 
   return <>
@@ -48,7 +59,8 @@ export default async function CheckPage({ params }: { params: Promise<{ id: stri
     </>}
     {state.phase === "question" && <WrittenAnswer action={action} />}
     {state.phase === "pronunciation" && <PronunciationStep
-      sessionKind="check" sessionId={id} question={state.question} fallbackAction={action}
+      key={state.question} sessionKind="check" sessionId={id} question={state.question} fallbackAction={action}
+      restored={restored}
     />}
     {state.phase === "feedback" && <>
       <AnswerFeedback answer={state.answer} expected={state.expected} audio={state.audio} verdict={state.verdict} />

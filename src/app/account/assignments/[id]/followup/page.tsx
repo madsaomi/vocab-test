@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { currentAccount, supabase } from "../../../../../server/supabase";
 import { FocusTracker } from "../focus-tracker";
-import { PronunciationStep } from "../pronunciation-step";
+import { PronunciationStep, type PronunciationRestore } from "../pronunciation-step";
 import { AnswerFeedback, MissedWords, WrittenAnswer, type MissedWord, type Verdict } from "../question-controls";
 import { submitFollowupStep } from "./actions";
 
@@ -41,6 +41,17 @@ export default async function FollowupPage({ params }: { params: Promise<{ id: s
   const correction = state.phase === "correction_question" || state.phase === "correction_feedback";
   const title = state.phase === "result" ? "Результат проверки" : correction ? "Разбор ошибок" : "Повторная проверка";
   const round = state.phase === "result" ? state.next_round ?? 0 : state.round;
+  // Restores attempts, issue state and reference audio after a reload (SPEC §8); the word is not passed on.
+  let restored: PronunciationRestore | null = null;
+  if (state.phase === "pronunciation") {
+    const { data: ctx } = await client.rpc("pronunciation_question_context", {
+      session_kind: "followup", session_id: id, round_number: state.round, question: state.question,
+    });
+    if (ctx) {
+      const { attempts_used, max_attempts, issue_recorded, audio } = ctx as PronunciationRestore;
+      restored = { attempts_used, max_attempts, issue_recorded, audio };
+    }
+  }
   const action = submitFollowupStep.bind(null, id, round, "question" in state ? state.question : 0);
 
   return <>
@@ -90,7 +101,9 @@ export default async function FollowupPage({ params }: { params: Promise<{ id: s
     </>}
     {state.phase === "question" && <WrittenAnswer action={action} />}
     {state.phase === "pronunciation" && <PronunciationStep
+      key={`${state.round}-${state.question}`}
       sessionKind="followup" sessionId={id} roundNumber={state.round} question={state.question} fallbackAction={action}
+      restored={restored}
     />}
     {state.phase === "feedback" && <>
       <AnswerFeedback answer={state.answer} expected={state.expected} audio={state.audio} verdict={state.verdict} />

@@ -333,13 +333,28 @@ begin
   perform set_config('request.jwt.claims',
     jsonb_build_object('sub', bob, 'session_id', bob_session, 'role', 'authenticated')::text, true);
 
+  -- SPEC §5/§12: no reference audio before the first oral attempt; counters start at zero
   ctx := public.pronunciation_question_context('check', target_assignment, 0, 1);
-  if ctx->>'word' <> 'apple' or ctx->>'audio' <> 'https://example.test/apple.mp3' then
-    raise exception 'Unexpected pronunciation context: %', ctx;
+  if ctx->>'word' is distinct from 'apple' or ctx->>'audio' is not null
+    or ctx->>'attempts_used' is distinct from '0' or ctx->>'max_attempts' is distinct from '4'
+    or ctx->>'issue_recorded' is distinct from 'false' then
+    raise exception 'Context before the first attempt must not reveal audio: %', ctx;
+  end if;
+
+  -- SPEC §8: after a failed attempt the context restores counter, issue state and reference audio (page reload)
+  res := pg_temp.record_signed('check', target_assignment, 0, 1, 'issue', 0.42, 'pronunciation_issue', 'mock', 'mock-v1');
+  ctx := public.pronunciation_question_context('check', target_assignment, 0, 1);
+  if ctx->>'attempts_used' is distinct from '1' or ctx->>'max_attempts' is distinct from '4'
+    or ctx->>'issue_recorded' is distinct from 'true'
+    or ctx->>'audio' is distinct from 'https://example.test/apple.mp3' then
+    raise exception 'Context after one issue attempt should restore the step: %', ctx;
   end if;
 
   -- Question 1: 3 issue attempts stay unfinalized and return reference audio; 4th finalizes as issue without changing written verdict
-  for i in 1..3 loop
+  if res->>'finalized' <> 'false' or res->>'reference_audio' <> 'https://example.test/apple.mp3' then
+    raise exception 'Attempt 1 should not finalize: %', res;
+  end if;
+  for i in 2..3 loop
     res := pg_temp.record_signed('check', target_assignment, 0, 1, 'issue', 0.42, 'pronunciation_issue', 'mock', 'mock-v1');
     if res->>'finalized' <> 'false' or res->>'reference_audio' <> 'https://example.test/apple.mp3' then
       raise exception 'Attempt % should not finalize: %', i, res;
@@ -370,6 +385,11 @@ begin
 
   -- Advance to question 3: unavailable finalizes immediately
   update public.assignment_checks set current_question = 3 where assignment_id = target_assignment;
+  ctx := public.pronunciation_question_context('check', target_assignment, 0, 3);
+  if ctx->>'audio' is not null or ctx->>'attempts_used' is distinct from '0'
+    or ctx->>'issue_recorded' is distinct from 'false' then
+    raise exception 'Fresh Q3 context should start clean: %', ctx;
+  end if;
   res := public.record_pronunciation_attempt('check', target_assignment, 0, 3, 'unavailable', null, 'mic_denied', 'client', 'none');
   if res->>'finalized' <> 'true' or res->>'final_status' <> 'unavailable' then
     raise exception 'Unavailable should finalize immediately: %', res;

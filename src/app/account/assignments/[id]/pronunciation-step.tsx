@@ -15,12 +15,26 @@ type AttemptResponse = {
   reference_audio: string | null;
 };
 
+// Server state of the current question (public.pronunciation_question_context), so a reload restores the
+// step (SPEC §8). Never carries the word itself; audio is null before the first oral attempt (SPEC §5/§12).
+export type PronunciationRestore = {
+  attempts_used: number;
+  max_attempts: number;
+  issue_recorded: boolean;
+  audio: string | null;
+};
+
+function retryNotice(attemptsUsed: number, maxAttempts: number) {
+  return `Попробуйте произнести слово ещё раз (попытка ${attemptsUsed} из ${maxAttempts}).`;
+}
+
 type PronunciationStepProps = {
   sessionKind: SessionKind;
   sessionId: string;
   roundNumber?: number;
   question: number;
   fallbackAction: QuestionAction;
+  restored?: PronunciationRestore | null;
 };
 
 export function PronunciationStep({
@@ -29,6 +43,7 @@ export function PronunciationStep({
   roundNumber = 0,
   question,
   fallbackAction,
+  restored,
 }: PronunciationStepProps) {
   const router = useRouter();
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -38,12 +53,16 @@ export function PronunciationStep({
 
   const [recording, setRecording] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [attemptsUsed, setAttemptsUsed] = useState(0);
-  const [maxAttempts, setMaxAttempts] = useState(4);
-  const [referenceAudio, setReferenceAudio] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [attemptsUsed, setAttemptsUsed] = useState(restored?.attempts_used ?? 0);
+  const [maxAttempts, setMaxAttempts] = useState(restored?.max_attempts ?? 4);
+  const [referenceAudio, setReferenceAudio] = useState<string | null>(
+    restored && restored.attempts_used > 0 ? restored.audio : null,
+  );
+  const [notice, setNotice] = useState<string | null>(
+    restored && restored.attempts_used > 0 ? retryNotice(restored.attempts_used, restored.max_attempts) : null,
+  );
   // A non-final attempt is always an "issue" result; the server keeps that status (SPEC §6).
-  const [issueRecorded, setIssueRecorded] = useState(false);
+  const [issueRecorded, setIssueRecorded] = useState(restored?.issue_recorded ?? false);
 
   useEffect(() => {
     return () => {
@@ -92,7 +111,7 @@ export function PronunciationStep({
         router.refresh();
       } else {
         setIssueRecorded(true);
-        setNotice(`Попробуйте произнести слово ещё раз (попытка ${result.attempts_used} из ${result.max_attempts}).`);
+        setNotice(retryNotice(result.attempts_used, result.max_attempts));
       }
     } catch {
       setNotice("Ошибка сети при проверке произношения. Вы можете продолжить без оценки.");
