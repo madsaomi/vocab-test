@@ -1,5 +1,16 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+
 type QuestionAction = (form: FormData) => Promise<void>;
 export type Verdict = "correct" | "spelling" | "incorrect";
+
+const PASTE_BLOCKED_HINT = "Вставка в этом поле отключена — введите слово вручную.";
+const BLOCKED_BEFOREINPUT_TYPES = new Set([
+  "insertFromPaste",
+  "insertFromPasteAsQuotation",
+  "insertFromDrop",
+]);
 
 const feedback = {
   correct: "Верно",
@@ -8,10 +19,62 @@ const feedback = {
 };
 
 export function WrittenAnswer({ action, correction = false }: { action: QuestionAction; correction?: boolean }) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const hintId = useId();
+  const [pasteBlocked, setPasteBlocked] = useState(false);
+
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+
+    const handleBeforeInput = (event: Event) => {
+      const inputType = (event as InputEvent).inputType;
+      if (typeof inputType === "string" && BLOCKED_BEFOREINPUT_TYPES.has(inputType)) {
+        event.preventDefault();
+        setPasteBlocked(true);
+      }
+    };
+
+    input.addEventListener("beforeinput", handleBeforeInput);
+    return () => {
+      input.removeEventListener("beforeinput", handleBeforeInput);
+    };
+  }, []);
+
+  function handlePaste(event: ClipboardEvent<HTMLInputElement>) {
+    event.preventDefault();
+    setPasteBlocked(true);
+  }
+
+  function handleDrop(event: DragEvent<HTMLInputElement>) {
+    event.preventDefault();
+    setPasteBlocked(true);
+  }
+
   return <form action={action}>
-    <label>Ответ на английском
-      <input name="answer" lang="en" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={250} required />
-    </label>
+    <div>
+      <label>Ответ на английском
+        <input
+          ref={inputRef}
+          name="answer"
+          lang="en"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={250}
+          required
+          aria-describedby={pasteBlocked ? hintId : undefined}
+          onPaste={handlePaste}
+          onDrop={handleDrop}
+          onChange={() => {
+            if (pasteBlocked) setPasteBlocked(false);
+          }}
+        />
+      </label>
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {pasteBlocked && <p id={hintId} style={{ marginBlock: ".35rem 0" }}>{PASTE_BLOCKED_HINT}</p>}
+      </div>
+    </div>
     <button name="step" value={correction ? "correction_write" : "write"}>Ответить</button>
     <button name="step" value={correction ? "correction_skip" : "skip"} formNoValidate>Не знаю</button>
   </form>;

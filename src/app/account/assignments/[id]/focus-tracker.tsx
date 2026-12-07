@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { isMicPermissionPending } from "./mic-permission";
 
 type SessionKind = "check" | "followup" | "review";
 type Phase = "question" | "pronunciation" | "correction_question" | "feedback";
@@ -92,6 +93,9 @@ export function FocusTracker({
     };
 
     const startAway = (signal: "visibility_hidden" | "window_blur") => {
+      if (awayRef.current === null && isMicPermissionPending()) {
+        return;
+      }
       flushActive(false);
       if (awayRef.current === null) {
         awayRef.current = { signal, startedMs: now(), eventId: crypto.randomUUID() };

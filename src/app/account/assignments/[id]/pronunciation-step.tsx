@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { beginMicPermissionRequest, endMicPermissionRequest } from "./mic-permission";
 
 type SessionKind = "check" | "followup" | "review";
 type QuestionAction = (form: FormData) => Promise<void>;
@@ -33,6 +34,7 @@ export function PronunciationStep({
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const permissionPendingRef = useRef(false);
 
   const [recording, setRecording] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -43,6 +45,10 @@ export function PronunciationStep({
 
   useEffect(() => {
     return () => {
+      if (permissionPendingRef.current) {
+        permissionPendingRef.current = false;
+        endMicPermissionRequest(0);
+      }
       if (recorderRef.current && recorderRef.current.state !== "inactive") {
         recorderRef.current.stop();
       }
@@ -93,6 +99,7 @@ export function PronunciationStep({
   }
 
   async function startRecording() {
+    if (permissionPendingRef.current) return;
     setNotice(null);
     if (
       typeof navigator === "undefined"
@@ -104,7 +111,17 @@ export function PronunciationStep({
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      let stream: MediaStream;
+      permissionPendingRef.current = true;
+      beginMicPermissionRequest();
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } finally {
+        if (permissionPendingRef.current) {
+          permissionPendingRef.current = false;
+          endMicPermissionRequest();
+        }
+      }
       streamRef.current = stream;
       chunksRef.current = [];
       const recorder = new MediaRecorder(stream);
