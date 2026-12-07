@@ -28,6 +28,11 @@ declare
   oral_id uuid;
   oral_data jsonb;
   results jsonb;
+  alice uuid := '00000000-0000-4000-8000-000000000001';
+  large_group uuid := gen_random_uuid();
+  small_group uuid := gen_random_uuid();
+  large_assignment uuid := gen_random_uuid();
+  small_assignment uuid := gen_random_uuid();
 begin
   insert into auth.sessions(id,user_id) values (teacher_session,teacher),(manager_session,manager);
   insert into public.groups(id,name,level,starts_on,manager_id) values
@@ -124,7 +129,8 @@ begin
     raise exception 'Oral check did not start or duplicate draft was created';
   end if;
   oral_data := public.read_oral_check(oral_id);
-  if jsonb_array_length(oral_data->'items') <> 12
+  -- SPEC §9: 10–15 words; this pool has 14 unique prompts, so all of them are used.
+  if jsonb_array_length(oral_data->'items') <> 14
     or not exists(select 1 from jsonb_array_elements(oral_data->'items') i where i->>'selection' = 'weak')
     or not exists(select 1 from jsonb_array_elements(oral_data->'items') i where i->>'selection' = 'established') then
     raise exception 'Oral sample must mix weak and established words: %', oral_data;
@@ -134,9 +140,59 @@ begin
     into results from jsonb_array_elements(oral_data->'items') i;
   perform public.finish_oral_check(oral_id,results);
   oral_data := public.read_oral_checks(group_id,bob);
-  if oral_data #>> '{checks,0,correct}' is distinct from '12'
+  if oral_data #>> '{checks,0,correct}' is distinct from '14'
     or (public.teacher_group_report(group_id,today-7,today,bob) #> '{students,0}') is distinct from original_metrics then
     raise exception 'Manual result was not saved separately';
+  end if;
+
+  -- SPEC §9: a pool larger than 15 yields exactly 15 words, about half weak and half established,
+  -- without duplicates, and every position (13–15 included) can be saved.
+  insert into public.groups(id,name,level,starts_on,manager_id) values
+    (large_group,'Oral large','Fixture',today-3,manager),(small_group,'Oral small','Fixture',today-3,manager);
+  insert into public.teacher_groups(teacher_id,group_id) values (teacher,large_group),(teacher,small_group);
+  insert into public.enrollments(group_id,student_id,enrolled_on) values
+    (large_group,alice,today-3),(small_group,alice,today-3);
+  insert into public.assignments(id,student_id,group_id,assigned_on,study_day,deadline_at,completed_at) values
+    (large_assignment,alice,large_group,today-2,1,(today-1)::timestamp at time zone 'Asia/Tashkent',checked),
+    (small_assignment,alice,small_group,today-2,1,(today-1)::timestamp at time zone 'Asia/Tashkent',null);
+  insert into public.assignment_checks(assignment_id,current_question,started_at,finished_at)
+    values (large_assignment,20,checked,checked + interval '30 minutes');
+  for i in 1..23 loop
+    insert into public.word_senses(word_key,sense_key) values (large_group || '-' || i, 'fixture') returning id into sense;
+    insert into public.word_versions(sense_id,version,import_id,content)
+      values (sense,1,batch,jsonb_build_object('word','oralword' || i,'translation','Устный стимул ' || i,
+        'unit','Unit 1','level','Fixture','day',1)) returning id into version_id;
+    if i <= 20 then
+      insert into public.assignment_items(assignment_id,position,word_version_id) values (large_assignment,i,version_id);
+      insert into public.assignment_check_questions(
+        assignment_id,question,item_position,raw_answer,normalized_answer,verdict,answered_at,
+        pronunciation_status,pronunciation_recorded_at
+      ) values (large_assignment,i,i,'input','input',case when i <= 10 then 'incorrect' else 'correct' end,
+        checked,'unavailable',checked);
+    else
+      insert into public.assignment_items(assignment_id,position,word_version_id) values (small_assignment,i-20,version_id);
+    end if;
+  end loop;
+
+  oral_id := public.start_oral_check(large_group,alice);
+  oral_data := public.read_oral_check(oral_id);
+  if jsonb_array_length(oral_data->'items') <> 15
+    or (select count(distinct i->>'word_version_id') from jsonb_array_elements(oral_data->'items') i) <> 15
+    or (select count(*) from jsonb_array_elements(oral_data->'items') i where i->>'selection' = 'weak') < 7
+    or (select count(*) from jsonb_array_elements(oral_data->'items') i where i->>'selection' = 'established') < 7 then
+    raise exception 'Oral sample must hold 15 words split about half weak, half established: %', oral_data;
+  end if;
+  select jsonb_agg(jsonb_build_object('position', i->'position', 'result', 'correct'))
+    into results from jsonb_array_elements(oral_data->'items') i;
+  perform public.finish_oral_check(oral_id,results);
+  if public.read_oral_checks(large_group,alice) #>> '{checks,0,correct}' is distinct from '15' then
+    raise exception 'A 15-word oral check could not be saved';
+  end if;
+
+  -- SPEC §9 does not cover a pool below 10: the check is still generated from every available word.
+  oral_id := public.start_oral_check(small_group,alice);
+  if oral_id is null or jsonb_array_length(public.read_oral_check(oral_id)->'items') <> 3 then
+    raise exception 'A pool smaller than 10 words must still produce a check with all of them';
   end if;
 
   perform set_config('request.jwt.claims',

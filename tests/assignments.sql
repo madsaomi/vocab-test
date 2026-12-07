@@ -10,6 +10,7 @@ declare
   batch uuid;
   sense uuid;
   original uuid;
+  big_group uuid := gen_random_uuid();
 begin
   insert into public.groups(id,name,level,starts_on) values
     (first_group,'A','SQL fixture','2099-01-01'),(second_group,'B','SQL fixture','2099-01-02');
@@ -39,6 +40,23 @@ begin
      not exists(select 1 from public.assignment_items i join public.assignments a on a.id=i.assignment_id
        where a.group_id=first_group and a.study_day=2 and i.word_version_id=original) then
     raise exception 'Assignment snapshot changed';
+  end if;
+
+  -- SPEC §5: the check covers the actual set of the assignment. A dictionary Day larger than
+  -- words_per_day (default 10) must be issued whole, not skipped silently.
+  insert into public.groups(id,name,level,starts_on) values (big_group,'C','SQL fixture big day','2099-01-05');
+  insert into public.enrollments(group_id,student_id,enrolled_on) values (big_group,alice,'2099-01-05');
+  for word_number in 1..11 loop
+    insert into public.word_senses(word_key,sense_key) values ('fixture-big-'||word_number,'one') returning id into sense;
+    insert into public.word_versions(sense_id,version,import_id,content) values
+      (sense,1,batch,jsonb_build_object('level','SQL fixture big day','day',1,
+        'word','big'||word_number,'translation','большой '||word_number));
+  end loop;
+  perform private.issue_assignments(alice,'2099-01-05');
+  if (select count(*) from public.assignments where group_id=big_group and study_day=1) <> 1 or
+     (select count(*) from public.assignment_items i join public.assignments a on a.id=i.assignment_id
+       where a.group_id=big_group and a.study_day=1) <> 11 then
+    raise exception 'Day larger than words_per_day was not issued with its whole set';
   end if;
 end
 $$;
