@@ -149,6 +149,12 @@ test("parent notifications link private Telegram chats and build deduplicated da
     "-v", "ON_ERROR_STOP=1"], { input: sql });
 });
 
+test("calendar edits keep issued assignments and continue numbering from the last issued day", async () => {
+  const sql = await readFile(new URL("./calendar.sql", import.meta.url));
+  execFileSync("docker", ["exec", "-i", "supabase_db_stanford-vocabulary", "psql", "-U", "postgres",
+    "-v", "ON_ERROR_STOP=1"], { input: sql });
+});
+
 test("group administration validates roles, creates groups through the form and updates access", async () => {
   const groupId = "10000000-0000-4000-8000-000000000099";
   const path = "/admin/groups";
