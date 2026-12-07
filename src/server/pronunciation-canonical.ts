@@ -1,5 +1,5 @@
-import "server-only";
-
+// No "server-only" guard on purpose: this module holds no secret and tests import it in plain Node
+// (tests/pronunciation-signature.test.mjs). The key and signing live in ./pronunciation.ts (server-only).
 // Canonical payload of a server-assessed pronunciation attempt. It holds no secret and must stay
 // byte-for-byte identical to private.pronunciation_attempt_signature
 // (supabase/migrations/20261207000500_signed_pronunciation.sql): fields joined by "\n", free-text fields
