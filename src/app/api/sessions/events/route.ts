@@ -12,7 +12,7 @@ function validTimestamp(value: unknown): number | null {
 }
 
 export async function POST(request: Request) {
-  const client = await supabase(true);
+  const client = await supabase();
   if (!(await currentAccount(client))) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }

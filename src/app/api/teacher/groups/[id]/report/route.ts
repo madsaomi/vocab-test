@@ -1,4 +1,5 @@
 import { currentAccount, supabase } from "../../../../../../server/supabase";
+import { defaultStart, isDate } from "../../../../../teacher/report";
 
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -12,9 +13,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   if (!await currentAccount(client)) return Response.json({ error: "unauthorized" }, { status: 401 });
   const { id } = await context.params;
   const query = new URL(request.url).searchParams;
-  const now = new Date();
-  const from = query.get("from") || tashkentDate.format(new Date(now.getTime() - 29 * 86400000));
-  const to = query.get("to") || tashkentDate.format(now);
+  const to = query.get("to") || tashkentDate.format(new Date());
+  const from = query.get("from") || (isDate(to) ? defaultStart(to) : to);
   const learner = query.get("learner") || null;
   const status = query.get("status") || null;
   if (!uuid.test(id) || !datePattern.test(from) || !datePattern.test(to) || from > to

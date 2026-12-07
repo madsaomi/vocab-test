@@ -14,13 +14,13 @@ const tashkentDateTime = new Intl.DateTimeFormat("ru-RU", {
   timeZone: "Asia/Tashkent", dateStyle: "short", timeStyle: "short",
 });
 
-function isDate(value: unknown): value is string {
+export function isDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
   const parsed = new Date(value);
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-function defaultStart(end: string) {
+export function defaultStart(end: string) {
   const date = new Date(end);
   date.setUTCDate(date.getUTCDate() - 29);
   const from = date.toISOString().slice(0, 10);

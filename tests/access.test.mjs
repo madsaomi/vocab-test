@@ -125,6 +125,30 @@ test("spaced review schedules by learner, preserves history, and leaves excess w
   assert.equal((await student.api(`/account/review/${unknown}`, { redirect: "manual" })).status, 404);
 });
 
+test("staff reports aggregate accuracy, isolate scope, and store oral checks separately", async () => {
+  const sql = await readFile(new URL("./staff-reports.sql", import.meta.url));
+  execFileSync("docker", ["exec", "-i", "supabase_db_stanford-vocabulary", "psql", "-U", "postgres",
+    "-v", "ON_ERROR_STOP=1"], { input: sql });
+});
+
+test("pronunciation assessment enforces access, retries, and preserves written verdicts", async () => {
+  const sql = await readFile(new URL("./pronunciation.sql", import.meta.url));
+  execFileSync("docker", ["exec", "-i", "supabase_db_stanford-vocabulary", "psql", "-U", "postgres",
+    "-v", "ON_ERROR_STOP=1"], { input: sql });
+});
+
+test("focus telemetry deduplicates events, isolates learners, and surfaces teacher metrics", async () => {
+  const sql = await readFile(new URL("./focus-telemetry.sql", import.meta.url));
+  execFileSync("docker", ["exec", "-i", "supabase_db_stanford-vocabulary", "psql", "-U", "postgres",
+    "-v", "ON_ERROR_STOP=1"], { input: sql });
+});
+
+test("parent notifications link private Telegram chats and build deduplicated daily summaries", async () => {
+  const sql = await readFile(new URL("./parent-notifications.sql", import.meta.url));
+  execFileSync("docker", ["exec", "-i", "supabase_db_stanford-vocabulary", "psql", "-U", "postgres",
+    "-v", "ON_ERROR_STOP=1"], { input: sql });
+});
+
 test("group administration validates roles, creates groups through the form and updates access", async () => {
   const groupId = "10000000-0000-4000-8000-000000000099";
   const path = "/admin/groups";
