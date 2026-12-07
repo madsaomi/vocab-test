@@ -21,6 +21,8 @@ do $$
 declare
   alice uuid := gen_random_uuid();
   bob uuid := gen_random_uuid();
+  carol uuid := gen_random_uuid();
+  successes integer;
   admin_id uuid := '00000000-0000-4000-8000-000000000005';
   batch uuid := gen_random_uuid();
   senses uuid[] := array[gen_random_uuid(), gen_random_uuid(), gen_random_uuid()];
@@ -121,6 +123,48 @@ begin
       and h.source_key = 'lapse-wrong' and h.verdict = 'incorrect' and h.response_ms = 850
       and h.interval_key = '7d' and h.due_before = current_due and h.due_after = current_due + interval '150 minutes') then
     raise exception 'A duplicate outcome changed the schedule or overwrote its history';
+  end if;
+
+  -- SPEC §5, §7 p.3: a retake answer comes after the correct answer was shown in the correction round.
+  -- It is never an independent success, never advances the stage, and a corrected lapse returns
+  -- a short interval after that correction rather than after the original wrong answer.
+  insert into auth.users(id, email) values (carol, carol || '@example.test');
+  insert into public.profiles(id, display_name) values (carol, 'Review test C');
+  insert into public.user_roles values (carol, 'student');
+  perform private.apply_review_outcome(carol, versions[2], 'initial', 'carol-known',
+    checked, 'correct', 'unavailable', null);
+  perform private.apply_review_outcome(carol, versions[2], 'review', 'carol-known-2h',
+    checked + interval '2 hours', 'correct', 'unavailable', 600);
+  perform private.apply_review_outcome(carol, versions[2], 'review', 'carol-known-2d',
+    checked + interval '2 days 2 hours', 'correct', 'unavailable', 600);
+  current_due := checked + interval '9 days 2 hours';
+  perform pg_temp.expect_schedule(carol, senses[2], 2, '7d', current_due, false);
+  select w.independent_successes into successes from public.learner_word_state w
+    where w.student_id = carol and w.sense_id = senses[2];
+  perform private.apply_review_outcome(carol, versions[2], 'initial', 'carol-reassigned',
+    current_due, 'incorrect', 'unavailable', null);
+  perform pg_temp.expect_schedule(carol, senses[2], 1, '2h', current_due + interval '2 hours', true);
+  perform private.apply_review_outcome(carol, versions[2], 'retake', 'carol-reassigned:1:1',
+    current_due + interval '40 minutes', 'correct', 'unavailable', null);
+  perform pg_temp.expect_schedule(carol, senses[2], 1, '2h', current_due + interval '160 minutes', true);
+  if (select w.independent_successes from public.learner_word_state w
+    where w.student_id = carol and w.sense_id = senses[2]) is distinct from successes then
+    raise exception 'A corrected retake answer counted as an independent success';
+  end if;
+  perform private.apply_review_outcome(carol, versions[2], 'review', 'carol-remedy',
+    current_due + interval '160 minutes', 'correct', 'unavailable', 600);
+  perform pg_temp.expect_schedule(carol, senses[2], 1, '2d', current_due + interval '2 days 160 minutes', false);
+
+  perform private.apply_review_outcome(carol, versions[3], 'initial', 'carol-new',
+    checked, 'correct', 'unavailable', null);
+  perform private.apply_review_outcome(carol, versions[3], 'retake', 'carol-new:1:2',
+    checked + interval '30 minutes', 'correct', 'unavailable', null);
+  perform private.apply_review_outcome(carol, versions[3], 'retake', 'carol-new:2:2',
+    checked + interval '50 minutes', 'spelling', 'unavailable', null);
+  perform pg_temp.expect_schedule(carol, senses[3], 0, '2h', checked + interval '170 minutes', true);
+  if (select w.independent_successes from public.learner_word_state w
+    where w.student_id = carol and w.sense_id = senses[3]) is distinct from 1 then
+    raise exception 'Retake answers changed the count of independent successes';
   end if;
 
   -- Bob has one weak and one strong due word and a third word due in the future.
