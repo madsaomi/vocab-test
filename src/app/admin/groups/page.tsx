@@ -47,13 +47,13 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
     <section className="flex flex-col gap-3">
       <SectionTitle>Все группы</SectionTitle>
-      {groups.data.length ? <ul className="flex flex-col gap-2">
+      {groups.data.length ? <ul className="flex flex-col divide-y overflow-hidden rounded-2xl border bg-card">
         {groups.data.map((item) => <li key={item.id} className={cn(
-          "flex flex-col gap-2 rounded-xl border bg-card p-4",
-          item.id === group?.id && "border-primary/40 ring-2 ring-primary/15",
+          "flex flex-col gap-2 border-l-4 border-l-transparent px-5 py-4",
+          item.id === group?.id && "border-l-primary bg-muted/50",
         )}>
           <div className="flex flex-col">
-            <span className="font-semibold">{item.name}</span>
+            <span className="font-display text-lg font-semibold tracking-tight">{item.name}</span>
             <span className="text-sm text-muted-foreground">{item.level} · Старт <time dateTime={item.starts_on}>{item.starts_on.split("-").reverse().join(".")}</time></span>
           </div>
           <div className="flex flex-wrap gap-2">

@@ -62,7 +62,7 @@ export function WrittenAnswer({ action, correction = false }: { action: Question
         <Input
           id={inputId}
           ref={inputRef}
-          className="h-14 text-lg"
+          className="h-16 rounded-2xl px-5 text-2xl"
           name="answer"
           lang="en"
           autoComplete="off"
@@ -81,7 +81,7 @@ export function WrittenAnswer({ action, correction = false }: { action: Question
         {pasteBlocked && <p id={hintId} className="text-sm text-warning-foreground dark:text-warning">{PASTE_BLOCKED_HINT}</p>}
       </div>
     </div>
-    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <div className="action-dock flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <Button name="step" value={correction ? "correction_skip" : "skip"} formNoValidate variant="outline">Не знаю</Button>
       <Button name="step" value={correction ? "correction_write" : "write"} className="sm:min-w-36">Ответить</Button>
     </div>
@@ -96,9 +96,9 @@ export function PronunciationUnavailable({ action }: { action: QuestionAction })
 }
 
 const verdictStyles = {
-  correct: { icon: CircleCheckIcon, className: "border-success/30 bg-success/8 text-success" },
+  correct: { icon: CircleCheckIcon, className: "border-success/30 bg-success/10 text-success" },
   spelling: { icon: CircleAlertIcon, className: "border-warning/40 bg-warning/10 text-warning-foreground dark:text-warning" },
-  incorrect: { icon: CircleXIcon, className: "border-destructive/30 bg-destructive/5 text-destructive" },
+  incorrect: { icon: CircleXIcon, className: "border-destructive/30 bg-destructive/10 text-destructive" },
 };
 
 export function AnswerFeedback({ answer, expected, audio, verdict }: {
@@ -110,17 +110,17 @@ export function AnswerFeedback({ answer, expected, audio, verdict }: {
   const style = verdict ? verdictStyles[verdict] : null;
   const Icon = style?.icon;
   return <div className="flex flex-col gap-4">
-    {verdict && style && Icon && <h3 className={cn("flex items-center gap-2 rounded-xl border px-4 py-3 text-lg font-semibold", style.className)}>
-      <Icon className="size-5 shrink-0" aria-hidden="true" />{feedback[verdict]}
+    {verdict && style && Icon && <h3 className={cn("flex items-center gap-3 rounded-2xl border px-4 py-3 text-lg font-semibold animate-in fade-in zoom-in-95 duration-300", style.className)}>
+      <Icon className="size-6 shrink-0" aria-hidden="true" />{feedback[verdict]}
     </h3>}
-    <dl className="grid gap-3 sm:grid-cols-2">
-      <div className="flex flex-col gap-1 rounded-xl bg-muted/60 p-4">
+    <dl className="grid divide-y rounded-2xl border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+      <div className="flex flex-col gap-1 p-4">
         <dt className="text-sm text-muted-foreground">Ваш ответ</dt>
-        <dd lang="en" className="text-lg font-medium break-words">{answer || "—"}</dd>
+        <dd lang="en" className="text-xl break-words">{answer || "—"}</dd>
       </div>
-      <div className="flex flex-col gap-1 rounded-xl bg-secondary/70 p-4">
+      <div className="flex flex-col gap-1 p-4">
         <dt className="text-sm text-muted-foreground">Правильное написание</dt>
-        <dd lang="en" className="text-lg font-semibold break-words">{expected}</dd>
+        <dd lang="en" className="font-display text-2xl font-semibold break-words">{expected}</dd>
       </div>
     </dl>
     {audio?.startsWith("https://") && <audio controls preload="none" src={audio} aria-label="Эталонное произношение" className="w-full" />}
@@ -133,10 +133,10 @@ export function MissedWords({ words }: { words: MissedWord[] }) {
   if (words.length === 0) return null;
   return <div className="flex flex-col gap-3">
     <h3 className="font-semibold">Слова для разбора</h3>
-    <ul className="divide-y rounded-xl border bg-card">
+    <ul className="divide-y rounded-2xl border bg-card">
       {words.map(({ prompt, expected }, index) => <li key={`${prompt}-${index}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
         <span>{prompt}</span>
-        <span lang="en" className="font-semibold">{expected}</span>
+        <span lang="en" className="font-display text-lg font-semibold">{expected}</span>
       </li>)}
     </ul>
   </div>;

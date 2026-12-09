@@ -1,9 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { currentAccount, supabase } from "../../../../../server/supabase";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Notice, Page, PageHeader, SectionTitle } from "@/components/app/page";
 
@@ -57,7 +55,7 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
     />
     <section aria-labelledby="word-list-title" className="flex flex-col gap-3">
       <SectionTitle><span id="word-list-title">Список слов</span></SectionTitle>
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="overflow-hidden rounded-2xl border bg-card">
         <Table className="table-fixed">
           <TableHeader>
             <TableRow>
@@ -67,7 +65,7 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
           </TableHeader>
           <TableBody>{assignment.words.map((item) => <TableRow key={item.position}>
             <TableCell lang="en" className="px-4 py-3 whitespace-normal break-words">
-              <a href={`#word-${item.position}`} className="font-medium text-primary underline-offset-4 hover:underline">{item.word}</a>
+              <a href={`#word-${item.position}`} className="font-display text-lg font-semibold text-primary underline-offset-4 hover:underline">{item.word}</a>
             </TableCell>
             <TableCell className="px-4 py-3 whitespace-normal break-words">{item.translation}</TableCell>
           </TableRow>)}</TableBody>
@@ -77,16 +75,16 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
     <section aria-labelledby="cards-title" className="flex flex-col gap-3">
       <SectionTitle><span id="cards-title">Карточки</span></SectionTitle>
       <div className="flex flex-col gap-4">
-        {assignment.words.map((item) => <Card id={`word-${item.position}`} key={item.position} className="gap-4 py-5">
-          <CardContent className="flex flex-col gap-4 px-5">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="flex min-w-0 flex-col gap-1">
-                <h3 lang="en" className="text-2xl font-semibold tracking-tight break-words">{item.word}</h3>
-                <p className="text-lg text-muted-foreground">{item.translation}</p>
-              </div>
-              {item.part_of_speech && <Badge variant="secondary" lang="en">
-                <span className="sr-only">Часть речи: </span>{item.part_of_speech}
-              </Badge>}
+        {assignment.words.map((item) => <article id={`word-${item.position}`} key={item.position} className="flex flex-col gap-4 rounded-2xl border bg-card p-5 sm:p-6">
+            {/* Set like a dictionary entry: headword, part of speech in italics, then the translation. */}
+            <div className="flex min-w-0 flex-col gap-1">
+              <h3 lang="en" className="flex flex-wrap items-baseline gap-x-3 break-words">
+                <span className="font-display text-3xl font-semibold tracking-tight">{item.word}</span>
+                {item.part_of_speech && <span className="text-base font-normal text-muted-foreground italic">
+                  <span className="sr-only">Часть речи: </span>{item.part_of_speech}
+                </span>}
+              </h3>
+              <p className="text-lg">{item.translation}</p>
             </div>
             {item.definition && <p lang="en" className="text-pretty">{item.definition}</p>}
             {(item.example_1 || item.example_2) && <ul lang="en" className="flex flex-col gap-2 border-l-2 border-accent-foreground/30 pl-4 text-muted-foreground italic">
@@ -101,8 +99,7 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
               className="max-h-72 w-full rounded-lg bg-muted object-contain"
             />}
             {item.audio && <audio aria-label={`Произношение слова «${item.word}»`} src={item.audio} controls preload="none" className="w-full" />}
-          </CardContent>
-        </Card>)}
+        </article>)}
       </div>
     </section>
     <Link href={check} prefetch={false} className={buttonVariants({ size: "lg", className: "w-full sm:w-fit sm:self-end" })}>Перейти к проверке</Link>

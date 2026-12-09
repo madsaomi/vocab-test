@@ -5,10 +5,9 @@ import {
   assignmentStatuses, dateLabel, durationLabel, ratio, reportFilters, reportSearch, timeLabel, uuid, type ReportQuery,
 } from "../../../../report";
 import styles from "../../../../report.module.css";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { EmptyState, Notice, Page, PageHeader } from "@/components/app/page";
+import { EmptyState, Notice, Page, PageHeader, StatusText } from "@/components/app/page";
 
 const sourceLabels = {
   initial: "Первая проверка",
@@ -113,7 +112,7 @@ export default async function TeacherStudentPage({ params, searchParams }: {
       {report.assignments.length === 0 && <EmptyState>Заданий по выбранным фильтрам нет.</EmptyState>}
       <ul className={styles.cards}>{report.assignments.map((assignment) => <li className={styles.card} key={assignment.id}>
         <h3>День {assignment.study_day} · <time dateTime={assignment.date}>{dateLabel(assignment.date)}</time></h3>
-        <Badge variant={assignment.status === "overdue" ? "destructive" : assignment.status === "completed" ? "success" : "secondary"}>{assignmentStatuses[assignment.status]}</Badge>
+        <StatusText tone={assignment.status === "overdue" ? "danger" : assignment.status === "completed" ? "success" : "neutral"}>{assignmentStatuses[assignment.status]}</StatusText>
         <dl className={styles.metrics}>
           <div><dt>Срок</dt><dd><time dateTime={assignment.deadline_at}>{timeLabel(assignment.deadline_at)}</time></dd></div>
           {assignment.completed_at && <div>
@@ -142,7 +141,7 @@ export default async function TeacherStudentPage({ params, searchParams }: {
     <section className={styles.section}>
       <h2>Ближайшие повторения</h2>
       {report.future_reviews.length > 0
-        ? <div className="overflow-hidden rounded-xl border bg-card"><Table className="table-fixed">
+        ? <div className="overflow-hidden rounded-2xl border bg-card"><Table className="table-fixed">
           <TableHeader><TableRow><TableHead scope="col" className="px-4">Слово</TableHead><TableHead scope="col" className="px-4">Запланировано</TableHead></TableRow></TableHeader>
           <TableBody>{report.future_reviews.map((review, index) => <TableRow key={`${review.word}-${review.due_at}-${index}`}>
             <TableCell className="px-4 whitespace-normal break-words"><span lang="en" className="font-medium">{review.word}</span> — {review.translation}</TableCell>

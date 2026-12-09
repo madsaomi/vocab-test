@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { BookOpenIcon, CalendarClockIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { EmptyState, SectionTitle } from "@/components/app/page";
+import { SectionTitle, StatusText } from "@/components/app/page";
 import { cn } from "@/lib/utils";
+import { ProgressTile, ReviewTile, tile, type ReviewOverview } from "./review/overview";
 
 type Assignment = {
   id: string; date: string; day: number; group: string;
@@ -18,6 +17,8 @@ const followupLabels = {
   result: "Посмотреть результат повторной проверки",
 };
 
+const longDate = new Intl.DateTimeFormat("ru-RU", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
 function wordCount(count: number) {
   const mod10 = count % 10;
   const mod100 = count % 100;
@@ -26,48 +27,111 @@ function wordCount(count: number) {
   return `${count} слов`;
 }
 
-function AssignmentCard({ item, overdue }: { item: Assignment; overdue: boolean }) {
+function actions(item: Assignment) {
   const path = `/account/assignments/${item.id}`;
-  const primary = item.assessment_finished
-    ? { href: `${path}/followup`, label: item.followup_state ? followupLabels[item.followup_state] : "Разобрать ошибки" }
-    : { href: `${path}/check`, label: item.assessment_started ? "Продолжить проверку" : "Начать проверку" };
-  return <li className="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-    <div className="flex min-w-0 items-start gap-3">
-      <span aria-hidden="true" className={cn(
-        "grid size-11 shrink-0 place-items-center rounded-lg",
-        overdue ? "bg-destructive/10 text-destructive" : "bg-secondary text-secondary-foreground",
-      )}>
-        {overdue ? <CalendarClockIcon className="size-5" /> : <BookOpenIcon className="size-5" />}
-      </span>
+  return {
+    study: item.assessment_started ? null : `${path}/study`,
+    primary: item.assessment_finished
+      ? { href: `${path}/followup`, label: item.followup_state ? followupLabels[item.followup_state] : "Разобрать ошибки" }
+      : { href: `${path}/check`, label: item.assessment_started ? "Продолжить проверку" : "Начать проверку" },
+  };
+}
+
+/** The main tile: today's date and today's new words, with the study and check actions (SPEC §4). */
+function TodayTile({ today, items }: { today: string; items: Assignment[] }) {
+  const date = longDate.format(new Date(`${today}T00:00:00Z`));
+  return <section aria-labelledby="today-title" className="flex flex-col gap-5 rounded-3xl bg-primary p-6 text-primary-foreground sm:col-span-2 sm:p-8 lg:row-span-2">
+    <div className="flex flex-col gap-1">
+      <h2 id="today-title" className="text-sm font-medium text-primary-foreground/70">Сегодня</h2>
+      <p className="font-display text-2xl font-semibold tracking-tight first-letter:uppercase sm:text-3xl">
+        <time dateTime={today}>{date}</time>
+      </p>
+    </div>
+    {items.length === 0
+      ? <p className="mt-auto max-w-sm text-primary-foreground/80">Новых слов сегодня нет. Хорошее время повторить слова и закрыть долги.</p>
+      : <ul className="mt-auto flex flex-col divide-y divide-primary-foreground/15">
+        {items.map((item) => {
+          const { study, primary } = actions(item);
+          return <li key={item.id} className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0">
+            <div className="flex items-end justify-between gap-4">
+              <p className="flex flex-col">
+                <span className="text-sm text-primary-foreground/70">День {item.day} · {item.group}</span>
+                <span className="font-display text-5xl font-semibold tracking-tight sm:text-6xl">{wordCount(item.word_count)}</span>
+              </p>
+              {item.assessment_finished && <span className="flex items-center gap-2 pb-2 text-sm font-medium">
+                <span aria-hidden="true" className="size-2 rounded-full bg-success" />Проверка пройдена
+              </span>}
+            </div>
+            <div className="flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
+              <Link href={primary.href} prefetch={false} className={cn(buttonVariants({ size: "lg" }), "lift bg-primary-foreground text-primary hover:bg-primary-foreground/90")}>{primary.label}</Link>
+              {study && <Link href={study} prefetch={false} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground dark:bg-transparent")}>Изучить</Link>}
+            </div>
+          </li>;
+        })}
+      </ul>}
+  </section>;
+}
+
+/** Debt is shown apart from new words and review, and never written off (SPEC §3). */
+function DebtTile({ count }: { count: number }) {
+  return <section aria-labelledby="debt-title" className={cn(tile, count > 0 && "border-destructive/40")}>
+    <h2 id="debt-title" className="text-sm font-medium text-muted-foreground">Задолженность</h2>
+    {count > 0
+      ? <>
+        <p className="flex items-baseline gap-2">
+          <span className="font-display text-5xl font-semibold tracking-tight text-destructive">{count}</span>
+          <span className="text-muted-foreground">{count === 1 ? "задание" : count < 5 ? "задания" : "заданий"}</span>
+        </p>
+        <a href="#debt" className={cn(buttonVariants({ variant: "outline" }), "mt-auto w-full")}>Закрыть долги</a>
+      </>
+      : <>
+        <p className="font-display text-2xl font-semibold tracking-tight">Долгов нет</p>
+        <StatusText tone="success">Все прошлые задания закрыты</StatusText>
+      </>}
+  </section>;
+}
+
+function DebtRow({ item }: { item: Assignment }) {
+  const { study, primary } = actions(item);
+  return <li className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5">
+    <div className="flex min-w-0 flex-1 items-center gap-4">
+      <div className="flex w-14 shrink-0 flex-col items-center leading-none" aria-hidden="true">
+        <span className="font-display text-4xl font-semibold tabular-nums tracking-tight">{item.day}</span>
+        <span className="mt-1 text-xs text-muted-foreground">день</span>
+      </div>
       <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold">День {item.day}</span>
-          {overdue && <Badge variant="destructive">Просрочено</Badge>}
-          {item.assessment_finished && !overdue && <Badge variant="secondary">Проверка пройдена</Badge>}
-        </div>
-        <span className="text-sm text-muted-foreground">
-          {item.date.split("-").reverse().join(".")} · {item.group} · {wordCount(item.word_count)}
+        <span className="sr-only">День {item.day}.</span>
+        <span className="font-medium">{wordCount(item.word_count)} · {item.group}</span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          {item.date.split("-").reverse().join(".")}
+          <StatusText tone="danger">Просрочено</StatusText>
         </span>
       </div>
     </div>
-    <div className="flex flex-wrap gap-2 sm:shrink-0">
-      {!item.assessment_started && <Link href={`${path}/study`} prefetch={false} className={buttonVariants({ variant: "outline" })}>Изучить</Link>}
+    <div className="flex flex-wrap gap-2 sm:shrink-0 [&>*]:flex-1 sm:[&>*]:flex-none">
+      {study && <Link href={study} prefetch={false} className={buttonVariants({ variant: "outline" })}>Изучить</Link>}
       <Link href={primary.href} prefetch={false} className={buttonVariants()}>{primary.label}</Link>
     </div>
   </li>;
 }
 
-export function DailyWork({ today, assignments }: { today: string; assignments: Assignment[] }) {
-  const sections = [
-    { title: "Новые слова сегодня", overdue: false, items: assignments.filter((item) => item.date === today), empty: "На сегодня новых слов нет." },
-    { title: "Задолженность", overdue: true, items: assignments.filter((item) => item.date < today), empty: "Просроченных заданий нет." },
-  ];
-  return <>{sections.map(({ title, items, empty, overdue }) => <section key={title} className="flex flex-col gap-3">
-    <SectionTitle>{title}</SectionTitle>
-    {items.length === 0
-      ? <EmptyState>{empty}</EmptyState>
-      : <ul className="flex flex-col gap-3">
-        {items.map((item) => <AssignmentCard key={item.id} item={item} overdue={overdue} />)}
-      </ul>}
-  </section>)}</>;
+export function StudentDashboard({ today, assignments, review }: {
+  today: string; assignments: Assignment[]; review: ReviewOverview | null;
+}) {
+  const todays = assignments.filter((item) => item.date === today);
+  const overdue = assignments.filter((item) => item.date < today);
+  return <>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <TodayTile today={today} items={todays} />
+      {review && <ReviewTile data={review} />}
+      <DebtTile count={overdue.length} />
+      {review && <ProgressTile data={review} />}
+    </div>
+    {overdue.length > 0 && <section id="debt" aria-labelledby="debt-list-title" className="flex scroll-mt-24 flex-col gap-3">
+      <SectionTitle><span id="debt-list-title">Задолженность по дням</span></SectionTitle>
+      <ul className="flex flex-col divide-y overflow-hidden rounded-2xl border bg-card">
+        {overdue.map((item) => <DebtRow key={item.id} item={item} />)}
+      </ul>
+    </section>}
+  </>;
 }

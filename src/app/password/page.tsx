@@ -1,5 +1,4 @@
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Notice, PageHeader } from "@/components/app/page";
@@ -11,8 +10,7 @@ export default async function Password({ searchParams }: { searchParams: Promise
     <PageHeader title="Новый пароль" back={{ href: "/account", label: "Кабинет" }} />
     {status === "invalid" && <Notice tone="error">Введите новый пароль и проверьте совпадение.</Notice>}
     {status === "revoke" && <Notice tone="error">Пароль обновлён. Завершите остальные сессии в кабинете.</Notice>}
-    <Card className="py-6 shadow-sm">
-      <CardContent className="px-6">
+    <div className="rounded-2xl border bg-card p-6">
         <form action={changePassword} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor="new-password">Пароль</Label>
@@ -25,7 +23,6 @@ export default async function Password({ searchParams }: { searchParams: Promise
           </div>
           <Button className="mt-2 w-full">Сохранить пароль</Button>
         </form>
-      </CardContent>
-    </Card>
+    </div>
   </div>;
 }

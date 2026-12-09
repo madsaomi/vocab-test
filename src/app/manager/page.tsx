@@ -112,7 +112,7 @@ export default async function ManagerPage({ searchParams }: {
       back={{ href: "/account", label: "Кабинет" }}
     />
     {invalid && <Notice tone="error">Проверьте даты периода.</Notice>}
-    <form className="flex flex-col gap-3 rounded-xl border bg-card p-5 sm:flex-row sm:items-end">
+    <form className="flex flex-col gap-3 rounded-2xl border bg-card p-5 sm:flex-row sm:items-end sm:px-6">
       <fieldset className={`${styles.filters} flex-1 border-0 p-0`}>
         <legend className="mb-3 px-0 text-sm font-semibold">Период для закрытых заданий</legend>
         <label>С <input name="from" type="date" defaultValue={report.closed_from} required /></label>

@@ -16,13 +16,22 @@ const messages = {
 export default async function Home({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const { status } = await searchParams;
   const message = Object.entries(messages).find(([key]) => key === status)?.[1];
-  return <div className="mx-auto flex w-full max-w-md flex-col gap-6 sm:pt-6">
-    <div className="flex flex-col gap-2 text-center">
-      <h1 className="text-3xl font-semibold tracking-tight">Вход в кабинет</h1>
+  return <div className="mx-auto grid w-full max-w-5xl items-center gap-10 lg:grid-cols-[1fr_26rem] lg:gap-16 lg:pt-8">
+    {/* A dictionary entry as the brand moment: the product is words, so a word is the illustration. */}
+    <div aria-hidden="true" className="hidden flex-col gap-4 lg:flex">
+      <p className="font-display text-7xl leading-none font-semibold tracking-tight">vocabulary</p>
+      <p className="text-lg text-muted-foreground"><span className="italic">noun</span> · [vəʊˈkæbjʊləri]</p>
+      <p className="max-w-md border-l-2 border-primary pl-4 text-lg text-pretty">
+        Слова, которые вы знаете и используете. Здесь их изучают, проверяют и повторяют вовремя.
+      </p>
+    </div>
+    <div className="mx-auto flex w-full max-w-md flex-col gap-6 lg:max-w-none">
+    <div className="flex flex-col gap-2">
+      <h1 className="font-display text-4xl font-semibold tracking-tight">Вход в кабинет</h1>
       <p className="text-muted-foreground">Слова, проверки и повторение — в одном месте.</p>
     </div>
     {message && <Notice tone={message.tone} role="status">{message.text}</Notice>}
-    <Card className="gap-6 py-6 shadow-sm">
+    <Card className="gap-6 rounded-2xl py-6 shadow-none ring-1 ring-border">
       <CardContent className="px-6">
         <form action={signIn} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
@@ -37,7 +46,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         </form>
       </CardContent>
     </Card>
-    <Card size="sm" className="bg-muted/40 py-0 ring-0">
+    <Card size="sm" className="rounded-2xl bg-transparent py-0 shadow-none ring-1 ring-border">
       <details className="group">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 font-medium [&::-webkit-details-marker]:hidden">
           Забыли пароль?
@@ -58,5 +67,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         </CardContent>
       </details>
     </Card>
+    </div>
   </div>;
 }

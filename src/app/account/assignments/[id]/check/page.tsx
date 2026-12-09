@@ -58,7 +58,7 @@ export default async function CheckPage({ params, searchParams }: {
     <SessionCard>
       {state.phase === "ready" && <>
         <div className="flex flex-col items-center gap-2 py-4 text-center">
-          <h2 className="text-xl font-semibold">Готовы проверить себя?</h2>
+          <h2 className="font-display text-3xl font-semibold tracking-tight">Готовы проверить себя?</h2>
           <p className="text-muted-foreground">Вспомните английское слово по русскому переводу.</p>
         </div>
         <ActionRow>
@@ -90,6 +90,7 @@ export default async function CheckPage({ params, searchParams }: {
           title={state.passed ? "Задание выполнено" : "Задание пока открыто"}
           correct={state.correct}
           total={state.total}
+          required={state.required}
         >
           Первая проверка. Для выполнения нужно {state.required}.
         </ResultHeadline>

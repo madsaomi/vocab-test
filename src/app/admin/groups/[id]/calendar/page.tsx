@@ -1,9 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { accountRoles, currentAccount, supabase } from "../../../../../server/supabase";
 import { changeCalendar } from "./actions";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formGrid, formStack, Notice, Page, PageHeader, Panel } from "@/components/app/page";
+import { formGrid, formStack, Notice, Page, PageHeader, Panel, StatusText } from "@/components/app/page";
 import { cn } from "@/lib/utils";
 
 const weekdays = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница"];
@@ -66,13 +65,13 @@ export default async function CalendarPage({ params, searchParams }: {
         <label className="flex-1">Показать с даты<input name="from" type="date" required defaultValue={fromDate} max="9999-12-01" /></label>
         <Button variant="outline">Показать</Button>
       </form>
-      <ul className="flex flex-col divide-y overflow-hidden rounded-lg border">
+      <ul className="flex flex-col divide-y overflow-hidden rounded-xl border">
         {(preview.data as { calendar_date: string; status: string; study_day: number | null; new_words: number }[]).map((day) =>
           <li key={day.calendar_date} className={cn("flex items-center justify-between gap-3 px-4 py-2.5 text-sm", !day.study_day && "bg-muted/50 text-muted-foreground")}>
             <time dateTime={day.calendar_date} className="tabular-nums">{dateLabel(day.calendar_date)}</time>
             {day.study_day
               ? <span className="font-medium text-foreground">День {day.study_day} · {day.new_words} слов</span>
-              : <Badge variant={day.status === "pause" ? "warning" : "outline"}>{statuses[day.status]}</Badge>}
+              : <StatusText tone={day.status === "pause" ? "warning" : "neutral"}>{statuses[day.status]}</StatusText>}
           </li>
         )}
       </ul>

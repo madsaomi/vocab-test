@@ -207,17 +207,17 @@ export function PronunciationStep({
 
   return <div className="flex flex-col gap-4">
     <p className="text-muted-foreground">Произнесите английское слово вслух для оценки произношения.</p>
-    {notice && <p role="status" className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">{notice}</p>}
+    {notice && <p role="status" className="rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">{notice}</p>}
     {attemptsUsed > 0 && referenceAudio?.startsWith("https://") && (
       <audio controls preload="none" src={referenceAudio} aria-label="Эталонное произношение" className="w-full" />
     )}
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-muted/40 px-4 py-6">
+    <div className="flex flex-col items-center gap-3 rounded-2xl bg-muted/60 px-4 py-8">
       {!recording
-        ? <Button type="button" size="lg" onClick={startRecording} disabled={submitting || attemptsUsed >= maxAttempts} className="w-full sm:w-auto">
+        ? <Button type="button" size="lg" onClick={startRecording} disabled={submitting || attemptsUsed >= maxAttempts} className="lift h-14 w-full rounded-full px-8 sm:w-auto">
           <MicIcon data-icon="inline-start" aria-hidden="true" />
           {attemptsUsed > 0 ? "Повторить запись" : "Записать произношение"}
         </Button>
-        : <Button type="button" size="lg" variant="destructive" onClick={stopRecording} className="w-full sm:w-auto">
+        : <Button type="button" size="lg" variant="destructive" onClick={stopRecording} className="h-14 w-full rounded-full px-8 sm:w-auto">
           <span aria-hidden="true" className="size-2.5 animate-pulse rounded-full bg-current" />
           Остановить и проверить
         </Button>}
