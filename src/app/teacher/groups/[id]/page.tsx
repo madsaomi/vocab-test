@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ChevronRightIcon } from "lucide-react";
 import { currentAccount, supabase } from "../../../../server/supabase";
 import {
   assignmentStatuses, dateLabel, durationLabel, ratio, reportFilters, reportSearch, uuid, type ReportQuery,
 } from "../../report";
 import styles from "../../report.module.css";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Notice, Page, PageHeader } from "@/components/app/page";
+import { EmptyState, Notice, Page, PageHeader, StatusText } from "@/components/app/page";
+import { cn } from "@/lib/utils";
 
 type Learner = { id: string; name: string };
 type StudentMetrics = Learner & {
@@ -89,13 +91,22 @@ export default async function TeacherGroupPage({ params, searchParams }: {
     <p className="text-sm text-muted-foreground">Отчёт за {dateLabel(report.from_day)} — {dateLabel(report.to_day)} по Ташкенту.</p>
     {report.students.length === 0 && <EmptyState>За выбранный период нет данных по этому фильтру.</EmptyState>}
     <ul className={`${styles.cards} lg:grid-cols-2`}>
-      {report.students.map((student) => <li className={styles.card} key={student.id}>
-        <h2><Link href={`/teacher/groups/${id}/students/${student.id}?${linkQuery}`} prefetch={false}>{student.name}</Link></h2>
+      {report.students.map((student) => <li className={cn(styles.card, student.overdue > 0 && "border-destructive/40")} key={student.id}>
+        <h2>
+          <Link
+            href={`/teacher/groups/${id}/students/${student.id}?${linkQuery}`}
+            prefetch={false}
+            className="group flex items-center justify-between gap-2"
+          >
+            <span>{student.name}</span>
+            <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        </h2>
         <h3>Дисциплина</h3>
         <dl className={styles.metrics}>
           <div><dt>Назначено</dt><dd>{student.assigned}</dd></div>
           <div><dt>Выполнено</dt><dd>{student.completed}</dd></div>
-          <div><dt>Задолженность</dt><dd>{student.overdue}</dd></div>
+          <div><dt>Задолженность</dt><dd className={student.overdue > 0 ? "text-destructive" : undefined}>{student.overdue}</dd></div>
           <div><dt>Выполнено с опозданием</dt><dd>{student.late}</dd></div>
           <div><dt>Выполнение по заданиям с наступившим сроком</dt><dd>{ratio(student.completed_due, student.due)}</dd></div>
         </dl>
@@ -109,9 +120,11 @@ export default async function TeacherGroupPage({ params, searchParams }: {
           <div><dt>Без оценки произношения</dt><dd>{student.pronunciation_unavailable}</dd></div>
           <div><dt>Активное время</dt><dd>{durationLabel(student.active_seconds)}</dd></div>
           <div><dt>Прерывания</dt><dd>{student.interruptions}{student.away_seconds > 0 ? ` (${durationLabel(student.away_seconds)})` : ""}</dd></div>
-          {student.paste_attempts > 0 && <div><dt>Попытки вставки</dt><dd>{student.paste_attempts}</dd></div>}
+          {student.paste_attempts > 0 && <div><dt>Попытки вставки</dt><dd className="text-destructive">{student.paste_attempts}</dd></div>}
         </dl>
-        {student.suggest_oral_check && <p className={styles.flag}>Рекомендуется устная проверка</p>}
+        {student.suggest_oral_check && <div className="border-t pt-3">
+          <StatusText tone="warning">Рекомендуется устная проверка</StatusText>
+        </div>}
       </li>)}
     </ul>
   </Page>;
