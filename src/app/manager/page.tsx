@@ -1,27 +1,10 @@
 import { redirect } from "next/navigation";
-import { ChevronDownIcon } from "lucide-react";
 import { currentAccount, supabase } from "../../server/supabase";
 import { GuardianLinkForm } from "./guardian-link-form";
+import { ManagerStudents, type ManagerAssignment, type ManagerStudent } from "./manager-students";
 import styles from "./report.module.css";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Notice, Page, PageHeader, StatusText } from "@/components/app/page";
-import { cn } from "@/lib/utils";
-
-type AssignmentStatus = "overdue" | "pending" | "late" | "completed";
-
-type Assignment = {
-  id: string;
-  student_id: string;
-  group_name: string;
-  date: string;
-  study_day: number;
-  deadline_at: string;
-  completed_at: string | null;
-  status: AssignmentStatus;
-  correct: number | null;
-  total: number;
-  assessment_state: "not_started" | "in_progress" | "graded";
-};
+import { Notice, Page, PageHeader, StatusText } from "@/components/app/page";
 
 type NotificationStatus = "pending" | "sent" | "failed_retryable" | "failed_permanent" | "dry_run";
 
@@ -53,7 +36,7 @@ type Dashboard = {
   closed_from: string;
   closed_to: string;
   students: { id: string; name: string; overdue: number; pending: number; late: number; review_overdue: number }[];
-  assignments: Assignment[];
+  assignments: ManagerAssignment[];
   unlinked_students: { id: string; name: string }[];
   guardians?: GuardianRecord[];
   notifications: NotificationRecord[];
@@ -63,13 +46,6 @@ const calendarDate = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", tim
 const localTime = new Intl.DateTimeFormat("ru-RU", {
   dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tashkent",
 });
-
-const statusLabels: Record<AssignmentStatus, string> = {
-  overdue: "Просрочено",
-  pending: "В сроке",
-  late: "Закрыто с опозданием",
-  completed: "Закрыто в срок",
-};
 
 const deliveryStatusLabels: Record<NotificationStatus, string> = {
   pending: "В очереди",
@@ -83,18 +59,6 @@ function optionalDate(value: string | string[] | undefined) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return null;
   const date = new Date(value);
   return Number.isNaN(date.valueOf()) || date.toISOString().slice(0, 10) !== value ? null : value;
-}
-
-function AssignmentList({ assignments }: { assignments: Assignment[] }) {
-  return <ul className={styles.assignments}>{assignments.map((task) => <li key={task.id}>
-    <strong className={task.status === "overdue" ? styles.overdue : undefined}>{statusLabels[task.status]}</strong>
-    <div>{task.group_name} · День {task.study_day} · <time dateTime={task.date}>{calendarDate.format(new Date(task.date))}</time></div>
-    <div>Дедлайн <time dateTime={task.deadline_at}>{localTime.format(new Date(task.deadline_at))}</time></div>
-    {task.completed_at && <div>Закрыто <time dateTime={task.completed_at}>{localTime.format(new Date(task.completed_at))}</time></div>}
-    {task.correct !== null && <div>Последний результат — {task.correct} из {task.total}</div>}
-    {!task.completed_at && task.assessment_state !== "graded" &&
-      <div>{task.assessment_state === "in_progress" ? "Проверка в процессе" : "Проверка ещё не началась"}</div>}
-  </li>)}</ul>;
 }
 
 export default async function ManagerPage({ searchParams }: {
@@ -121,12 +85,42 @@ export default async function ManagerPage({ searchParams }: {
     ).values(),
   );
   const nowMs = Date.now();
-  const byStudent = new Map<string, Assignment[]>();
+  const byStudent = new Map<string, ManagerAssignment[]>();
   for (const assignment of report.assignments) {
     const current = byStudent.get(assignment.student_id) ?? [];
     current.push(assignment);
     byStudent.set(assignment.student_id, current);
   }
+  const guardiansByStudent = new Map<string, GuardianRecord[]>();
+  for (const guardian of guardians) {
+    const current = guardiansByStudent.get(guardian.student_id) ?? [];
+    current.push(guardian);
+    guardiansByStudent.set(guardian.student_id, current);
+  }
+
+  const studentCards: ManagerStudent[] = report.students.map((student) => {
+    const tasks = byStudent.get(student.id) ?? [];
+    const studentGuardians = guardiansByStudent.get(student.id) ?? [];
+    const linked = studentGuardians.find((g) => g.linked && g.telegram);
+    const pendingCode = !linked
+      ? studentGuardians.find((g) => g.code_expires_at && new Date(g.code_expires_at).valueOf() > nowMs)
+      : undefined;
+    const primaryGuardian = linked ?? pendingCode ?? studentGuardians[0];
+    return {
+      ...student,
+      telegramState: linked ? "linked" : pendingCode ? "pending" : "unlinked",
+      telegramLabel: linked
+        ? "Telegram подключён"
+        : pendingCode?.code_expires_at
+          ? `Код до ${localTime.format(new Date(pendingCode.code_expires_at))}`
+          : "Нет Telegram",
+      guardianSummary: primaryGuardian
+        ? `Родитель: ${primaryGuardian.name}${primaryGuardian.phone ? ` · ${primaryGuardian.phone}` : ""}`
+        : null,
+      openAssignments: tasks.filter((task) => task.completed_at === null),
+      closedAssignments: tasks.filter((task) => task.completed_at !== null),
+    };
+  });
 
   return <Page width="wide">
     <PageHeader
@@ -135,6 +129,7 @@ export default async function ManagerPage({ searchParams }: {
       back={{ href: "/account", label: "Кабинет" }}
     />
     {invalid && <Notice tone="error">Проверьте даты периода.</Notice>}
+    <ManagerStudents students={studentCards} />
     <form className="flex flex-col gap-3 rounded-2xl border bg-card p-5 sm:flex-row sm:items-end sm:px-6">
       <fieldset className={`${styles.filters} flex-1 border-0 p-0`}>
         <legend className="mb-3 px-0 text-sm font-semibold">Период для закрытых заданий</legend>
@@ -143,38 +138,9 @@ export default async function ManagerPage({ searchParams }: {
       </fieldset>
       <Button>Показать</Button>
     </form>
-    {report.students.length === 0 && <EmptyState>Закреплённых учеников пока нет.</EmptyState>}
-    {report.students.map((student) => {
-      const tasks = byStudent.get(student.id) ?? [];
-      const open = tasks.filter((task) => task.completed_at === null);
-      const closed = tasks.filter((task) => task.completed_at !== null);
-      return <section className={cn(styles.student, student.overdue > 0 && "border-destructive/40")} key={student.id}>
-        <h2>{student.name}</h2>
-        <dl className={styles.totals}>
-          <div><dt>Просроченные задания</dt><dd className={student.overdue > 0 ? "text-destructive" : undefined}>{student.overdue}</dd></div>
-          <div><dt>Открытые в сроке</dt><dd>{student.pending}</dd></div>
-          <div><dt>Закрытые с опозданием за период</dt><dd>{student.late}</dd></div>
-          <div><dt>Слова с пропущенным днём повторения</dt><dd className={student.review_overdue > 0 ? "text-warning-foreground" : undefined}>{student.review_overdue}</dd></div>
-        </dl>
-        {open.length > 0 && <details open={student.overdue > 0} className="group border-t pt-1">
-          <summary className="list-none justify-between [&::-webkit-details-marker]:hidden">
-            <span>Открытые задания ({open.length})</span>
-            <ChevronDownIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
-          </summary>
-          <AssignmentList assignments={open} />
-        </details>}
-        {closed.length > 0 && <details className="group border-t pt-1">
-          <summary className="list-none justify-between [&::-webkit-details-marker]:hidden">
-            <span>Закрытые задания за период ({closed.length})</span>
-            <ChevronDownIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
-          </summary>
-          <AssignmentList assignments={closed} />
-        </details>}
-      </section>;
-    })}
 
-    <section className={styles.student}>
-      <h2>Родители для ручной связи</h2>
+    <section id="guardian-link" className={styles.student}>
+      <h2>Привязка родителей в Telegram</h2>
       {report.unlinked_students.length === 0
         ? <StatusText tone="success">У всех закреплённых учеников привязан родитель в Telegram.</StatusText>
         : <div className="flex flex-col gap-1.5">

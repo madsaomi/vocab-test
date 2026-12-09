@@ -4,6 +4,8 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { Literata, Onest } from "next/font/google";
 import { cn } from "@/lib/utils";
+import { HeaderNav, type HeaderNavItem } from "@/components/app/header-nav";
+import { accountRoles, currentAccount, supabase } from "@/server/supabase";
 import { PwaRegister } from "./pwa-register";
 import "./globals.css";
 
@@ -37,10 +39,34 @@ export const metadata: Metadata = {
   },
 };
 
+async function loadHeaderSession(): Promise<{ userName: string; items: HeaderNavItem[] } | null> {
+  try {
+    const client = await supabase(true);
+    const account = await currentAccount(client);
+    if (!account) return null;
+    const { data: roles } = await accountRoles(client, account.id);
+    const set = new Set((roles ?? []).map((item) => item.role));
+    const items: HeaderNavItem[] = [{ href: "/account", label: "Кабинет", exact: true }];
+    if (set.has("teacher")) items.push({ href: "/teacher", label: "Группы" });
+    if (set.has("manager")) items.push({ href: "/manager", label: "Менеджер" });
+    if (set.has("admin")) {
+      items.push(
+        { href: "/admin/groups", label: "Уч. группы" },
+        { href: "/admin/vocabulary", label: "Словарь" },
+        { href: "/admin/review", label: "Настройки" },
+      );
+    }
+    return { userName: account.display_name, items };
+  } catch {
+    return null;
+  }
+}
+
 // Reading the request makes every page render per request, so each gets the nonce
 // from its own Content-Security-Policy (src/proxy.ts); a prerendered page would not.
 export default async function Layout({ children }: { children: ReactNode }) {
   await headers();
+  const session = await loadHeaderSession();
   return (
     <html lang="ru" className={cn(onest.variable, literata.variable)}>
       <body className="flex flex-col">
@@ -52,11 +78,12 @@ export default async function Layout({ children }: { children: ReactNode }) {
         </a>
         <PwaRegister />
         <header className="sticky top-0 z-40 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] sm:px-6 sm:pt-[calc(env(safe-area-inset-top)+0.75rem)]">
-          <div className="glass mx-auto flex h-14 w-full max-w-5xl items-center rounded-2xl px-4">
-            <Link href="/account" className="flex min-h-11 items-baseline gap-1.5 rounded-lg">
+          <div className="glass mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 rounded-2xl px-4">
+            <Link href={session ? "/account" : "/"} className="flex min-h-11 shrink-0 items-baseline gap-1.5 rounded-lg">
               <span className="font-display text-xl font-semibold tracking-tight">Stanford</span>
               <span className="text-sm font-medium text-muted-foreground">Vocabulary</span>
             </Link>
+            {session && <HeaderNav items={session.items} userName={session.userName} />}
           </div>
         </header>
         <main

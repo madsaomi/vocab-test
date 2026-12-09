@@ -41,11 +41,17 @@ function wordCount(count: number) {
 
 function actions(item: Assignment) {
   const path = `/account/assignments/${item.id}`;
+  if (!item.assessment_started && !item.assessment_finished) {
+    return {
+      primary: { href: `${path}/study`, label: "Изучить слова" },
+      secondary: { href: `${path}/check`, label: "Начать проверку" },
+    };
+  }
   return {
-    study: item.assessment_started ? null : `${path}/study`,
     primary: item.assessment_finished
       ? { href: `${path}/followup`, label: item.followup_state ? followupLabels[item.followup_state] : "Разобрать ошибки" }
-      : { href: `${path}/check`, label: item.assessment_started ? "Продолжить проверку" : "Начать проверку" },
+      : { href: `${path}/check`, label: "Продолжить проверку" },
+    secondary: null,
   };
 }
 
@@ -78,7 +84,7 @@ function TodayTile({ today, items }: { today: string; items: Assignment[] }) {
     </div>
     <ul className="mt-auto flex flex-col divide-y divide-primary-foreground/15">
       {items.map((item) => {
-        const { study, primary } = actions(item);
+        const { primary, secondary } = actions(item);
         const status = statusOf(item);
         return <li key={item.id} className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0">
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
@@ -92,7 +98,7 @@ function TodayTile({ today, items }: { today: string; items: Assignment[] }) {
           </div>
           <div className="flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
             <Link href={primary.href} prefetch={false} className={cn(buttonVariants({ size: "lg" }), "lift bg-primary-foreground text-primary hover:bg-primary-foreground/90")}>{primary.label}</Link>
-            {study && <Link href={study} prefetch={false} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground dark:bg-transparent")}>Изучить</Link>}
+            {secondary && <Link href={secondary.href} prefetch={false} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground dark:bg-transparent")}>{secondary.label}</Link>}
           </div>
         </li>;
       })}
@@ -120,7 +126,7 @@ function DebtTile({ count }: { count: number }) {
 }
 
 function DebtRow({ item }: { item: Assignment }) {
-  const { study, primary } = actions(item);
+  const { primary, secondary } = actions(item);
   return <li className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5">
     <div className="flex min-w-0 flex-1 items-center gap-4">
       <div className="flex w-14 shrink-0 flex-col items-center leading-none" aria-hidden="true">
@@ -138,8 +144,8 @@ function DebtRow({ item }: { item: Assignment }) {
       </div>
     </div>
     <div className="flex flex-wrap gap-2 sm:shrink-0 [&>*]:flex-1 sm:[&>*]:flex-none">
-      {study && <Link href={study} prefetch={false} className={buttonVariants({ variant: "outline" })}>Изучить</Link>}
       <Link href={primary.href} prefetch={false} className={buttonVariants()}>{primary.label}</Link>
+      {secondary && <Link href={secondary.href} prefetch={false} className={buttonVariants({ variant: "outline" })}>{secondary.label}</Link>}
     </div>
   </li>;
 }

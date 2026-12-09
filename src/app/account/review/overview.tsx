@@ -86,7 +86,9 @@ export function ProgressTile({ data, fullSpan = "lg:col-span-3" }: { data: Revie
         ? <p className="text-sm text-muted-foreground">Пока нет результатов.</p>
         : !hasAnyResults
           ? <div className="flex flex-col gap-3">
-            <p className="text-sm text-muted-foreground">Точность по ступеням появится после первых повторений.</p>
+            <p className="text-sm text-muted-foreground">
+              После проверки слова возвращаются на повторение по ступеням ниже. Точность появится после первых повторений.
+            </p>
             <ol className="grid grid-cols-2 gap-2 min-[34rem]:grid-cols-3 lg:grid-cols-5">
               {intervals.map(({ interval, minutes }) => <li key={interval} className="flex flex-col gap-0.5 border-l-2 border-border pl-3 py-0.5">
                 <span className="text-sm font-medium">{intervalLabels[interval]}</span>
