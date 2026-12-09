@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { RATE_LIMITED_MESSAGE, RATE_LIMITED_NOTICE } from "../../../../../server/rate-limit";
+import { isRateLimited, RATE_LIMITED_MESSAGE, RATE_LIMITED_NOTICE } from "../../../../../server/rate-limit";
 import { currentAccount, supabase } from "../../../../../server/supabase";
 import { pronunciationNeedsWav } from "../../../../../server/pronunciation";
 import { FocusTracker } from "../focus-tracker";
@@ -27,7 +27,7 @@ export default async function CheckPage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }>;
 }) {
   const { id } = await params;
-  const rateLimited = (await searchParams).notice === RATE_LIMITED_NOTICE;
+  let rateLimited = (await searchParams).notice === RATE_LIMITED_NOTICE;
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) notFound();
   const client = await supabase(true);
   if (!(await currentAccount(client))) redirect("/");
@@ -42,9 +42,11 @@ export default async function CheckPage({ params, searchParams }: {
   // Restores attempts, issue state and reference audio after a reload (SPEC §8); the word is not passed on.
   let restored: PronunciationRestore | null = null;
   if (state.phase === "pronunciation") {
-    const { data: ctx } = await client.rpc("pronunciation_question_context", {
+    const { data: ctx, error: ctxError } = await client.rpc("pronunciation_question_context", {
       session_kind: "check", session_id: id, round_number: 0, question: state.question,
     });
+    // Over the limit the step would look like a first attempt: say why instead (SPEC §8, §12).
+    if (isRateLimited(ctxError)) rateLimited = true;
     if (ctx) {
       const { attempts_used, max_attempts, issue_recorded, audio } = ctx as PronunciationRestore;
       restored = { attempts_used, max_attempts, issue_recorded, audio };

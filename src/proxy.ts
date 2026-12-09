@@ -51,5 +51,5 @@ export async function proxy(request: NextRequest) {
 
 // Every page, but not static files, images or the service worker.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|sw.js|manifest.webmanifest|vocabulary-template.xlsx).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|icon-192.png|icon-512.png|apple-icon.png|sw.js|manifest.webmanifest|vocabulary-template.xlsx).*)"],
 };

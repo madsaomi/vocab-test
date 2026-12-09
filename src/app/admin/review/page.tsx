@@ -49,7 +49,8 @@ export default async function ReviewSettingsPage({ searchParams }: { searchParam
       title="Соответствие уровней CEFR"
       description="Слова A1–B1 переходят в «Выучено» после месячной проверки. Если у слова нет CEFR, уровень берётся из столбца Level по этому списку. Пока соответствие не задано, такие слова повторяются каждые 60 дней. CEFR, указанный у слова, важнее списка. Чтобы удалить строку, оставьте CEFR пустым."
     >
-      <form action={saveLevelMapping} className={formStack}>
+      {/* Keyed by the saved mapping so the uncontrolled inputs remount after a save. */}
+      <form key={JSON.stringify(mapping)} action={saveLevelMapping} className={formStack}>
         {rows.map((row, index) => <fieldset key={index} className="grid grid-cols-[minmax(0,1fr)_8rem] gap-3 border-0 p-0">
           <legend className="sr-only">Строка соответствия {index + 1}</legend>
           <label>

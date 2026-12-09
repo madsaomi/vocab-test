@@ -156,7 +156,8 @@ export default async function TeacherStudentPage({ params, searchParams }: {
       <dl className={styles.metrics}>
         <div><dt>Активное время</dt><dd>{durationLabel(report.focus_summary.active_seconds)}</dd></div>
         <div><dt>Прерывания</dt><dd>{report.focus_summary.interruptions}</dd></div>
-        <div><dt>Время отсутствия</dt><dd>{durationLabel(report.focus_summary.away_seconds)}</dd></div>
+        <div><dt>Время отсутствия</dt><dd>{report.focus_summary.interruptions > 0 && report.focus_summary.away_seconds === 0
+          ? "Меньше секунды" : durationLabel(report.focus_summary.away_seconds)}</dd></div>
         <div><dt>Попытки вставки</dt><dd>{report.focus_summary.paste_attempts}</dd></div>
       </dl>
       {report.focus_summary.suggest_oral_check && <p className={styles.flag}>Рекомендуется устная проверка</p>}
@@ -166,7 +167,8 @@ export default async function TeacherStudentPage({ params, searchParams }: {
           <ul className={styles.cards}>{report.focus_events.map((event) => <li className={styles.card} key={event.id}>
             <p><time dateTime={event.started_at}>{timeLabel(event.started_at)}</time> · {sessionKindLabels[event.session_kind] ?? event.session_kind}</p>
             <p>{focusSignalLabels[event.signal] ?? event.signal} · Слово {event.question}</p>
-            {event.duration_ms > 0 && <p>Длительность — {durationLabel(Math.round(event.duration_ms / 1000))}</p>}
+            {/* A measured but sub-second episode is not "no data" (SPEC §9). */}
+            {event.duration_ms > 0 && <p>Длительность — {event.duration_ms < 1000 ? "меньше секунды" : durationLabel(Math.round(event.duration_ms / 1000))}</p>}
           </li>)}</ul>
         </details>
         : <p>За выбранный период прерываний не зафиксировано.</p>}

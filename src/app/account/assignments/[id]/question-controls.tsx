@@ -81,9 +81,11 @@ export function WrittenAnswer({ action, correction = false }: { action: Question
         {pasteBlocked && <p id={hintId} className="text-sm text-warning-foreground dark:text-warning">{PASTE_BLOCKED_HINT}</p>}
       </div>
     </div>
-    <div className="action-dock flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-      <Button name="step" value={correction ? "correction_skip" : "skip"} formNoValidate variant="outline">Не знаю</Button>
+    {/* "Ответить" comes first in the DOM: Enter in the field submits the form with the first
+        submit button, and that must never be "Не знаю". row-reverse keeps it on the right. */}
+    <div className="action-dock flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
       <Button name="step" value={correction ? "correction_write" : "write"} className="sm:min-w-36">Ответить</Button>
+      <Button name="step" value={correction ? "correction_skip" : "skip"} formNoValidate variant="outline">Не знаю</Button>
     </div>
   </form>;
 }

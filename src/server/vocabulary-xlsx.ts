@@ -161,6 +161,11 @@ export async function readVocabulary(bytes: Buffer) {
         rowErrors.push(`${header}: укажите корректную HTTPS-ссылку.`);
       }
     }
+    // Each variant must fit the answer field: the check refuses answers over 250 characters,
+    // and a variant is an English word or phrase like Word, so the Word limit applies.
+    if (get("Alternative Answers").split("|").some((value) => value.trim().length > (limits.Word ?? 120))) {
+      rowErrors.push("Alternative Answers: каждый вариант не длиннее 120 символов.");
+    }
     if (!rowErrors.length) {
       const item: VocabularyRow = {
         line, level: get("Level"), unit: get("Unit"), day: Number(day), word: get("Word"),

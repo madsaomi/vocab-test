@@ -60,6 +60,9 @@ export function PronunciationStep({
 
   const [recording, setRecording] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Set once the server finalises the question: controls stay off until the refreshed page
+  // replaces this step, so a slow refresh cannot be raced by another click.
+  const [finalized, setFinalized] = useState(false);
   const [attemptsUsed, setAttemptsUsed] = useState(restored?.attempts_used ?? 0);
   const [maxAttempts, setMaxAttempts] = useState(restored?.max_attempts ?? 4);
   const [referenceAudio, setReferenceAudio] = useState<string | null>(
@@ -102,11 +105,13 @@ export function PronunciationStep({
       } else if (audioBlob) {
         const audio = useWav ? await pronunciationWav(audioBlob).catch(() => null) : audioBlob;
         if (!mounted.current) return;
-        if (audio) {
-          form.append("audio", audio, useWav ? "recording.wav" : "recording.webm");
-        } else {
-          form.append("unavailable_reason", "audio_conversion_failed");
+        if (!audio) {
+          // Too short or undecodable on this device: let the learner record again or move on
+          // themselves instead of closing the question as "unavailable" (SPEC §6).
+          setNotice("Запись не получилось обработать. Запишите слово ещё раз, чуть дольше, или продолжите без оценки произношения.");
+          return;
         }
+        form.append("audio", audio, useWav ? "recording.wav" : "recording.webm");
       }
 
       const response = await fetch("/api/sessions/pronunciation", {
@@ -129,6 +134,7 @@ export function PronunciationStep({
       setReferenceAudio(result.reference_audio);
 
       if (result.finalized) {
+        setFinalized(true);
         router.refresh();
       } else {
         setIssueRecorded(true);
@@ -177,6 +183,16 @@ export function PronunciationStep({
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) chunksRef.current.push(event.data);
       };
+      // The browser can abort a recording (incoming call, headset unplugged) without onstop.
+      recorder.onerror = () => {
+        clearTimeout(recordingTimer.current);
+        stream.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+        recorderRef.current = null;
+        chunksRef.current = [];
+        setRecording(false);
+        setNotice("Запись прервалась. Попробуйте ещё раз или продолжите без оценки произношения.");
+      };
       recorder.onstop = () => {
         clearTimeout(recordingTimer.current);
         stream.getTracks().forEach((track) => track.stop());
@@ -200,9 +216,21 @@ export function PronunciationStep({
   }
 
   function stopRecording() {
-    if (recorderRef.current && recorderRef.current.state !== "inactive") {
-      recorderRef.current.stop();
+    const recorder = recorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      try {
+        recorder.stop();
+        return;
+      } catch {
+        // Falls through to the reset below.
+      }
     }
+    // Already stopped without onstop: release the microphone and unlock the controls.
+    clearTimeout(recordingTimer.current);
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    recorderRef.current = null;
+    setRecording(false);
   }
 
   return <div className="flex flex-col gap-4">
@@ -213,7 +241,7 @@ export function PronunciationStep({
     )}
     <div className="flex flex-col items-center gap-3 rounded-2xl bg-muted/60 px-4 py-8">
       {!recording
-        ? <Button type="button" size="lg" onClick={startRecording} disabled={submitting || attemptsUsed >= maxAttempts} className="lift h-14 w-full rounded-full px-8 sm:w-auto">
+        ? <Button type="button" size="lg" onClick={startRecording} disabled={submitting || finalized || attemptsUsed >= maxAttempts} className="lift h-14 w-full rounded-full px-8 sm:w-auto">
           <MicIcon data-icon="inline-start" aria-hidden="true" />
           {attemptsUsed > 0 ? "Повторить запись" : "Записать произношение"}
         </Button>
@@ -224,7 +252,7 @@ export function PronunciationStep({
       {attemptsUsed > 0 && <span className="text-sm tabular-nums text-muted-foreground">Попытка {attemptsUsed} из {maxAttempts}</span>}
     </div>
     <form action={fallbackAction}>
-      <Button name="step" value="unavailable" variant="outline" disabled={recording || submitting} className="w-full">
+      <Button name="step" value="unavailable" variant="outline" disabled={recording || submitting || finalized} className="w-full">
         {issueRecorded ? "Продолжить" : "Продолжить без оценки произношения"}
       </Button>
     </form>

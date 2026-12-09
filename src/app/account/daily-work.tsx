@@ -17,6 +17,18 @@ const followupLabels = {
   result: "Посмотреть результат повторной проверки",
 };
 
+/**
+ * Every listed assignment is still open (completed ones are not returned), so a finished
+ * check here means the pass mark was missed: never show it as passed (SPEC §4, §5).
+ */
+function statusOf(item: Assignment): { label: string; tone: "neutral" | "warning" } {
+  if (item.assessment_finished) {
+    const labels = { correction: "Идёт разбор ошибок", retake: "Повторная проверка", pause: "Перерыв после двух попыток", result: "Порог пока не набран" };
+    return { label: item.followup_state ? labels[item.followup_state] : "Порог не набран, нужен разбор ошибок", tone: "warning" };
+  }
+  return { label: item.assessment_started ? "Проверка начата" : "Не начато", tone: "neutral" };
+}
+
 const longDate = new Intl.DateTimeFormat("ru-RU", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 function wordCount(count: number) {
@@ -52,15 +64,16 @@ function TodayTile({ today, items }: { today: string; items: Assignment[] }) {
       : <ul className="mt-auto flex flex-col divide-y divide-primary-foreground/15">
         {items.map((item) => {
           const { study, primary } = actions(item);
+          const status = statusOf(item);
           return <li key={item.id} className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0">
-            <div className="flex items-end justify-between gap-4">
+            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
               <p className="flex flex-col">
                 <span className="text-sm text-primary-foreground/70">День {item.day} · {item.group}</span>
                 <span className="font-display text-5xl font-semibold tracking-tight sm:text-6xl">{wordCount(item.word_count)}</span>
               </p>
-              {item.assessment_finished && <span className="flex items-center gap-2 pb-2 text-sm font-medium">
-                <span aria-hidden="true" className="size-2 rounded-full bg-success" />Проверка пройдена
-              </span>}
+              <span className="flex items-center gap-2 pb-2 text-sm font-medium">
+                <span aria-hidden="true" className={cn("size-2 rounded-full", status.tone === "warning" ? "bg-warning" : "bg-primary-foreground/60")} />{status.label}
+              </span>
             </div>
             <div className="flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
               <Link href={primary.href} prefetch={false} className={cn(buttonVariants({ size: "lg" }), "lift bg-primary-foreground text-primary hover:bg-primary-foreground/90")}>{primary.label}</Link>
@@ -105,6 +118,7 @@ function DebtRow({ item }: { item: Assignment }) {
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
           {item.date.split("-").reverse().join(".")}
           <StatusText tone="danger">Просрочено</StatusText>
+          <span>{statusOf(item).label}</span>
         </span>
       </div>
     </div>

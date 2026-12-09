@@ -93,7 +93,10 @@ export function FocusTracker({
     };
 
     const startAway = (signal: "visibility_hidden" | "window_blur") => {
-      if (awayRef.current === null && isMicPermissionPending()) {
+      // The microphone prompt takes focus: that blur is not an absence (SPEC §8), but the
+      // time is not active either. Leaving the tab while the prompt is open still counts.
+      if (awayRef.current === null && signal === "window_blur" && isMicPermissionPending()) {
+        flushActive(false);
         return;
       }
       flushActive(false);
@@ -152,6 +155,15 @@ export function FocusTracker({
       }
     };
 
+    // Dropped text is blocked in the answer field like a paste and is logged the same way.
+    const onDrop = (event: DragEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLInputElement && target.name === "answer") {
+        const ts = now();
+        sendEvent(makePayload("paste_attempt", ts, ts, crypto.randomUUID()), false);
+      }
+    };
+
     const onPaste = (event: ClipboardEvent) => {
       const target = event.target;
       if (target instanceof HTMLInputElement && target.name === "answer") {
@@ -171,6 +183,7 @@ export function FocusTracker({
     window.addEventListener("focus", onFocus);
     window.addEventListener("pagehide", onPageHide);
     document.addEventListener("paste", onPaste, true);
+    document.addEventListener("drop", onDrop, true);
 
     return () => {
       window.clearInterval(intervalId);
@@ -179,6 +192,7 @@ export function FocusTracker({
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("paste", onPaste, true);
+      document.removeEventListener("drop", onDrop, true);
       flushActive(true);
       if (awayRef.current) {
         const episode = awayRef.current;

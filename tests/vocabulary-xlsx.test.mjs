@@ -153,3 +153,12 @@ test("validation errors preserve specific Russian messages while unexpected erro
   const internal = new Error("ENOENT: /internal/secret.xml\n    at secretStack");
   assert.equal(vocabularyErrorMessage(internal), genericVocabularyReadError);
 });
+
+test("An alternative answer longer than the answer field allows is rejected at import", async () => {
+  const bytes = await buildWorkbook([
+    ["Beginner", "Unit 1", 1, "bank", "берег", "noun", "", "", "", `shore|${"x".repeat(121)}`, "", "", "test-bank", "river"],
+  ]);
+  const result = await readVocabulary(bytes);
+  assert.equal(result.rows.length, 0);
+  assert.ok(result.errors.some((error) => error.includes("Alternative Answers")), result.errors.join("\n"));
+});
