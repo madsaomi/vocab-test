@@ -1,9 +1,11 @@
 import { redirect } from "next/navigation";
+import { ChevronDownIcon } from "lucide-react";
 import { currentAccount, supabase } from "../../server/supabase";
 import { GuardianLinkForm } from "./guardian-link-form";
 import styles from "./report.module.css";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Notice, Page, PageHeader } from "@/components/app/page";
+import { EmptyState, Notice, Page, PageHeader, StatusText } from "@/components/app/page";
+import { cn } from "@/lib/utils";
 
 type AssignmentStatus = "overdue" | "pending" | "late" | "completed";
 
@@ -146,20 +148,26 @@ export default async function ManagerPage({ searchParams }: {
       const tasks = byStudent.get(student.id) ?? [];
       const open = tasks.filter((task) => task.completed_at === null);
       const closed = tasks.filter((task) => task.completed_at !== null);
-      return <section className={styles.student} key={student.id}>
+      return <section className={cn(styles.student, student.overdue > 0 && "border-destructive/40")} key={student.id}>
         <h2>{student.name}</h2>
         <dl className={styles.totals}>
-          <div><dt>Просроченные задания</dt><dd>{student.overdue}</dd></div>
+          <div><dt>Просроченные задания</dt><dd className={student.overdue > 0 ? "text-destructive" : undefined}>{student.overdue}</dd></div>
           <div><dt>Открытые в сроке</dt><dd>{student.pending}</dd></div>
           <div><dt>Закрытые с опозданием за период</dt><dd>{student.late}</dd></div>
-          <div><dt>Слова с пропущенным днём повторения</dt><dd>{student.review_overdue}</dd></div>
+          <div><dt>Слова с пропущенным днём повторения</dt><dd className={student.review_overdue > 0 ? "text-warning-foreground" : undefined}>{student.review_overdue}</dd></div>
         </dl>
-        {open.length > 0 && <details open={student.overdue > 0}>
-          <summary>Открытые задания ({open.length})</summary>
+        {open.length > 0 && <details open={student.overdue > 0} className="group border-t pt-1">
+          <summary className="list-none justify-between [&::-webkit-details-marker]:hidden">
+            <span>Открытые задания ({open.length})</span>
+            <ChevronDownIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+          </summary>
           <AssignmentList assignments={open} />
         </details>}
-        {closed.length > 0 && <details>
-          <summary>Закрытые задания за период ({closed.length})</summary>
+        {closed.length > 0 && <details className="group border-t pt-1">
+          <summary className="list-none justify-between [&::-webkit-details-marker]:hidden">
+            <span>Закрытые задания за период ({closed.length})</span>
+            <ChevronDownIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+          </summary>
           <AssignmentList assignments={closed} />
         </details>}
       </section>;
@@ -168,50 +176,67 @@ export default async function ManagerPage({ searchParams }: {
     <section className={styles.student}>
       <h2>Родители для ручной связи</h2>
       {report.unlinked_students.length === 0
-        ? <p>У всех закреплённых учеников привязан родитель в Telegram.</p>
-        : <>
-          <p>Без привязанного Telegram:</p>
-          <ul>{report.unlinked_students.map((student) => <li key={student.id}>{student.name}</li>)}</ul>
-        </>}
+        ? <StatusText tone="success">У всех закреплённых учеников привязан родитель в Telegram.</StatusText>
+        : <div className="flex flex-col gap-1.5">
+          <StatusText tone="warning">Без привязанного Telegram</StatusText>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
+            {report.unlinked_students.map((student) => <li key={student.id}>{student.name}</li>)}
+          </ul>
+        </div>}
       {guardians.length > 0 && (
-        <ul className={styles.assignments}>
+        <ul className="flex flex-col divide-y border-t">
           {guardians.map((guardian) => {
-            const statusText = guardian.linked && guardian.telegram
+            const isLinked = guardian.linked && guardian.telegram;
+            const isPending = !isLinked && Boolean(guardian.code_expires_at && new Date(guardian.code_expires_at).valueOf() > nowMs);
+            const statusText = isLinked
               ? "Telegram подключён"
-              : guardian.code_expires_at && new Date(guardian.code_expires_at).valueOf() > nowMs
+              : isPending && guardian.code_expires_at
                 ? `Ожидает привязки до ${localTime.format(new Date(guardian.code_expires_at))}`
                 : "Код истёк";
+            const tone = isLinked ? "success" : isPending ? "warning" : "danger";
             return (
-              <li key={`${guardian.student_id}-${guardian.guardian_id}`}>
-                <strong>{guardian.student_name}</strong>
-                <div>{guardian.name}{guardian.phone ? ` · ${guardian.phone}` : ""}</div>
-                <div>{statusText}</div>
+              <li key={`${guardian.student_id}-${guardian.guardian_id}`} className="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                <div className="flex flex-col gap-0.5">
+                  <strong className="font-semibold">{guardian.student_name}</strong>
+                  <span className="text-muted-foreground">{guardian.name}{guardian.phone ? ` · ${guardian.phone}` : ""}</span>
+                </div>
+                <StatusText tone={tone}>{statusText}</StatusText>
               </li>
             );
           })}
         </ul>
       )}
       {report.students.length > 0 && (
-        <GuardianLinkForm
-          students={report.students.map((student) => ({ id: student.id, name: student.name }))}
-          guardians={linkedGuardians}
-        />
+        <div className="border-t pt-4">
+          <GuardianLinkForm
+            students={report.students.map((student) => ({ id: student.id, name: student.name }))}
+            guardians={linkedGuardians}
+          />
+        </div>
       )}
     </section>
 
     <section className={styles.student}>
       <h2>История уведомлений родителям</h2>
       {report.notifications.length === 0
-        ? <p>Уведомления родителям ещё не формировались.</p>
-        : <ul className={styles.assignments}>{report.notifications.map((item) => <li key={item.id}>
-          <strong className={item.status === "failed_permanent" ? styles.overdue : undefined}>
-            {deliveryStatusLabels[item.status]}
-          </strong>
-          <div>{item.guardian_name}{item.guardian_phone ? ` · ${item.guardian_phone}` : ""}</div>
-          <div>Отчёт за <time dateTime={item.report_date}>{calendarDate.format(new Date(item.report_date))}</time> · Попыток: {item.attempt_count}</div>
-          {item.sent_at && <div>Отправлено <time dateTime={item.sent_at}>{localTime.format(new Date(item.sent_at))}</time></div>}
-          {item.last_error && <div>Ошибка: {item.last_error}</div>}
-        </li>)}</ul>}
+        ? <p className="text-sm text-muted-foreground">Уведомления родителям ещё не формировались.</p>
+        : <ul className="flex flex-col divide-y border-t">{report.notifications.map((item) => {
+          const tone = item.status === "sent" ? "success"
+            : item.status === "failed_permanent" ? "danger"
+              : item.status === "failed_retryable" ? "warning"
+                : "neutral";
+          return <li key={item.id} className="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+            <div className="flex flex-col gap-0.5">
+              <strong className="font-medium">{item.guardian_name}{item.guardian_phone ? ` · ${item.guardian_phone}` : ""}</strong>
+              <span className="text-muted-foreground tabular-nums">
+                Отчёт за <time dateTime={item.report_date}>{calendarDate.format(new Date(item.report_date))}</time> · Попыток: {item.attempt_count}
+                {item.sent_at && <> · Отправлено <time dateTime={item.sent_at}>{localTime.format(new Date(item.sent_at))}</time></>}
+              </span>
+              {item.last_error && <span className="text-destructive">Ошибка: {item.last_error}</span>}
+            </div>
+            <StatusText tone={tone}>{deliveryStatusLabels[item.status]}</StatusText>
+          </li>;
+        })}</ul>}
     </section>
   </Page>;
 }
