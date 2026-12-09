@@ -534,4 +534,81 @@ begin
     raise exception 'Review Q2 unavailable after issue should finalize as issue: %, history %', res, h_status;
   end if;
 end $$;
+
+-- Open audit fix 3: idempotent attempt_key does not spend a second attempt on retry.
+do $$
+declare
+  bob uuid := '00000000-0000-4000-8000-000000000002';
+  admin_id uuid := '00000000-0000-4000-8000-000000000005';
+  bob_session uuid := gen_random_uuid();
+  group_id uuid := gen_random_uuid();
+  target_assignment uuid := gen_random_uuid();
+  today date := (now() at time zone 'Asia/Tashkent')::date;
+  batch uuid;
+  sense uuid;
+  version_id uuid;
+  key1 uuid := gen_random_uuid();
+  key2 uuid := gen_random_uuid();
+  issued bigint;
+  sig text;
+  res1 jsonb;
+  res2 jsonb;
+  res3 jsonb;
+  res4 jsonb;
+  row_count integer;
+begin
+  insert into auth.sessions(id, user_id) values (bob_session, bob);
+  insert into public.groups(id, name, level, starts_on) values (group_id, 'Pron idempotency', 'Fixture', today - 1);
+  insert into public.enrollments(group_id, student_id, enrolled_on) values (group_id, bob, today - 1);
+  insert into public.vocabulary_imports(owner_id, file_hash, rows, committed_at)
+    values (admin_id, md5(group_id::text) || md5(group_id::text), '[]', now()) returning id into batch;
+  insert into public.word_senses(word_key, sense_key) values (group_id || '-1', 'fixture') returning id into sense;
+  insert into public.word_versions(sense_id, version, import_id, content)
+    values (sense, 1, batch, jsonb_build_object(
+      'word', 'echo', 'translation', 'Эхо', 'unit', 'U1', 'level', 'Fixture', 'day', 1,
+      'audio', 'https://example.test/echo.mp3'
+    )) returning id into version_id;
+
+  insert into public.assignments(id, student_id, group_id, assigned_on, study_day, deadline_at)
+    values (target_assignment, bob, group_id, today, 1, now() + interval '1 day');
+  insert into public.assignment_items(assignment_id, position, word_version_id)
+    values (target_assignment, 1, version_id);
+  insert into public.assignment_checks(assignment_id, current_question) values (target_assignment, 1);
+  insert into public.assignment_check_questions(
+    assignment_id, question, item_position, raw_answer, normalized_answer, verdict, answered_at
+  ) values (target_assignment, 1, 1, 'echo', 'echo', 'correct', now());
+
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', bob, 'session_id', bob_session, 'role', 'authenticated')::text, true);
+
+  issued := pg_temp.now_ms();
+  sig := pg_temp.sign_attempt(bob, 'check', target_assignment, 0, 1, 1, 'issue', 0.40, 'stress', 'mock', 'mock-v1', issued);
+  res1 := public.record_pronunciation_attempt('check', target_assignment, 0, 1, 'issue', 0.40, 'stress', 'mock', 'mock-v1', sig, issued, key1);
+  if (res1->>'attempts_used')::integer <> 1 or (res1->>'finalized')::boolean then
+    raise exception 'Unexpected first attempt response: %', res1;
+  end if;
+
+  -- Replay with the same attempt_key (even without a fresh signature for attempt 2): must not add a row.
+  res2 := public.record_pronunciation_attempt('check', target_assignment, 0, 1, 'issue', 0.40, 'stress', 'mock', 'mock-v1', sig, issued, key1);
+  select count(*) into row_count from public.pronunciation_results r
+    where r.student_id = bob and r.session_id = target_assignment and r.question = 1;
+  if row_count <> 1 or (res2->>'attempts_used')::integer <> 1 or coalesce((res2->>'replayed')::boolean, false) is not true then
+    raise exception 'Replay spent an attempt or missed replayed flag: rows=%, res=%', row_count, res2;
+  end if;
+
+  -- A different attempt_key records attempt 2 (and finalizes on 'correct').
+  issued := pg_temp.now_ms();
+  sig := pg_temp.sign_attempt(bob, 'check', target_assignment, 0, 1, 2, 'correct', 0.95, null, 'mock', 'mock-v1', issued);
+  res3 := public.record_pronunciation_attempt('check', target_assignment, 0, 1, 'correct', 0.95, null, 'mock', 'mock-v1', sig, issued, key2);
+  if (res3->>'attempts_used')::integer <> 2 or (res3->>'finalized')::boolean is not true then
+    raise exception 'Second key did not record attempt 2: %', res3;
+  end if;
+
+  -- Replaying key2 after finalization still returns finalized + replayed without error.
+  res4 := public.record_pronunciation_attempt('check', target_assignment, 0, 1, 'correct', 0.95, null, 'mock', 'mock-v1', sig, issued, key2);
+  if (res4->>'attempts_used')::integer <> 2 or (res4->>'finalized')::boolean is not true
+    or res4->>'final_status' is distinct from 'correct' or coalesce((res4->>'replayed')::boolean, false) is not true then
+    raise exception 'Replay after finalization failed: %', res4;
+  end if;
+end $$;
 rollback;

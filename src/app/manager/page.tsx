@@ -35,6 +35,17 @@ type NotificationRecord = {
   created_at: string;
 };
 
+type GuardianRecord = {
+  guardian_id: string;
+  name: string;
+  phone: string | null;
+  student_id: string;
+  student_name: string;
+  linked: boolean;
+  telegram: boolean;
+  code_expires_at: string | null;
+};
+
 type Dashboard = {
   today: string;
   closed_from: string;
@@ -42,6 +53,7 @@ type Dashboard = {
   students: { id: string; name: string; overdue: number; pending: number; late: number; review_overdue: number }[];
   assignments: Assignment[];
   unlinked_students: { id: string; name: string }[];
+  guardians?: GuardianRecord[];
   notifications: NotificationRecord[];
 };
 
@@ -98,6 +110,15 @@ export default async function ManagerPage({ searchParams }: {
   if (error?.code === "22023") redirect("/manager");
   if (error) throw new Error("Manager dashboard lookup failed");
   const report = data as Dashboard;
+  const guardians = report.guardians ?? [];
+  const linkedGuardians = Array.from(
+    new Map(
+      guardians
+        .filter((g) => g.linked)
+        .map((g) => [g.guardian_id, { id: g.guardian_id, name: g.name, phone: g.phone }]),
+    ).values(),
+  );
+  const nowMs = Date.now();
   const byStudent = new Map<string, Assignment[]>();
   for (const assignment of report.assignments) {
     const current = byStudent.get(assignment.student_id) ?? [];
@@ -149,9 +170,33 @@ export default async function ManagerPage({ searchParams }: {
       {report.unlinked_students.length === 0
         ? <p>У всех закреплённых учеников привязан родитель в Telegram.</p>
         : <>
+          <p>Без привязанного Telegram:</p>
           <ul>{report.unlinked_students.map((student) => <li key={student.id}>{student.name}</li>)}</ul>
-          <GuardianLinkForm students={report.unlinked_students} />
         </>}
+      {guardians.length > 0 && (
+        <ul className={styles.assignments}>
+          {guardians.map((guardian) => {
+            const statusText = guardian.linked && guardian.telegram
+              ? "Telegram подключён"
+              : guardian.code_expires_at && new Date(guardian.code_expires_at).valueOf() > nowMs
+                ? `Ожидает привязки до ${localTime.format(new Date(guardian.code_expires_at))}`
+                : "Код истёк";
+            return (
+              <li key={`${guardian.student_id}-${guardian.guardian_id}`}>
+                <strong>{guardian.student_name}</strong>
+                <div>{guardian.name}{guardian.phone ? ` · ${guardian.phone}` : ""}</div>
+                <div>{statusText}</div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {report.students.length > 0 && (
+        <GuardianLinkForm
+          students={report.students.map((student) => ({ id: student.id, name: student.name }))}
+          guardians={linkedGuardians}
+        />
+      )}
     </section>
 
     <section className={styles.student}>

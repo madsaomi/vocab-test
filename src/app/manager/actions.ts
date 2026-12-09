@@ -15,14 +15,23 @@ export async function createGuardianLink(
   form: FormData,
 ): Promise<GuardianLinkState> {
   const studentId = form.get("student_id");
+  const existingGuardianRaw = form.get("existing_guardian");
   const guardianName = form.get("guardian_name");
   const guardianPhone = form.get("guardian_phone");
 
   if (typeof studentId !== "string" || !uuid.test(studentId)) {
     return { error: "Выберите ученика." };
   }
+
+  const existingGuardian = typeof existingGuardianRaw === "string" && existingGuardianRaw.trim().length > 0
+    ? existingGuardianRaw.trim()
+    : null;
+  if (existingGuardian && !uuid.test(existingGuardian)) {
+    return { error: "Выберите корректного родителя." };
+  }
+
   const cleanName = typeof guardianName === "string" ? guardianName.trim() : "";
-  if (cleanName.length < 1 || cleanName.length > 120) {
+  if (!existingGuardian && (cleanName.length < 1 || cleanName.length > 120)) {
     return { error: "Укажите имя родителя (до 120 символов)." };
   }
   const cleanPhone = typeof guardianPhone === "string" ? guardianPhone.trim() || null : null;
@@ -30,11 +39,15 @@ export async function createGuardianLink(
   const client = await supabase();
   const { data, error } = await client.rpc("create_guardian_link_code", {
     target_student: studentId,
-    guardian_name: cleanName,
-    guardian_phone: cleanPhone,
+    guardian_name: existingGuardian ? "" : cleanName,
+    guardian_phone: existingGuardian ? null : cleanPhone,
+    existing_guardian: existingGuardian,
   });
 
   if (error?.code === "42501") return { error: "Нет прав для привязки этого ученика." };
+  if (error?.code === "22023" && error.message.includes("guardian_already_linked")) {
+    return { error: "Этот родитель уже привязан к ученику." };
+  }
   if (error?.code === "22023") return { error: "Проверьте данные родителя и ученика." };
   if (error || !data) return { error: "Не удалось создать код привязки." };
 

@@ -35,16 +35,23 @@ export async function POST(request: Request) {
   const roundRaw = form.get("round_number");
   const questionRaw = form.get("question");
   const unavailableReasonRaw = form.get("unavailable_reason");
+  const attemptKeyRaw = form.get("attempt_key");
   const audioFile = form.get("audio");
 
   const roundNumber = typeof roundRaw === "string" ? Number.parseInt(roundRaw, 10) : Number.NaN;
   const question = typeof questionRaw === "string" ? Number.parseInt(questionRaw, 10) : Number.NaN;
+  const attemptKey = attemptKeyRaw === null || attemptKeyRaw === ""
+    ? null
+    : typeof attemptKeyRaw === "string" && uuid.test(attemptKeyRaw)
+      ? attemptKeyRaw.toLowerCase()
+      : "invalid";
 
   if (
     typeof sessionKind !== "string" || !sessionKinds.has(sessionKind)
     || typeof sessionIdRaw !== "string" || !uuid.test(sessionIdRaw)
     || !Number.isInteger(roundNumber) || roundNumber < 0
     || !Number.isInteger(question) || question < 1
+    || attemptKey === "invalid"
   ) {
     return Response.json({ error: "invalid_payload" }, { status: 400 });
   }
@@ -157,6 +164,7 @@ export async function POST(request: Request) {
     model_version: outcome.modelVersion,
     signature,
     issued_at: issuedAt,
+    attempt_key: attemptKey,
   });
 
   if (isRateLimited(attemptError)) return rateLimitedResponse(attemptError);

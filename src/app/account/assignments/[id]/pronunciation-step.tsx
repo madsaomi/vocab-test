@@ -16,6 +16,12 @@ type AttemptResponse = {
   attempts_used: number;
   max_attempts: number;
   reference_audio: string | null;
+  replayed?: boolean;
+};
+
+type PendingAttempt = {
+  blob: Blob;
+  attemptKey: string;
 };
 
 // Server state of the current question (public.pronunciation_question_context), so a reload restores the
@@ -73,6 +79,8 @@ export function PronunciationStep({
   );
   // A non-final attempt is always an "issue" result; the server keeps that status (SPEC §6).
   const [issueRecorded, setIssueRecorded] = useState(restored?.issue_recorded ?? false);
+  // Keep the last unsent recording with its idempotency key so a network retry reuses the same key.
+  const [pendingRetry, setPendingRetry] = useState<PendingAttempt | null>(null);
 
   useEffect(() => {
     mounted.current = true;
@@ -91,7 +99,8 @@ export function PronunciationStep({
     };
   }, []);
 
-  async function submitAttempt(audioBlob: Blob | null, unavailableReason?: string) {
+  async function submitAttempt(audioBlob: Blob | null, unavailableReason?: string, attemptKey?: string) {
+    const key = attemptKey ?? crypto.randomUUID();
     setSubmitting(true);
     setNotice(null);
     try {
@@ -100,6 +109,7 @@ export function PronunciationStep({
       form.append("session_id", sessionId);
       form.append("round_number", String(roundNumber));
       form.append("question", String(question));
+      form.append("attempt_key", key);
       if (unavailableReason) {
         form.append("unavailable_reason", unavailableReason);
       } else if (audioBlob) {
@@ -108,6 +118,7 @@ export function PronunciationStep({
         if (!audio) {
           // Too short or undecodable on this device: let the learner record again or move on
           // themselves instead of closing the question as "unavailable" (SPEC §6).
+          setPendingRetry(null);
           setNotice("Запись не получилось обработать. Запишите слово ещё раз, чуть дольше, или продолжите без оценки произношения.");
           return;
         }
@@ -120,15 +131,18 @@ export function PronunciationStep({
       });
 
       if (response.status === 429) {
+        if (audioBlob) setPendingRetry({ blob: audioBlob, attemptKey: key });
         setNotice("Слишком много попыток подряд. Подождите минуту и попробуйте снова или продолжите без оценки произношения.");
         return;
       }
       if (!response.ok) {
-        setNotice("Не удалось оценить произношение. Вы можете продолжить без оценки произношения.");
+        if (audioBlob) setPendingRetry({ blob: audioBlob, attemptKey: key });
+        setNotice("Не удалось оценить произношение. Повторите отправку или продолжите без оценки произношения.");
         return;
       }
 
       const result = (await response.json()) as AttemptResponse;
+      setPendingRetry(null);
       setAttemptsUsed(result.attempts_used);
       setMaxAttempts(result.max_attempts);
       setReferenceAudio(result.reference_audio);
@@ -141,7 +155,8 @@ export function PronunciationStep({
         setNotice(retryNotice(result.attempts_used, result.max_attempts));
       }
     } catch {
-      setNotice("Ошибка сети при проверке произношения. Вы можете продолжить без оценки.");
+      if (audioBlob) setPendingRetry({ blob: audioBlob, attemptKey: key });
+      setNotice("Ошибка сети при проверке произношения. Повторите отправку или продолжите без оценки.");
     } finally {
       setSubmitting(false);
     }
@@ -150,6 +165,7 @@ export function PronunciationStep({
   async function startRecording() {
     if (permissionPendingRef.current) return;
     setNotice(null);
+    setPendingRetry(null);
     if (
       typeof navigator === "undefined"
       || !navigator.mediaDevices?.getUserMedia
@@ -201,7 +217,7 @@ export function PronunciationStep({
         setRecording(false);
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
         chunksRef.current = [];
-        void submitAttempt(blob);
+        void submitAttempt(blob, undefined, crypto.randomUUID());
       };
 
       recorder.start();
@@ -249,6 +265,16 @@ export function PronunciationStep({
           <span aria-hidden="true" className="size-2.5 animate-pulse rounded-full bg-current" />
           Остановить и проверить
         </Button>}
+      {pendingRetry && !recording && (
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={submitting || finalized}
+          onClick={() => void submitAttempt(pendingRetry.blob, undefined, pendingRetry.attemptKey)}
+        >
+          Повторить отправку записи
+        </Button>
+      )}
       {attemptsUsed > 0 && <span className="text-sm tabular-nums text-muted-foreground">Попытка {attemptsUsed} из {maxAttempts}</span>}
     </div>
     <form action={fallbackAction}>

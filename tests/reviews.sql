@@ -404,4 +404,132 @@ begin
   end if;
 end
 $$;
+
+-- Open audit fixes 1 & 2:
+-- (1a) Words with a pending correction are excluded from start_review_session.
+-- (1b) A review answer after a correction round started during the session is not independent.
+-- (2) correction_write pushes a weak word's next_due_at to now() + short_minutes.
+do $$
+declare
+  alice uuid := '00000000-0000-4000-8000-000000000001';
+  admin_id uuid := '00000000-0000-4000-8000-000000000005';
+  alice_session uuid := gen_random_uuid();
+  grp uuid := gen_random_uuid();
+  asgn uuid := gen_random_uuid();
+  batch uuid;
+  s_pending uuid;
+  v_pending uuid;
+  s_free uuid;
+  v_free uuid;
+  rev_id uuid;
+  due_before timestamptz;
+  due_after timestamptz;
+  stage_before integer;
+  succ_before integer;
+  stage_after integer;
+  succ_after integer;
+  short_mins integer;
+  today date := (now() at time zone 'Asia/Tashkent')::date;
+begin
+  insert into auth.sessions(id, user_id) values (alice_session, alice);
+  insert into public.groups(id, name, level, starts_on) values (grp, 'Audit fix group', 'Fixture', today - 2);
+  insert into public.enrollments(group_id, student_id, enrolled_on) values (grp, alice, today - 2);
+
+  insert into public.vocabulary_imports(owner_id, file_hash, rows, committed_at)
+    values (admin_id, md5(grp::text) || md5(grp::text), '[]', now()) returning id into batch;
+
+  insert into public.word_senses(word_key, sense_key) values (grp || '-pend', 'fix') returning id into s_pending;
+  insert into public.word_versions(sense_id, version, import_id, content)
+    values (s_pending, 1, batch, jsonb_build_object('word', 'alpha', 'translation', 'Альфа-тест', 'unit', 'U1', 'level', 'A1', 'day', 1))
+    returning id into v_pending;
+
+  insert into public.word_senses(word_key, sense_key) values (grp || '-free', 'fix') returning id into s_free;
+  insert into public.word_versions(sense_id, version, import_id, content)
+    values (s_free, 1, batch, jsonb_build_object('word', 'beta', 'translation', 'Бета-тест', 'unit', 'U1', 'level', 'A1', 'day', 1))
+    returning id into v_free;
+
+  -- Close any active review session for Alice and clear other due words so selection is deterministic.
+  update public.review_sessions set finished_at = now() where student_id = alice and finished_at is null;
+  update public.learner_word_state set next_due_at = now() + interval '10 days'
+    where student_id = alice and next_due_at is not null;
+
+  -- Create an incomplete assignment whose check is finished (failed 0/1) so s_pending awaits correction.
+  insert into public.assignments(id, student_id, group_id, assigned_on, study_day, deadline_at, completed_at)
+    values (asgn, alice, grp, today, 1, now() + interval '1 day', null);
+  insert into public.assignment_items(assignment_id, position, word_version_id) values (asgn, 1, v_pending);
+  insert into public.assignment_checks(assignment_id, current_question, finished_at)
+    values (asgn, 1, now() - interval '3 hours');
+  insert into public.assignment_check_questions(
+    assignment_id, question, item_position, raw_answer, normalized_answer, verdict, answered_at,
+    pronunciation_status, pronunciation_recorded_at
+  ) values (
+    asgn, 1, 1, 'wrong', 'wrong', 'incorrect', now() - interval '3 hours',
+    'unavailable', now() - interval '3 hours'
+  );
+
+  -- Make both s_pending and s_free due now (s_pending is weak and overdue since 1h ago).
+  due_before := now() - interval '1 hour';
+  insert into public.learner_word_state(student_id, sense_id, word_version_id, stage, next_due_at, next_interval, weak, last_checked_at)
+    values (alice, s_pending, v_pending, 1, due_before, '2h', true, now() - interval '3 hours')
+    on conflict (student_id, sense_id) do update
+      set next_due_at = excluded.next_due_at, next_interval = '2h', weak = true, stage = 1;
+  insert into public.learner_word_state(student_id, sense_id, word_version_id, stage, next_due_at, next_interval, weak, last_checked_at)
+    values (alice, s_free, v_free, 1, due_before, '2d', false, now() - interval '3 days')
+    on conflict (student_id, sense_id) do update
+      set next_due_at = excluded.next_due_at, next_interval = '2d', weak = false, stage = 1;
+
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', alice, 'session_id', alice_session, 'role', 'authenticated')::text, true);
+
+  -- (1a) start_review_session must exclude s_pending and pick only s_free.
+  rev_id := public.start_review_session();
+  if rev_id is null then
+    raise exception 'start_review_session returned null when s_free was due';
+  end if;
+  if exists (select 1 from public.review_session_questions q where q.session_id = rev_id and q.word_version_id = v_pending) then
+    raise exception 'start_review_session included a word with a pending correction';
+  end if;
+  if not exists (select 1 from public.review_session_questions q where q.session_id = rev_id and q.word_version_id = v_free) then
+    raise exception 'start_review_session did not include the eligible word s_free';
+  end if;
+
+  -- Finish that review session cleanly.
+  update public.review_sessions set finished_at = now() where id = rev_id;
+
+  -- (2) Starting correction and submitting correction_write pushes s_pending.next_due_at to now() + short_minutes.
+  select s.short_minutes into strict short_mins from public.review_settings s where s.id;
+  perform public.advance_assignment_followup(asgn, 1, 0, 'start_correction');
+  perform public.advance_assignment_followup(asgn, 1, 1, 'correction_write', 'alpha');
+  select w.next_due_at into due_after from public.learner_word_state w
+    where w.student_id = alice and w.sense_id = s_pending;
+  if due_after < now() + make_interval(mins => short_mins - 1) then
+    raise exception 'correction_write did not push weak word due time to now()+short_minutes: %', due_after;
+  end if;
+
+  -- (1b) A review session that already contained s_pending before a correction round started:
+  -- answering it in review after correction started must NOT count as independent or advance stage.
+  update public.learner_word_state set stage = 1, next_due_at = now() - interval '10 minutes',
+    next_interval = '2d', weak = false, independent_successes = 2
+    where student_id = alice and sense_id = s_pending;
+  select w.stage, w.independent_successes into stage_before, succ_before
+    from public.learner_word_state w where w.student_id = alice and w.sense_id = s_pending;
+
+  rev_id := gen_random_uuid();
+  insert into public.review_sessions(id, student_id, started_at, current_question)
+    values (rev_id, alice, now() - interval '10 minutes', 1);
+  insert into public.review_session_questions(session_id, question, word_version_id, presented_at)
+    values (rev_id, 1, v_pending, now() - interval '10 minutes');
+
+  -- Round 1's started_at is now() (between review started_at and checked_at).
+  perform public.advance_review_session(rev_id, 1, 'write', 'alpha');
+  perform public.advance_review_session(rev_id, 1, 'unavailable');
+
+  select w.stage, w.independent_successes into stage_after, succ_after
+    from public.learner_word_state w where w.student_id = alice and w.sense_id = s_pending;
+  if stage_after <> stage_before or succ_after <> succ_before then
+    raise exception 'Review answer after concurrent correction was treated as independent: stage %->%, succ %->%',
+      stage_before, stage_after, succ_before, succ_after;
+  end if;
+end
+$$;
 rollback;

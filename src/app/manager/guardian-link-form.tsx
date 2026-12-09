@@ -1,15 +1,24 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { createGuardianLink } from "./actions";
 import styles from "./report.module.css";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/app/page";
 
 type StudentOption = { id: string; name: string };
+type GuardianOption = { id: string; name: string; phone: string | null };
 
-export function GuardianLinkForm({ students }: { students: StudentOption[] }) {
+export function GuardianLinkForm({
+  students,
+  guardians = [],
+}: {
+  students: StudentOption[];
+  guardians?: GuardianOption[];
+}) {
   const [state, action, pending] = useActionState(createGuardianLink, null);
+  const [existingGuardian, setExistingGuardian] = useState("");
+  const usingExisting = existingGuardian.length > 0;
 
   return (
     <form action={action} className={styles.form}>
@@ -21,14 +30,35 @@ export function GuardianLinkForm({ students }: { students: StudentOption[] }) {
           ))}
         </select>
       </label>
-      <label>
-        Имя родителя
-        <input name="guardian_name" maxLength={120} required placeholder="Например, Мама Алисы" />
-      </label>
-      <label>
-        Телефон родителя (необязательно)
-        <input name="guardian_phone" type="tel" maxLength={40} placeholder="+998 90 000 00 00" />
-      </label>
+      {guardians.length > 0 && (
+        <label>
+          Существующий родитель
+          <select
+            name="existing_guardian"
+            value={existingGuardian}
+            onChange={(event) => setExistingGuardian(event.target.value)}
+          >
+            <option value="">Новый родитель</option>
+            {guardians.map((guardian) => (
+              <option key={guardian.id} value={guardian.id}>
+                {guardian.name}{guardian.phone ? ` (${guardian.phone})` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!usingExisting && (
+        <>
+          <label>
+            Имя родителя
+            <input name="guardian_name" maxLength={120} required placeholder="Например, Мама Алисы" />
+          </label>
+          <label>
+            Телефон родителя (необязательно)
+            <input name="guardian_phone" type="tel" maxLength={40} placeholder="+998 90 000 00 00" />
+          </label>
+        </>
+      )}
       <Button disabled={pending} className="w-full sm:w-fit">
         {pending ? "Создаём код..." : "Создать код привязки"}
       </Button>
