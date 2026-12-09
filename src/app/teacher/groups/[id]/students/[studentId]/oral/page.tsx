@@ -86,6 +86,11 @@ export default async function OralChecksPage({ params, searchParams }: {
 
     {check && !check.finished_at && <section className="flex flex-col gap-3">
       <SectionTitle description="Назовите ученику русский перевод и отметьте результат по каждому слову.">Проверка ученика</SectionTitle>
+      {check.items.length < 10 && (
+        <Notice tone="info">
+          В наборе {check.items.length} из рекомендованных 10–15 слов — у ученика пока недостаточно назначенных слов в этой группе.
+        </Notice>
+      )}
       <form className="flex flex-col gap-3" action={finishOralCheck.bind(null, id, studentId, check.id, check.items.map(({ position }) => position))}>
         {check.items.map((item) => <fieldset className={styles.item} key={item.position}>
           <legend><ItemHeading item={item} /></legend>

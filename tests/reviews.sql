@@ -144,6 +144,10 @@ begin
   perform private.apply_review_outcome(carol, versions[2], 'initial', 'carol-reassigned',
     current_due, 'incorrect', 'unavailable', null);
   perform pg_temp.expect_schedule(carol, senses[2], 1, '2h', current_due + interval '2 hours', true);
+  -- Owner decision (§7.3): an incorrect retake does not drop the stage a second time (stays at 1, +2h).
+  perform private.apply_review_outcome(carol, versions[2], 'retake', 'carol-reassigned:1:0',
+    current_due + interval '20 minutes', 'incorrect', 'unavailable', null);
+  perform pg_temp.expect_schedule(carol, senses[2], 1, '2h', current_due + interval '140 minutes', true);
   perform private.apply_review_outcome(carol, versions[2], 'retake', 'carol-reassigned:1:1',
     current_due + interval '40 minutes', 'correct', 'unavailable', null);
   perform pg_temp.expect_schedule(carol, senses[2], 1, '2h', current_due + interval '160 minutes', true);
