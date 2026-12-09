@@ -140,6 +140,7 @@ begin
   foreach learner_name in array array['alice', 'bob'] loop
     learner := case learner_name when 'alice' then '00000000-0000-4000-8000-000000000001'::uuid
       else '00000000-0000-4000-8000-000000000002'::uuid end;
+    delete from private.rate_limit_counters where user_id = learner;
     group_id := gen_random_uuid();
     check_target := gen_random_uuid();
     followup_target := gen_random_uuid();

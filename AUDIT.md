@@ -93,7 +93,7 @@
 
 ### Исправлено 9 декабря (вторая партия, ветка `audit-open-fixes`)
 
-Миграция `supabase/migrations/20261209000200_audit_open_fixes.sql`, правки API/UI и SQL-сценарии в `tests/reviews.sql`, `tests/pronunciation.sql`, `tests/parent-notifications.sql`. Проверено: `npm run typecheck`, `npm run build`, юнит-тесты (`pronunciation-decision.test.mjs`, `vocabulary-xlsx.test.mjs`). **На живой БД не прогонялось** — Docker/WSL2 на этой машине не установлены.
+Миграция `supabase/migrations/20261209000200_audit_open_fixes.sql`, правки API/UI и SQL-сценарии в `tests/reviews.sql`, `tests/pronunciation.sql`, `tests/parent-notifications.sql`. Проверено на локальном Supabase (`npx supabase db reset` + `npm test` — **36/36 тестов прошли**, включая все SQL-сценарии и HTTP-тесты), а также `npm run typecheck` и `npm run build`.
 
 - **Повторение и коррекция (Codex, §5, §7):** `start_review_session` исключает слова из незакрытых заданий с завершённой проверкой (ожидающих коррекции/пересдачи); `private.apply_review_outcome` считает ответ в повторении несамостоятельным, если коррекция по этому смыслу началась во время сессии повторения.
 - **«Через 2 часа после коррекции» (Codex, §7.3):** `advance_assignment_followup` при `correction_write` сдвигает `next_due_at` слабого слова на `now() + short_minutes` без изменения ступени и счётчиков.
