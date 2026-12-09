@@ -63,7 +63,7 @@ export default async function CheckPage({ params, searchParams }: {
           <h2 className="font-display text-3xl font-semibold tracking-tight">Готовы проверить себя?</h2>
           <p className="text-muted-foreground">Вспомните английское слово по русскому переводу.</p>
         </div>
-        <ActionRow>
+        <ActionRow align="center">
           <Link href={studyPath} className={buttonVariants({ variant: "outline" })}>Вернуться к изучению</Link>
           <form action={action}><Button name="step" value="start">Начать проверку</Button></form>
         </ActionRow>
@@ -103,7 +103,7 @@ export default async function CheckPage({ params, searchParams }: {
           Первая проверка. Для выполнения нужно {state.required}.
         </ResultHeadline>
         <MissedWords words={state.missed} />
-        <ActionRow>
+        <ActionRow align="center">
           <Link href={studyPath} className={buttonVariants({ variant: "outline" })}>Вернуться к изучению</Link>
           {!state.passed && <Link href={followupPath} prefetch={false} className={buttonVariants()}>Разобрать ошибки</Link>}
         </ActionRow>

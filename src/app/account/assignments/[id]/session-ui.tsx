@@ -86,8 +86,11 @@ export function ResultHeadline({ passed, title, correct, total, required, childr
 }
 
 /** Session buttons; on phones they float in a glass dock at the bottom of the screen. */
-export function ActionRow({ children }: { children: ReactNode }) {
-  return <div className="action-dock flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end [&>*]:w-full sm:[&>*]:w-auto [&_button]:w-full">
+export function ActionRow({ children, align = "end" }: { children: ReactNode; align?: "end" | "center" }) {
+  return <div className={cn(
+    "action-dock flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap [&>*]:w-full sm:[&>*]:w-auto [&_button]:w-full",
+    align === "center" ? "sm:justify-center" : "sm:justify-end",
+  )}>
     {children}
   </div>;
 }

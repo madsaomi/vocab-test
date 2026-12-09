@@ -86,7 +86,7 @@ export default async function FollowupPage({ params, searchParams }: {
         {state.pause && <Notice tone="info">
           Вы прошли два раунда разбора и повторной проверки. Сделайте перерыв и вернитесь к заданию позже.
         </Notice>}
-        <ActionRow>
+        <ActionRow align="center">
           <Link href="/account" prefetch={false} className={buttonVariants({ variant: "outline" })}>
             {state.passed ? "Вернуться в кабинет" : "Вернуться позже"}
           </Link>
@@ -112,7 +112,7 @@ export default async function FollowupPage({ params, searchParams }: {
           <h2 className="text-xl font-semibold">Повторная проверка</h2>
           <p className="text-muted-foreground">Вспомните все слова задания по русским переводам.</p>
         </div>
-        <ActionRow>
+        <ActionRow align="center">
           <form action={action}><Button name="step" value="start_retake">Начать повторную проверку</Button></form>
         </ActionRow>
       </>}

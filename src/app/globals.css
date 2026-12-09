@@ -245,7 +245,10 @@
     @apply border-b-0;
   }
   .import-preview {
-    @apply max-h-96 overflow-auto;
+    @apply max-h-96 overflow-auto rounded-xl border bg-card;
+  }
+  .import-preview .calendar-table {
+    @apply table w-full rounded-none border-0;
   }
   /* Top-level page blocks rise in one after another; prefers-reduced-motion below disables it. */
   .page-enter > * {
