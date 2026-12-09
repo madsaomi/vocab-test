@@ -116,7 +116,14 @@ export default async function FollowupPage({ params, searchParams }: {
           <form action={action}><Button name="step" value="start_retake">Начать повторную проверку</Button></form>
         </ActionRow>
       </>}
-      {state.phase === "correction_question" && <WrittenAnswer action={action} correction />}
+      {state.phase === "correction_question" && (
+        <WrittenAnswer
+          key={`correction-${state.round}-${state.question}`}
+          action={action}
+          correction
+          sessionContext={{ sessionKind: "followup", sessionId: id, roundNumber: state.round, question: state.question }}
+        />
+      )}
       {state.phase === "correction_feedback" && <>
         <AnswerFeedback answer={state.answer} expected={state.expected} audio={state.audio} />
         <ActionRow>
@@ -125,7 +132,13 @@ export default async function FollowupPage({ params, searchParams }: {
           </Button></form>
         </ActionRow>
       </>}
-      {state.phase === "question" && <WrittenAnswer action={action} />}
+      {state.phase === "question" && (
+        <WrittenAnswer
+          key={`retake-${state.round}-${state.question}`}
+          action={action}
+          sessionContext={{ sessionKind: "followup", sessionId: id, roundNumber: state.round, question: state.question }}
+        />
+      )}
       {state.phase === "pronunciation" && <PronunciationStep
         key={`${state.round}-${state.question}`}
         sessionKind="followup" sessionId={id} roundNumber={state.round} question={state.question} fallbackAction={action}

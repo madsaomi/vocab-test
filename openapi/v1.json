@@ -1,0 +1,1855 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Stanford Vocabulary API v1",
+    "version": "1.0.0",
+    "description": "HTTP API v1 contract for Stanford Vocabulary (Next.js App Router + Supabase + Vosk), aligned with SPEC §12."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local Next.js server"
+    },
+    {
+      "url": "/",
+      "description": "Same-origin"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Account",
+      "description": "Authenticated user profile, roles, and daily learner work."
+    },
+    {
+      "name": "Directory",
+      "description": "RLS-protected group and profile lookups."
+    },
+    {
+      "name": "Sessions",
+      "description": "Student assessment/review answer submission, completion, pronunciation, and focus telemetry."
+    },
+    {
+      "name": "Teacher",
+      "description": "Teacher reporting endpoints."
+    },
+    {
+      "name": "Telegram",
+      "description": "Telegram guardian webhook and internal digest delivery."
+    }
+  ],
+  "paths": {
+    "/api/me": {
+      "get": {
+        "tags": ["Account"],
+        "summary": "Get current authenticated account and roles",
+        "operationId": "getMe",
+        "security": [{ "SupabaseSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "Authenticated account details and assigned roles.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/me/today": {
+      "get": {
+        "tags": ["Account"],
+        "summary": "Get current student's daily assignments",
+        "operationId": "getMyDailyWork",
+        "security": [{ "SupabaseSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "Daily work list for the authenticated student (Asia/Tashkent date).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyWorkResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/groups/{id}": {
+      "get": {
+        "tags": ["Directory"],
+        "summary": "Get a group by UUID (RLS-protected)",
+        "operationId": "getGroupById",
+        "security": [{ "SupabaseSessionCookie": [] }],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UuidIdPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Group record visible to the authenticated user.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/profiles/{id}": {
+      "get": {
+        "tags": ["Directory"],
+        "summary": "Get a profile by UUID (RLS-protected)",
+        "operationId": "getProfileById",
+        "security": [{ "SupabaseSessionCookie": [] }],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UuidIdPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profile summary visible to the authenticated user.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/sessions/{id}/answers": {
+      "post": {
+        "tags": ["Sessions"],
+        "summary": "Submit an idempotent written answer for a check, follow-up, or review session",
+        "description": "Records a student's written answer with client_event_id idempotency. For check, followup retake, and review questions, transitions to phase 'pronunciation' and strictly omits expected, word, audio, reference_audio, and verdict until the first oral attempt completes or status 'unavailable' is recorded.",
+        "operationId": "submitSessionAnswer",
+        "security": [{ "SupabaseSessionCookie": [] }],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionIdPath"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionAnswerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Answer accepted or idempotently replayed. When phase is 'pronunciation', expected, word, audio, reference_audio, and verdict are strictly omitted.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionAnswerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/SessionConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/sessions/{id}/finish": {
+      "post": {
+        "tags": ["Sessions"],
+        "summary": "Finalize a check, follow-up, or review session and return its result",
+        "description": "Finalizes an active session (or transitions follow-up correction to retake_ready) once all required items are complete, or replays the finalized state idempotently with already_finished: true.",
+        "operationId": "finishSession",
+        "security": [{ "SupabaseSessionCookie": [] }],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionIdPath"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "Optional disambiguation payload. May be omitted or empty JSON `{}`.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionFinishRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session finalized (or follow-up correction transitioned to retake_ready) or idempotently replayed.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionFinishResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/SessionConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/sessions/events": {
+      "post": {
+        "tags": ["Sessions"],
+        "summary": "Record a student focus or paste telemetry event",
+        "operationId": "recordFocusEvent",
+        "security": [{ "SupabaseSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FocusEventRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Focus event recorded (or deduplicated by client_event_id)."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/sessions/pronunciation": {
+      "post": {
+        "tags": ["Sessions"],
+        "summary": "Submit an oral pronunciation attempt or report audio unavailability",
+        "operationId": "submitPronunciationAttempt",
+        "security": [{ "SupabaseSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PronunciationAttemptRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pronunciation attempt evaluated and recorded (or idempotently replayed via attempt_key).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PronunciationAttemptResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "Server pronunciation signature was rejected or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/teacher/groups/{id}/report": {
+      "get": {
+        "tags": ["Teacher"],
+        "summary": "Get discipline, mastery, and focus report for a teacher's group",
+        "operationId": "getTeacherGroupReport",
+        "security": [{ "SupabaseSessionCookie": [] }],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UuidIdPath"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Start date (YYYY-MM-DD, Asia/Tashkent). Defaults to 29 days before `to`.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "End date (YYYY-MM-DD, Asia/Tashkent). Defaults to today in Asia/Tashkent.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "learner",
+            "in": "query",
+            "required": false,
+            "description": "Optional student UUID filter within the group.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "unit",
+            "in": "query",
+            "required": false,
+            "description": "Optional unit name filter.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Optional assignment status filter.",
+            "schema": {
+              "type": "string",
+              "enum": ["open", "overdue", "completed"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Aggregated teacher group report.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherGroupReportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/telegram/webhook": {
+      "post": {
+        "tags": ["Telegram"],
+        "summary": "Handle Telegram Bot API webhook updates for guardian linking",
+        "operationId": "handleTelegramWebhook",
+        "security": [{ "TelegramWebhookSecret": [] }],
+        "requestBody": {
+          "required": true,
+          "description": "Telegram Update JSON payload (maximum 64 KiB).",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Webhook processed, returning an acknowledgement or an inline Telegram sendMessage reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramWebhookResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "413": {
+            "description": "Request body exceeds 64 KiB limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/internal/telegram-digest": {
+      "get": {
+        "tags": ["Telegram"],
+        "summary": "Claim and deliver due Telegram guardian notifications",
+        "operationId": "runTelegramDigest",
+        "security": [{ "CronBearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Digest execution summary (or dry_run status when notifications are disabled).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramDigestResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "description": "Digest job is unconfigured or delivery/claim failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramDigestErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "SupabaseSessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sb-auth-token",
+        "description": "Supabase SSR session cookie(s) authenticating the current user."
+      },
+      "TelegramWebhookSecret": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-telegram-bot-api-secret-token",
+        "description": "Secret token verified against TELEGRAM_WEBHOOK_SECRET using timingSafeEqual."
+      },
+      "CronBearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Bearer CRON_SECRET token verified using timingSafeEqual."
+      }
+    },
+    "headers": {
+      "PrivateNoStore": {
+        "description": "Prevents shared and browser caching of authenticated responses.",
+        "schema": {
+          "type": "string",
+          "enum": ["private, no-store"]
+        }
+      },
+      "RetryAfter": {
+        "description": "Number of seconds until the caller should retry after rate limiting.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        }
+      }
+    },
+    "parameters": {
+      "UuidIdPath": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Resource UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "SessionIdPath": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Assignment UUID (for check/followup) or review session UUID (for review).",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid path parameter, malformed JSON/form-data, or invalid request payload.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing or invalid authentication credentials.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Authenticated caller lacks the required role or session ownership.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Target resource does not exist or is not visible to the caller.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "SessionConflict": {
+        "description": "Session state conflict (already_answered, session_finished, session_not_started, session_incomplete, question_out_of_order, or client_event_id_conflict).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/SessionConflictErrorResponse"
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "Caller exceeded the database-enforced rate limit (SQLSTATE P0429).",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/RetryAfter"
+          },
+          "Cache-Control": {
+            "$ref": "#/components/headers/PrivateNoStore"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/RateLimitedResponse"
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "Unexpected server or database error.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "Required service configuration or upstream integration is unavailable.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "SessionKind": {
+        "type": "string",
+        "enum": ["check", "followup", "review"]
+      },
+      "AppRole": {
+        "type": "string",
+        "enum": ["student", "teacher", "manager", "admin"]
+      },
+      "AnswerVerdict": {
+        "type": "string",
+        "enum": ["correct", "spelling", "incorrect"]
+      },
+      "PronunciationStatus": {
+        "type": "string",
+        "enum": ["correct", "issue", "unavailable"]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "SessionConflictErrorResponse": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "already_answered",
+              "session_finished",
+              "session_not_started",
+              "session_incomplete",
+              "question_out_of_order",
+              "client_event_id_conflict"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "RateLimitedResponse": {
+        "type": "object",
+        "required": ["error", "message"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": ["rate_limited"]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MeResponse": {
+        "type": "object",
+        "required": ["id", "display_name", "roles"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppRole"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "DailyWorkAssignment": {
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "day",
+          "deadline",
+          "group",
+          "word_count",
+          "assessment_started",
+          "assessment_finished",
+          "followup_state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "day": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "deadline": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "group": {
+            "type": "string"
+          },
+          "word_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "assessment_started": {
+            "type": "boolean"
+          },
+          "assessment_finished": {
+            "type": "boolean"
+          },
+          "followup_state": {
+            "type": "string",
+            "nullable": true,
+            "enum": ["correction", "retake", "pause", "result", null]
+          }
+        },
+        "additionalProperties": false
+      },
+      "DailyWorkResponse": {
+        "type": "object",
+        "required": ["today", "assignments"],
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyWorkAssignment"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "GroupResponse": {
+        "type": "object",
+        "required": ["id", "name", "level", "starts_on"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProfileResponse": {
+        "type": "object",
+        "required": ["id", "display_name"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SessionAnswerRequest": {
+        "type": "object",
+        "required": ["client_event_id", "question"],
+        "description": "Written answer payload. `answer` is required unless `skip` is true or `step` is 'skip' or 'correction_skip' (in which case it defaults to empty string). Contradictory `skip: true` with `step: 'write'` or `'correction_write'` is rejected with 400.",
+        "properties": {
+          "client_event_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Client-generated idempotency key (trimmed length 1..120)."
+          },
+          "question": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "answer": {
+            "type": "string",
+            "maxLength": 250
+          },
+          "session_kind": {
+            "type": "string",
+            "enum": ["check", "followup", "review"]
+          },
+          "round_number": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "step": {
+            "type": "string",
+            "enum": ["write", "skip", "correction_write", "correction_skip"]
+          },
+          "skip": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SessionAnswerPronunciationResponse": {
+        "type": "object",
+        "description": "Returned for check, followup retake, and review questions when pronunciation_status is not yet recorded. Strictly omits `expected`, `word`, `audio`, `reference_audio`, and `verdict` until the first oral attempt completes or `unavailable` is recorded.",
+        "required": [
+          "session_id",
+          "session_kind",
+          "round_number",
+          "question",
+          "phase",
+          "answer",
+          "accepted",
+          "replayed",
+          "client_event_id"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "session_kind": {
+            "type": "string",
+            "enum": ["check", "followup", "review"]
+          },
+          "round_number": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "question": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "phase": {
+            "type": "string",
+            "enum": ["pronunciation"]
+          },
+          "answer": {
+            "type": "string"
+          },
+          "accepted": {
+            "type": "boolean",
+            "enum": [true]
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "client_event_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "additionalProperties": false
+      },
+      "SessionAnswerCorrectionFeedbackResponse": {
+        "type": "object",
+        "description": "Returned for followup correction questions. Includes `expected` and `audio` only when the word sense is not pending an oral attempt elsewhere.",
+        "required": [
+          "session_id",
+          "session_kind",
+          "round_number",
+          "question",
+          "phase",
+          "answer",
+          "verdict",
+          "accepted",
+          "replayed",
+          "client_event_id"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "session_kind": {
+            "type": "string",
+            "enum": ["followup"]
+          },
+          "round_number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "question": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "phase": {
+            "type": "string",
+            "enum": ["correction_feedback"]
+          },
+          "answer": {
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/AnswerVerdict"
+          },
+          "expected": {
+            "type": "string"
+          },
+          "audio": {
+            "type": "string",
+            "nullable": true
+          },
+          "accepted": {
+            "type": "boolean",
+            "enum": [true]
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "client_event_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "additionalProperties": false
+      },
+      "SessionAnswerFeedbackReplayResponse": {
+        "type": "object",
+        "description": "Returned on idempotent replay after pronunciation_status has already been recorded for a check, followup retake, or review question. Includes `expected` and `audio` only when the sense is not pending an oral attempt elsewhere.",
+        "required": [
+          "session_id",
+          "session_kind",
+          "round_number",
+          "question",
+          "phase",
+          "answer",
+          "verdict",
+          "pronunciation",
+          "accepted",
+          "replayed",
+          "client_event_id"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "session_kind": {
+            "type": "string",
+            "enum": ["check", "followup", "review"]
+          },
+          "round_number": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "question": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "phase": {
+            "type": "string",
+            "enum": ["feedback"]
+          },
+          "answer": {
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/AnswerVerdict"
+          },
+          "pronunciation": {
+            "$ref": "#/components/schemas/PronunciationStatus"
+          },
+          "expected": {
+            "type": "string"
+          },
+          "audio": {
+            "type": "string",
+            "nullable": true
+          },
+          "accepted": {
+            "type": "boolean",
+            "enum": [true]
+          },
+          "replayed": {
+            "type": "boolean",
+            "enum": [true]
+          },
+          "client_event_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "additionalProperties": false
+      },
+      "SessionAnswerResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SessionAnswerPronunciationResponse"
+          },
+          {
+            "$ref": "#/components/schemas/SessionAnswerCorrectionFeedbackResponse"
+          },
+          {
+            "$ref": "#/components/schemas/SessionAnswerFeedbackReplayResponse"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "phase",
+          "mapping": {
+            "pronunciation": "#/components/schemas/SessionAnswerPronunciationResponse",
+            "correction_feedback": "#/components/schemas/SessionAnswerCorrectionFeedbackResponse",
+            "feedback": "#/components/schemas/SessionAnswerFeedbackReplayResponse"
+          }
+        }
+      },
+      "SessionFinishRequest": {
+        "type": "object",
+        "properties": {
+          "session_kind": {
+            "type": "string",
+            "enum": ["check", "followup", "review"]
+          },
+          "round_number": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "MissedWordItem": {
+        "type": "object",
+        "required": ["expected", "prompt", "answer", "verdict"],
+        "properties": {
+          "expected": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string",
+            "nullable": true
+          },
+          "verdict": {
+            "type": "string",
+            "enum": ["incorrect", "spelling"]
+          }
+        },
+        "additionalProperties": false
+      },
+      "SessionFinishCheckResponse": {
+        "type": "object",
+        "required": [
+          "session_id",
+          "session_kind",
+          "phase",
+          "already_finished",
+          "correct",
+          "total",
+          "required",
+          "passed",
+          "missed"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "session_kind": {
+            "type": "string",
+            "enum": ["check"]
+          },
+          "phase": {
+            "type": "string",
+            "enum": ["result"]
+          },
+          "already_finished": {
+            "type": "boolean"
+          },
+          "correct": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "required": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "missed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissedWordItem"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SessionFinishFollowupRetakeReadyResponse": {
+        "type": "object",
+        "required": [
+          "session_id",
+          "session_kind",
+          "round_number",
+          "round",
+          "phase",
+          "already_finished"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "session_kind": {
+            "type": "string",
+            "enum": ["followup"]
+          },
+          "round_number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "phase": {
+            "type": "string",
+            "enum": ["retake_ready"]
+          },
+          "already_finished": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SessionFinishFollowupResultResponse": {
+        "type": "object",
+        "required": [
+          "session_id",
+          "session_kind",
+          "round_number",
+          "phase",
+          "already_finished",
+          "first_correct",
+          "correct",
+          "total",
+          "required",
+          "passed",
+          "attempts",
+          "pause",
+          "next_round",
+          "missed"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "session_kind": {
+            "type": "string",
+            "enum": ["followup"]
+          },
+          "round_number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "phase": {
+            "type": "string",
+            "enum": ["result"]
+          },
+          "already_finished": {
+            "type": "boolean"
+          },
+          "first_correct": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "correct": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "required": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pause": {
+            "type": "boolean"
+          },
+          "next_round": {
+            "type": "integer",
+            "minimum": 2
+          },
+          "missed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissedWordItem"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SessionFinishReviewResponse": {
+        "type": "object",
+        "required": [
+          "session_id",
+          "id",
+          "session_kind",
+          "phase",
+          "already_finished",
+          "correct",
+          "total",
+          "missed"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "session_kind": {
+            "type": "string",
+            "enum": ["review"]
+          },
+          "phase": {
+            "type": "string",
+            "enum": ["result"]
+          },
+          "already_finished": {
+            "type": "boolean"
+          },
+          "correct": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissedWordItem"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SessionFinishResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SessionFinishCheckResponse"
+          },
+          {
+            "$ref": "#/components/schemas/SessionFinishFollowupRetakeReadyResponse"
+          },
+          {
+            "$ref": "#/components/schemas/SessionFinishFollowupResultResponse"
+          },
+          {
+            "$ref": "#/components/schemas/SessionFinishReviewResponse"
+          }
+        ]
+      },
+      "FocusEventRequest": {
+        "type": "object",
+        "required": [
+          "session_kind",
+          "session_id",
+          "round_number",
+          "question",
+          "phase",
+          "signal",
+          "started_at",
+          "ended_at",
+          "duration_ms",
+          "client_event_id"
+        ],
+        "properties": {
+          "session_kind": {
+            "type": "string",
+            "enum": ["check", "followup", "review"]
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "round_number": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "question": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "phase": {
+            "type": "string",
+            "enum": ["question", "pronunciation", "correction_question", "feedback"]
+          },
+          "signal": {
+            "type": "string",
+            "enum": ["visibility_hidden", "window_blur", "pagehide", "paste_attempt", "active_tick"]
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400000
+          },
+          "client_event_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "additionalProperties": false
+      },
+      "PronunciationAttemptRequest": {
+        "type": "object",
+        "required": ["session_kind", "session_id", "round_number", "question"],
+        "properties": {
+          "session_kind": {
+            "type": "string",
+            "enum": ["check", "followup", "review"]
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "round_number": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "question": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "unavailable_reason": {
+            "type": "string",
+            "description": "When non-empty, records status 'unavailable' without requiring audio upload."
+          },
+          "attempt_key": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional UUID idempotency key for deduplicating retried pronunciation submissions."
+          },
+          "audio": {
+            "type": "string",
+            "format": "binary",
+            "description": "Recorded audio file (max 2 MiB). Required when `unavailable_reason` is empty or omitted."
+          },
+          "mock_hint": {
+            "type": "string",
+            "description": "Test-only hint honored only when the mock pronunciation provider is configured."
+          }
+        }
+      },
+      "PronunciationAttemptResponse": {
+        "type": "object",
+        "required": ["finalized", "final_status", "attempts_used", "max_attempts", "reference_audio"],
+        "properties": {
+          "finalized": {
+            "type": "boolean"
+          },
+          "final_status": {
+            "type": "string",
+            "nullable": true,
+            "enum": ["correct", "issue", "unavailable", null]
+          },
+          "attempts_used": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "max_attempts": {
+            "type": "integer",
+            "enum": [4]
+          },
+          "reference_audio": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reference audio URL released after the first non-finalized oral attempt."
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "Present and true when the attempt_key matched an earlier recorded attempt."
+          }
+        },
+        "additionalProperties": false
+      },
+      "TeacherGroupRosterItem": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TeacherGroupStudentMetrics": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "assigned",
+          "due",
+          "completed",
+          "completed_due",
+          "overdue",
+          "late",
+          "first_correct",
+          "first_total",
+          "final_correct",
+          "final_total",
+          "review_correct",
+          "review_total",
+          "spelling_errors",
+          "pronunciation_issues",
+          "pronunciation_unavailable",
+          "active_seconds",
+          "away_seconds",
+          "interruptions",
+          "paste_attempts",
+          "suggest_oral_check"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assigned": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "due": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "completed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "completed_due": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "overdue": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "late": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first_correct": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "final_correct": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "final_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "review_correct": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "review_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "spelling_errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pronunciation_issues": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pronunciation_unavailable": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "active_seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "away_seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "interruptions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "paste_attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "suggest_oral_check": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TeacherGroupReportResponse": {
+        "type": "object",
+        "required": ["group", "from_day", "to_day", "units", "roster", "students"],
+        "properties": {
+          "group": {
+            "type": "object",
+            "required": ["id", "name", "level"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "level": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "from_day": {
+            "type": "string",
+            "format": "date"
+          },
+          "to_day": {
+            "type": "string",
+            "format": "date"
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "roster": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeacherGroupRosterItem"
+            }
+          },
+          "students": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeacherGroupStudentMetrics"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "TelegramUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "chat": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "TelegramWebhookAck": {
+        "type": "object",
+        "required": ["ok"],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [true]
+          },
+          "ignored": {
+            "type": "boolean"
+          },
+          "rejected": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TelegramWebhookReply": {
+        "type": "object",
+        "required": ["method", "chat_id", "text"],
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": ["sendMessage"]
+          },
+          "chat_id": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TelegramWebhookResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TelegramWebhookAck"
+          },
+          {
+            "$ref": "#/components/schemas/TelegramWebhookReply"
+          }
+        ]
+      },
+      "TelegramDigestResponse": {
+        "type": "object",
+        "required": ["processed"],
+        "properties": {
+          "processed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stale": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dry_run": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TelegramDigestErrorResponse": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "processed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stale": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

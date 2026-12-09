@@ -72,7 +72,13 @@ export default async function CheckPage({ params, searchParams }: {
         <FocusTracker sessionKind="check" sessionId={id} question={state.question} phase={state.phase} />
         <QuestionPrompt question={state.question} total={state.total} prompt={state.prompt} />
       </>}
-      {state.phase === "question" && <WrittenAnswer action={action} />}
+      {state.phase === "question" && (
+        <WrittenAnswer
+          key={state.question}
+          action={action}
+          sessionContext={{ sessionKind: "check", sessionId: id, roundNumber: 0, question: state.question }}
+        />
+      )}
       {state.phase === "pronunciation" && <PronunciationStep
         key={state.question} sessionKind="check" sessionId={id} question={state.question} fallbackAction={action}
         restored={restored}

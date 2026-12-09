@@ -1,5 +1,11 @@
 const CACHE_NAME = "stanford-vocab-shell-v1";
-const SHELL_ASSETS = ["/icon.svg", "/manifest.webmanifest"];
+const SHELL_ASSETS = [
+  "/icon.svg",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/apple-icon.png",
+  "/manifest.webmanifest",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -17,7 +23,16 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "CLEAR_USER_CACHE") {
-    event.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key)))));
+    const port = event.ports && event.ports[0];
+    event.waitUntil(
+      caches.keys()
+        .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+        .then(() => {
+          if (port) {
+            port.postMessage({ type: "CLEAR_USER_CACHE_DONE" });
+          }
+        }),
+    );
   }
 });
 
