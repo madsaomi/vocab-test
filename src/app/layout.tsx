@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { headers } from "next/headers";
 import { Literata, Onest } from "next/font/google";
 import { cn } from "@/lib/utils";
-import { HeaderNav, type HeaderNavItem } from "@/components/app/header-nav";
+import { AppShell, type ShellNavItem, type ShellSession } from "@/components/app/app-shell";
 import { accountRoles, currentAccount, supabase } from "@/server/supabase";
 import { PwaRegister } from "./pwa-register";
 import "./globals.css";
@@ -39,24 +38,45 @@ export const metadata: Metadata = {
   },
 };
 
-async function loadHeaderSession(): Promise<{ userName: string; items: HeaderNavItem[] } | null> {
+const roleNames: Record<string, string> = {
+  student: "Ученик",
+  teacher: "Преподаватель",
+  manager: "Менеджер",
+  admin: "Администратор",
+};
+
+async function loadShellSession(): Promise<ShellSession | null> {
   try {
     const client = await supabase(true);
     const account = await currentAccount(client);
     if (!account) return null;
     const { data: roles } = await accountRoles(client, account.id);
-    const set = new Set((roles ?? []).map((item) => item.role));
-    const items: HeaderNavItem[] = [{ href: "/account", label: "Кабинет", exact: true }];
-    if (set.has("teacher")) items.push({ href: "/teacher", label: "Группы" });
-    if (set.has("manager")) items.push({ href: "/manager", label: "Менеджер" });
+    const list = (roles ?? []).map((item) => item.role);
+    const set = new Set(list);
+    const isStaff = set.has("manager") || set.has("teacher") || set.has("admin");
+
+    const items: ShellNavItem[] = [];
+    if (set.has("manager")) items.push({ href: "/manager", label: "Ученики и долги", icon: "manager" });
+    if (set.has("teacher")) items.push({ href: "/teacher", label: "Мои группы", icon: "teacher" });
     if (set.has("admin")) {
       items.push(
-        { href: "/admin/groups", label: "Уч. группы" },
-        { href: "/admin/vocabulary", label: "Словарь" },
-        { href: "/admin/review", label: "Настройки" },
+        { href: "/admin/groups", label: "Учебные группы", icon: "groups" },
+        { href: "/admin/vocabulary", label: "Импорт словаря", icon: "vocabulary" },
+        { href: "/admin/review", label: "Настройки повторения", icon: "review" },
       );
     }
-    return { userName: account.display_name, items };
+    if (set.has("student")) {
+      items.unshift({ href: "/account", label: "Мой план", icon: "dashboard", exact: true });
+    } else {
+      items.push({ href: "/account", label: "Аккаунт и пароль", icon: "account", exact: true });
+    }
+
+    return {
+      userName: account.display_name,
+      roleSummary: list.map((r) => roleNames[r] ?? r).join(" · "),
+      isStaff,
+      items,
+    };
   } catch {
     return null;
   }
@@ -66,7 +86,7 @@ async function loadHeaderSession(): Promise<{ userName: string; items: HeaderNav
 // from its own Content-Security-Policy (src/proxy.ts); a prerendered page would not.
 export default async function Layout({ children }: { children: ReactNode }) {
   await headers();
-  const session = await loadHeaderSession();
+  const session = await loadShellSession();
   return (
     <html lang="ru" className={cn(onest.variable, literata.variable)}>
       <body className="flex flex-col">
@@ -77,22 +97,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
           Перейти к содержанию
         </a>
         <PwaRegister />
-        <header className="sticky top-0 z-40 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] sm:px-6 sm:pt-[calc(env(safe-area-inset-top)+0.75rem)]">
-          <div className="glass mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 rounded-2xl px-4">
-            <Link href={session ? "/account" : "/"} className="flex min-h-11 shrink-0 items-baseline gap-1.5 rounded-lg">
-              <span className="font-display text-xl font-semibold tracking-tight">Stanford</span>
-              <span className="text-sm font-medium text-muted-foreground">Vocabulary</span>
-            </Link>
-            {session && <HeaderNav items={session.items} userName={session.userName} />}
-          </div>
-        </header>
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className="flex-1 px-4 pt-8 pb-[max(2.5rem,env(safe-area-inset-bottom))] outline-none sm:px-6 sm:pt-12"
-        >
-          {children}
-        </main>
+        <AppShell session={session}>{children}</AppShell>
       </body>
     </html>
   );

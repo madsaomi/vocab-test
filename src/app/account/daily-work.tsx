@@ -1,8 +1,17 @@
 import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
+import {
+  AlertCircleIcon,
+  ArrowRightIcon,
+  BookOpenIcon,
+  CheckCircle2Icon,
+  ClockIcon,
+  RotateCcwIcon,
+} from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { SectionTitle, StatusText } from "@/components/app/page";
 import { cn } from "@/lib/utils";
-import { ProgressTile, ReviewTile, tile, type ReviewOverview } from "./review/overview";
+import { startReview } from "./review/actions";
+import { ProgressTile, type ReviewOverview } from "./review/overview";
 
 type Assignment = {
   id: string; date: string; day: number; group: string;
@@ -17,19 +26,23 @@ const followupLabels = {
   result: "Посмотреть результат повторной проверки",
 };
 
-/**
- * Every listed assignment is still open (completed ones are not returned), so a finished
- * check here means the pass mark was missed: never show it as passed (SPEC §4, §5).
- */
 function statusOf(item: Assignment): { label: string; tone: "neutral" | "warning" } {
   if (item.assessment_finished) {
-    const labels = { correction: "Идёт разбор ошибок", retake: "Повторная проверка", pause: "Перерыв после двух попыток", result: "Порог пока не набран" };
+    const labels = {
+      correction: "Идёт разбор ошибок",
+      retake: "Повторная проверка",
+      pause: "Перерыв после двух попыток",
+      result: "Порог пока не набран",
+    };
     return { label: item.followup_state ? labels[item.followup_state] : "Порог не набран, нужен разбор ошибок", tone: "warning" };
   }
   return { label: item.assessment_started ? "Проверка начата" : "Не начато", tone: "neutral" };
 }
 
 const longDate = new Intl.DateTimeFormat("ru-RU", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const tashkentDateTime = new Intl.DateTimeFormat("ru-RU", {
+  dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tashkent",
+});
 
 function wordCount(count: number) {
   const mod10 = count % 10;
@@ -55,99 +68,270 @@ function actions(item: Assignment) {
   };
 }
 
-/** The main tile: today's date and today's new words, with the study and check actions (SPEC §4). */
-function TodayTile({ today, items }: { today: string; items: Assignment[] }) {
+/** Focused "what to do right now" hero card (SPEC §4). */
+function NextActionHero({ today, todays, overdue, review }: {
+  today: string;
+  todays: Assignment[];
+  overdue: Assignment[];
+  review: ReviewOverview | null;
+}) {
   const date = longDate.format(new Date(`${today}T00:00:00Z`));
-  if (items.length === 0) {
-    return <section
-      aria-labelledby="today-title"
-      className="flex flex-col gap-3 rounded-3xl border bg-card p-5 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:p-6"
-    >
-      <div className="flex flex-col gap-1">
-        <h2 id="today-title" className="text-xs font-medium tracking-wider uppercase text-muted-foreground">Сегодня</h2>
-        <p className="font-display text-2xl font-semibold tracking-tight first-letter:uppercase sm:text-3xl">
-          <time dateTime={today}>{date}</time>
-        </p>
-      </div>
-      <p className="max-w-sm text-sm text-muted-foreground">
-        Новых слов сегодня нет. Хорошее время повторить слова и закрыть долги.
-      </p>
-    </section>;
+
+  // 1. Today's new words are open -> primary focal hero.
+  if (todays.length > 0) {
+    return (
+      <section aria-labelledby="today-title" className="flex flex-col gap-5 rounded-3xl bg-primary p-6 text-primary-foreground sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col gap-1">
+            <h2 id="today-title" className="text-xs font-semibold tracking-wider uppercase text-primary-foreground/75">
+              Шаг 1 · Новые слова сегодня
+            </h2>
+            <p className="font-display text-2xl font-semibold tracking-tight first-letter:uppercase sm:text-3xl">
+              <time dateTime={today}>{date}</time>
+            </p>
+          </div>
+        </div>
+        <ul className="flex flex-col divide-y divide-primary-foreground/15">
+          {todays.map((item) => {
+            const { primary, secondary } = actions(item);
+            const status = statusOf(item);
+            return (
+              <li key={item.id} className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0">
+                <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+                  <p className="flex flex-col">
+                    <span className="text-sm text-primary-foreground/75">День {item.day} · {item.group}</span>
+                    <span className="font-display text-5xl font-semibold tabular-nums tracking-tight sm:text-6xl">
+                      {wordCount(item.word_count)}
+                    </span>
+                  </p>
+                  <span className="flex items-center gap-2 pb-2 text-sm font-medium">
+                    <span aria-hidden="true" className={cn("size-2 rounded-full", status.tone === "warning" ? "bg-warning" : "bg-primary-foreground/60")} />
+                    {status.label}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
+                  <Link href={primary.href} prefetch={false} className={cn(buttonVariants({ size: "lg" }), "lift bg-primary-foreground text-primary hover:bg-primary-foreground/90")}>
+                    {primary.label}
+                    <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+                  </Link>
+                  {secondary && (
+                    <Link href={secondary.href} prefetch={false} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground dark:bg-transparent")}>
+                      {secondary.label}
+                    </Link>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
   }
 
-  return <section aria-labelledby="today-title" className="flex flex-col gap-5 rounded-3xl bg-primary p-6 text-primary-foreground sm:col-span-2 sm:p-8 lg:row-span-2">
-    <div className="flex flex-col gap-1">
-      <h2 id="today-title" className="text-xs font-medium tracking-wider uppercase text-primary-foreground/70">Сегодня</h2>
-      <p className="font-display text-2xl font-semibold tracking-tight first-letter:uppercase sm:text-3xl">
-        <time dateTime={today}>{date}</time>
-      </p>
-    </div>
-    <ul className="mt-auto flex flex-col divide-y divide-primary-foreground/15">
-      {items.map((item) => {
-        const { primary, secondary } = actions(item);
-        const status = statusOf(item);
-        return <li key={item.id} className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0">
-          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-            <p className="flex flex-col">
-              <span className="text-sm text-primary-foreground/70">День {item.day} · {item.group}</span>
-              <span className="font-display text-5xl font-semibold tabular-nums tracking-tight sm:text-6xl">{wordCount(item.word_count)}</span>
+  // 2. Review queue has due words or active session -> review hero.
+  if (review && (review.active_session_id || review.due_count > 0)) {
+    return (
+      <section aria-labelledby="today-title" className="flex flex-col gap-5 rounded-3xl bg-primary p-6 text-primary-foreground sm:flex-row sm:items-center sm:justify-between sm:p-8">
+        <div className="flex flex-col gap-1.5">
+          <h2 id="today-title" className="text-xs font-semibold tracking-wider uppercase text-primary-foreground/75">
+            Пора повторить слова · <time dateTime={today}>{date}</time>
+          </h2>
+          <p className="font-display text-4xl font-semibold tabular-nums tracking-tight sm:text-5xl">
+            {wordCount(review.due_count)} к повторению
+          </p>
+          <p className="text-sm text-primary-foreground/80">
+            Короткое повторение сейчас закрепит слова на следующую ступень.
+          </p>
+        </div>
+        <div className="shrink-0">
+          {review.active_session_id ? (
+            <Link href={`/account/review/${review.active_session_id}`} prefetch={false} className={cn(buttonVariants({ size: "lg" }), "lift w-full bg-primary-foreground text-primary hover:bg-primary-foreground/90 sm:w-auto")}>
+              Продолжить повторение
+              <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+            </Link>
+          ) : (
+            <form action={startReview}>
+              <Button size="lg" className="lift w-full bg-primary-foreground text-primary hover:bg-primary-foreground/90 sm:w-auto">
+                Начать повторение
+                <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+              </Button>
+            </form>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  // 3. Overdue debt exists -> debt focus hero.
+  if (overdue.length > 0) {
+    return (
+      <section aria-labelledby="today-title" className="flex flex-col gap-4 rounded-3xl border border-destructive/30 bg-destructive/5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+        <div className="flex items-start gap-4">
+          <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-destructive/15 text-destructive">
+            <AlertCircleIcon className="size-6" aria-hidden="true" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h2 id="today-title" className="text-xs font-semibold tracking-wider uppercase text-destructive">
+              Нужно закрыть долги · <time dateTime={today}>{date}</time>
+            </h2>
+            <p className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+              Осталось {overdue.length} {overdue.length === 1 ? "задание" : overdue.length < 5 ? "задания" : "заданий"}
             </p>
-            <span className="flex items-center gap-2 pb-2 text-sm font-medium">
-              <span aria-hidden="true" className={cn("size-2 rounded-full", status.tone === "warning" ? "bg-warning" : "bg-primary-foreground/60")} />{status.label}
-            </span>
+            <p className="text-sm text-muted-foreground">
+              Новых слов на сегодня нет — отличное время закрыть прошлые дни.
+            </p>
           </div>
-          <div className="flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
-            <Link href={primary.href} prefetch={false} className={cn(buttonVariants({ size: "lg" }), "lift bg-primary-foreground text-primary hover:bg-primary-foreground/90")}>{primary.label}</Link>
-            {secondary && <Link href={secondary.href} prefetch={false} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground dark:bg-transparent")}>{secondary.label}</Link>}
-          </div>
-        </li>;
-      })}
-    </ul>
-  </section>;
+        </div>
+        <a href="#debt" className={cn(buttonVariants({ variant: "destructive", size: "lg" }), "w-full shrink-0 sm:w-auto")}>
+          Перейти к долгам
+          <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+        </a>
+      </section>
+    );
+  }
+
+  // 4. Everything is done for today -> calm celebratory banner.
+  return (
+    <section aria-labelledby="today-title" className="flex flex-col gap-4 rounded-3xl border border-success/30 bg-success/8 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+      <div className="flex items-start gap-4">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-success/15 text-success">
+          <CheckCircle2Icon className="size-6" aria-hidden="true" />
+        </div>
+        <div className="flex flex-col gap-1">
+          <h2 id="today-title" className="text-xs font-semibold tracking-wider uppercase text-success">
+            <time dateTime={today} className="first-letter:uppercase">{date}</time>
+          </h2>
+          <p className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+            На сегодня всё выполнено
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {review?.next_due_at
+              ? <>Ближайшее повторение — <time dateTime={review.next_due_at}>{tashkentDateTime.format(new Date(review.next_due_at))}</time>.</>
+              : "Новых заданий и долгов сейчас нет. Слова появятся по расписанию вашей группы."}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
 }
 
-/** Debt is shown apart from new words and review, and never written off (SPEC §3). */
-function DebtTile({ count }: { count: number }) {
-  return <section aria-labelledby="debt-title" className={cn(tile, count > 0 && "border-destructive/40")}>
-    <h2 id="debt-title" className="text-xs font-medium tracking-wider uppercase text-muted-foreground">Задолженность</h2>
-    {count > 0
-      ? <>
-        <p className="flex items-baseline gap-2">
-          <span className="font-display text-5xl font-semibold tabular-nums tracking-tight text-destructive">{count}</span>
-          <span className="text-muted-foreground">{count === 1 ? "задание" : count < 5 ? "задания" : "заданий"}</span>
+/** 3-step daily checklist strip: makes the student's daily routine immediately obvious. */
+function DailyChecklist({ todays, overdue, review }: {
+  todays: Assignment[];
+  overdue: Assignment[];
+  review: ReviewOverview | null;
+}) {
+  const newWordsDone = todays.length === 0;
+  const reviewDue = review ? (review.due_count > 0 || Boolean(review.active_session_id)) : false;
+  const hasDebt = overdue.length > 0;
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-3">
+      {/* Step 1: New Words */}
+      <div className={cn("flex flex-col gap-2 rounded-2xl border bg-card p-5", !newWordsDone && "border-primary/40")}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+            <BookOpenIcon className="size-3.5" aria-hidden="true" />
+            1. Новые слова
+          </span>
+          {newWordsDone
+            ? <CheckCircle2Icon className="size-4 text-success" aria-hidden="true" />
+            : <ClockIcon className="size-4 text-primary" aria-hidden="true" />}
+        </div>
+        <p className="font-display text-xl font-semibold tracking-tight">
+          {newWordsDone ? "На сегодня нет" : wordCount(todays.reduce((sum, a) => sum + a.word_count, 0))}
         </p>
-        <a href="#debt" className={cn(buttonVariants({ variant: "outline" }), "mt-auto w-full")}>Закрыть долги</a>
-      </>
-      : <>
-        <p className="font-display text-2xl font-semibold tracking-tight">Долгов нет</p>
-        <StatusText tone="success">Все прошлые задания закрыты</StatusText>
-      </>}
-  </section>;
+        <p className="text-xs text-muted-foreground">
+          {newWordsDone ? "Все сегодняшние слова пройдены или выходной." : "Изучите карточки и пройдите проверку на 80%."}
+        </p>
+      </div>
+
+      {/* Step 2: Spaced Review */}
+      <div id="review" className={cn("flex flex-col gap-2 rounded-2xl border bg-card p-5", reviewDue && "border-warning/50")}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+            <RotateCcwIcon className="size-3.5" aria-hidden="true" />
+            2. Повторение
+          </span>
+          {!reviewDue
+            ? <CheckCircle2Icon className="size-4 text-success" aria-hidden="true" />
+            : <ClockIcon className="size-4 text-warning-foreground" aria-hidden="true" />}
+        </div>
+        <p className="font-display text-xl font-semibold tabular-nums tracking-tight">
+          {review ? (reviewDue ? `${review.due_count} к повторению` : "Очередь пуста") : "—"}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {review?.next_due_at
+            ? <>Следующее: <time dateTime={review.next_due_at}>{tashkentDateTime.format(new Date(review.next_due_at))}</time></>
+            : reviewDue ? "Готово к запуску прямо сейчас." : "Слова появятся после первой проверки."}
+        </p>
+        {review && reviewDue && (
+          <div className="mt-auto pt-2">
+            {review.active_session_id ? (
+              <Link href={`/account/review/${review.active_session_id}`} prefetch={false} className={buttonVariants({ variant: "outline", size: "sm", className: "w-full" })}>
+                Продолжить
+              </Link>
+            ) : (
+              <form action={startReview}>
+                <Button variant="outline" size="sm" className="w-full">Повторить</Button>
+              </form>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Step 3: Debt */}
+      <div className={cn("flex flex-col gap-2 rounded-2xl border bg-card p-5", hasDebt && "border-destructive/40")}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+            <AlertCircleIcon className="size-3.5" aria-hidden="true" />
+            3. Задолженность
+          </span>
+          {!hasDebt
+            ? <CheckCircle2Icon className="size-4 text-success" aria-hidden="true" />
+            : <AlertCircleIcon className="size-4 text-destructive" aria-hidden="true" />}
+        </div>
+        <p className={cn("font-display text-xl font-semibold tabular-nums tracking-tight", hasDebt && "text-destructive")}>
+          {hasDebt ? `${overdue.length} ${overdue.length === 1 ? "задание" : overdue.length < 5 ? "задания" : "заданий"}` : "Долгов нет"}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {hasDebt ? "Прошлые задания не сгорают — их нужно закрыть." : "Все прошлые задания закрыты."}
+        </p>
+        {hasDebt && (
+          <a href="#debt" className={buttonVariants({ variant: "outline", size: "sm", className: "mt-auto w-full" })}>
+            Закрыть долги
+          </a>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function DebtRow({ item }: { item: Assignment }) {
   const { primary, secondary } = actions(item);
-  return <li className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5">
-    <div className="flex min-w-0 flex-1 items-center gap-4">
-      <div className="flex w-14 shrink-0 flex-col items-center leading-none" aria-hidden="true">
-        <span className="font-display text-4xl font-semibold tabular-nums tracking-tight">{item.day}</span>
-        <span className="mt-1 text-xs text-muted-foreground">день</span>
+  return (
+    <li className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5">
+      <div className="flex min-w-0 flex-1 items-center gap-4">
+        <div className="flex w-14 shrink-0 flex-col items-center leading-none" aria-hidden="true">
+          <span className="font-display text-4xl font-semibold tabular-nums tracking-tight">{item.day}</span>
+          <span className="mt-1 text-xs text-muted-foreground">день</span>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="sr-only">День {item.day}.</span>
+          <span className="font-medium">{wordCount(item.word_count)} · {item.group}</span>
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            {item.date.split("-").reverse().join(".")}
+            <StatusText tone="danger">Просрочено</StatusText>
+            <span>{statusOf(item).label}</span>
+          </span>
+        </div>
       </div>
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className="sr-only">День {item.day}.</span>
-        <span className="font-medium">{wordCount(item.word_count)} · {item.group}</span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          {item.date.split("-").reverse().join(".")}
-          <StatusText tone="danger">Просрочено</StatusText>
-          <span>{statusOf(item).label}</span>
-        </span>
+      <div className="flex flex-wrap gap-2 sm:shrink-0 [&>*]:flex-1 sm:[&>*]:flex-none">
+        <Link href={primary.href} prefetch={false} className={buttonVariants()}>{primary.label}</Link>
+        {secondary && <Link href={secondary.href} prefetch={false} className={buttonVariants({ variant: "outline" })}>{secondary.label}</Link>}
       </div>
-    </div>
-    <div className="flex flex-wrap gap-2 sm:shrink-0 [&>*]:flex-1 sm:[&>*]:flex-none">
-      <Link href={primary.href} prefetch={false} className={buttonVariants()}>{primary.label}</Link>
-      {secondary && <Link href={secondary.href} prefetch={false} className={buttonVariants({ variant: "outline" })}>{secondary.label}</Link>}
-    </div>
-  </li>;
+    </li>
+  );
 }
 
 export function StudentDashboard({ today, assignments, review }: {
@@ -155,19 +339,19 @@ export function StudentDashboard({ today, assignments, review }: {
 }) {
   const todays = assignments.filter((item) => item.date === today);
   const overdue = assignments.filter((item) => item.date < today);
-  const hasToday = todays.length > 0;
-  return <>
-    <div className={cn("grid gap-3 sm:grid-cols-2", hasToday && "lg:grid-cols-3")}>
-      <TodayTile today={today} items={todays} />
-      {review && <ReviewTile data={review} emphasize={!hasToday} />}
-      <DebtTile count={overdue.length} />
-      {review && <ProgressTile data={review} fullSpan={hasToday ? "lg:col-span-3" : ""} />}
+  return (
+    <div className="flex flex-col gap-5">
+      <NextActionHero today={today} todays={todays} overdue={overdue} review={review} />
+      <DailyChecklist todays={todays} overdue={overdue} review={review} />
+      {review && <ProgressTile data={review} />}
+      {overdue.length > 0 && (
+        <section id="debt" aria-labelledby="debt-list-title" className="flex scroll-mt-24 flex-col gap-3">
+          <SectionTitle><span id="debt-list-title">Задолженность по дням</span></SectionTitle>
+          <ul className="flex flex-col divide-y overflow-hidden rounded-2xl border bg-card">
+            {overdue.map((item) => <DebtRow key={item.id} item={item} />)}
+          </ul>
+        </section>
+      )}
     </div>
-    {overdue.length > 0 && <section id="debt" aria-labelledby="debt-list-title" className="flex scroll-mt-24 flex-col gap-3">
-      <SectionTitle><span id="debt-list-title">Задолженность по дням</span></SectionTitle>
-      <ul className="flex flex-col divide-y overflow-hidden rounded-2xl border bg-card">
-        {overdue.map((item) => <DebtRow key={item.id} item={item} />)}
-      </ul>
-    </section>}
-  </>;
+  );
 }

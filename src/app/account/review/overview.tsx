@@ -71,49 +71,70 @@ function Ring({ percent }: { percent: number | null }) {
  * Progress: words mastered for good, then delayed-recall accuracy per interval
  * with its denominator, never a bare count of viewed cards (SPEC §1, §7, §9).
  */
-export function ProgressTile({ data, fullSpan = "lg:col-span-3" }: { data: ReviewOverview; fullSpan?: string }) {
+export function ProgressTile({ data }: { data: ReviewOverview }) {
   const { intervals } = data;
   const hasAnyResults = intervals.some(({ total }) => total > 0);
-  return <section aria-labelledby="progress-title" className={cn(tile, "gap-5 sm:col-span-2 lg:flex-row lg:items-center lg:gap-8", fullSpan)}>
-    <div className="flex flex-col gap-1 lg:w-48 lg:shrink-0 lg:border-r lg:pr-8">
-      <h2 id="progress-title" className="text-xs font-medium tracking-wider uppercase text-muted-foreground">Выучено окончательно</h2>
-      <AnimatedNumber value={data.mastered_count} className="font-display text-5xl font-semibold tabular-nums tracking-tight" />
-      <p className="text-sm text-muted-foreground">прошли все ступени</p>
-    </div>
-    <div className="flex min-w-0 flex-1 flex-col gap-3">
-      <h3 className="text-xs font-medium tracking-wider uppercase text-muted-foreground">Точность повторения по ступеням</h3>
-      {intervals.length === 0
-        ? <p className="text-sm text-muted-foreground">Пока нет результатов.</p>
-        : !hasAnyResults
-          ? <div className="flex flex-col gap-3">
-            <p className="text-sm text-muted-foreground">
-              После проверки слова возвращаются на повторение по ступеням ниже. Точность появится после первых повторений.
-            </p>
-            <ol className="grid grid-cols-2 gap-2 min-[34rem]:grid-cols-3 lg:grid-cols-5">
-              {intervals.map(({ interval, minutes }) => <li key={interval} className="flex flex-col gap-0.5 border-l-2 border-border pl-3 py-0.5">
-                <span className="text-sm font-medium">{intervalLabels[interval]}</span>
-                {minutes ? <span className="text-xs tabular-nums text-muted-foreground">{formatDuration(minutes)}</span> : null}
-              </li>)}
-            </ol>
-          </div>
-          : <ul className="grid grid-cols-2 gap-x-4 gap-y-5 min-[34rem]:grid-cols-3 lg:grid-cols-5">
+  return (
+    <section aria-labelledby="progress-title" className={cn(tile, "gap-5 lg:flex-row lg:items-center lg:gap-8")}>
+      <div className="flex flex-col gap-1 lg:w-52 lg:shrink-0 lg:border-r lg:pr-8">
+        <h2 id="progress-title" className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+          Выучено навсегда
+        </h2>
+        <AnimatedNumber value={data.mastered_count} className="font-display text-5xl font-semibold tabular-nums tracking-tight" />
+        <p className="text-xs text-muted-foreground">слов прошли все ступени</p>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+            Лестница интервального повторения
+          </h3>
+          {!hasAnyResults && (
+            <span className="text-xs text-muted-foreground">Точность появится после первых повторений</span>
+          )}
+        </div>
+        {intervals.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Пока нет результатов.</p>
+        ) : !hasAnyResults ? (
+          <ol className="grid grid-cols-2 gap-2.5 min-[34rem]:grid-cols-3 lg:grid-cols-5">
+            {intervals.map(({ interval, minutes }, idx) => (
+              <li key={interval} className="flex flex-col gap-1.5 rounded-xl bg-muted/50 px-3 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary tabular-nums">
+                    {idx + 1}
+                  </span>
+                  {minutes ? (
+                    <span className="text-xs font-semibold tabular-nums text-foreground/80">{formatDuration(minutes)}</span>
+                  ) : null}
+                </div>
+                <span className="text-xs font-medium text-muted-foreground">{intervalLabels[interval]}</span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-5 min-[34rem]:grid-cols-3 lg:grid-cols-5">
             {intervals.map(({ interval, minutes, correct, total }) => {
               const percent = total > 0 ? Math.round(correct * 100 / total) : null;
-              return <li key={interval} className="flex flex-col items-center gap-2 text-center">
-                <div className="relative grid place-items-center">
-                  <Ring percent={percent} />
-                  <span className="absolute font-display text-sm font-semibold tabular-nums" aria-hidden="true">{percent === null ? "—" : `${percent}%`}</span>
-                </div>
-                <div className="flex min-w-0 flex-col items-center text-sm">
-                  <span className="font-medium">{intervalLabels[interval]}</span>
-                  <span className="text-muted-foreground tabular-nums">
-                    {percent === null ? "Нет данных" : `${correct} из ${total}`}
-                  </span>
-                  {minutes ? <span className="text-xs tabular-nums text-muted-foreground">{formatDuration(minutes)}</span> : null}
-                </div>
-              </li>;
+              return (
+                <li key={interval} className="flex flex-col items-center gap-2 text-center">
+                  <div className="relative grid place-items-center">
+                    <Ring percent={percent} />
+                    <span className="absolute font-display text-sm font-semibold tabular-nums" aria-hidden="true">
+                      {percent === null ? "—" : `${percent}%`}
+                    </span>
+                  </div>
+                  <div className="flex min-w-0 flex-col items-center text-sm">
+                    <span className="font-medium">{intervalLabels[interval]}</span>
+                    <span className="text-muted-foreground tabular-nums">
+                      {percent === null ? "Нет данных" : `${correct} из ${total}`}
+                    </span>
+                    {minutes ? <span className="text-xs tabular-nums text-muted-foreground">{formatDuration(minutes)}</span> : null}
+                  </div>
+                </li>
+              );
             })}
-          </ul>}
-    </div>
-  </section>;
+          </ul>
+        )}
+      </div>
+    </section>
+  );
 }

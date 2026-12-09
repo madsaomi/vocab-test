@@ -89,43 +89,112 @@ export default async function TeacherGroupPage({ params, searchParams }: {
       <Button>Показать отчёт</Button>
     </form>
     <p className="text-sm text-muted-foreground">Отчёт за {dateLabel(report.from_day)} — {dateLabel(report.to_day)} по Ташкенту.</p>
-    {report.students.length === 0 && <EmptyState>За выбранный период нет данных по этому фильтру.</EmptyState>}
-    <ul className={`${styles.cards} lg:grid-cols-2`}>
-      {report.students.map((student) => <li className={cn(styles.card, student.overdue > 0 && "border-destructive/40")} key={student.id}>
-        <h2>
-          <Link
-            href={`/teacher/groups/${id}/students/${student.id}?${linkQuery}`}
-            prefetch={false}
-            className="group flex items-center justify-between gap-2"
-          >
-            <span>{student.name}</span>
-            <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-          </Link>
-        </h2>
-        <h3>Дисциплина</h3>
-        <dl className={styles.metrics}>
-          <div><dt>Назначено</dt><dd>{student.assigned}</dd></div>
-          <div><dt>Выполнено</dt><dd>{student.completed}</dd></div>
-          <div><dt>Задолженность</dt><dd className={student.overdue > 0 ? "text-destructive" : undefined}>{student.overdue}</dd></div>
-          <div><dt>Выполнено с опозданием</dt><dd>{student.late}</dd></div>
-          <div><dt>Выполнение по заданиям с наступившим сроком</dt><dd>{ratio(student.completed_due, student.due)}</dd></div>
-        </dl>
-        <h3>Усвоение</h3>
-        <dl className={styles.metrics}>
-          <div><dt>Первая точность</dt><dd>{ratio(student.first_correct, student.first_total)}</dd></div>
-          <div><dt>Итоговая точность</dt><dd>{ratio(student.final_correct, student.final_total)}</dd></div>
-          <div><dt>Точность повторения</dt><dd>{ratio(student.review_correct, student.review_total)}</dd></div>
-          <div><dt>Ошибки в написании</dt><dd>{student.spelling_errors}</dd></div>
-          <div><dt>Замечания к произношению</dt><dd>{student.pronunciation_issues}</dd></div>
-          <div><dt>Без оценки произношения</dt><dd>{student.pronunciation_unavailable}</dd></div>
-          <div><dt>Активное время</dt><dd>{durationLabel(student.active_seconds)}</dd></div>
-          <div><dt>Прерывания</dt><dd>{student.interruptions}{student.away_seconds > 0 ? ` (${durationLabel(student.away_seconds)})` : ""}</dd></div>
-          {student.paste_attempts > 0 && <div><dt>Попытки вставки</dt><dd className="text-destructive">{student.paste_attempts}</dd></div>}
-        </dl>
-        {student.suggest_oral_check && <div className="border-t pt-3">
-          <StatusText tone="warning">Рекомендуется устная проверка</StatusText>
-        </div>}
-      </li>)}
-    </ul>
+    {report.students.length === 0 ? (
+      <EmptyState>За выбранный период нет данных по этому фильтру.</EmptyState>
+    ) : (
+      <div className="overflow-x-auto rounded-2xl border bg-card">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead>
+            <tr className="border-b bg-muted/50 text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+              <th className="px-4 py-3">Ученик</th>
+              <th className="px-3 py-3 text-center">Выполнено</th>
+              <th className="px-3 py-3 text-center">Долги</th>
+              <th className="px-3 py-3 text-center">1-я точность</th>
+              <th className="px-3 py-3 text-center">Итоговая</th>
+              <th className="px-3 py-3 text-center">Повторение</th>
+              <th className="px-4 py-3">Фокус и заметки</th>
+              <th className="px-4 py-3 text-right">Карточка</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {report.students.map((student) => {
+              const firstPct = student.first_total > 0 ? Math.round((student.first_correct * 100) / student.first_total) : null;
+              const finalPct = student.final_total > 0 ? Math.round((student.final_correct * 100) / student.final_total) : null;
+              return (
+                <tr key={student.id} className="transition-colors hover:bg-muted/35">
+                  <td className="px-4 py-3.5">
+                    <Link
+                      href={`/teacher/groups/${id}/students/${student.id}?${linkQuery}`}
+                      prefetch={false}
+                      className="font-semibold text-foreground hover:text-primary hover:underline"
+                    >
+                      {student.name}
+                    </Link>
+                    <div className="text-xs text-muted-foreground tabular-nums">
+                      Активно: {durationLabel(student.active_seconds)}
+                    </div>
+                  </td>
+                  <td className="px-3 py-3.5 text-center tabular-nums">
+                    <span className="font-medium">{student.completed}</span>
+                    <span className="text-muted-foreground"> / {student.assigned}</span>
+                  </td>
+                  <td className="px-3 py-3.5 text-center tabular-nums">
+                    <span className={cn(
+                      "inline-flex min-w-7 items-center justify-center rounded-lg px-2 py-0.5 text-xs font-semibold",
+                      student.overdue > 0 ? "bg-destructive/15 text-destructive" : "text-muted-foreground",
+                    )}>
+                      {student.overdue}
+                    </span>
+                  </td>
+                  <td className="px-3 py-3.5 text-center tabular-nums">
+                    <span className={cn(
+                      "inline-flex rounded-lg px-2 py-0.5 text-xs font-semibold",
+                      firstPct === null ? "text-muted-foreground"
+                        : firstPct >= 80 ? "bg-success/12 text-success"
+                          : firstPct >= 50 ? "bg-warning/15 text-warning-foreground"
+                            : "bg-destructive/15 text-destructive",
+                    )}>
+                      {ratio(student.first_correct, student.first_total)}
+                    </span>
+                  </td>
+                  <td className="px-3 py-3.5 text-center tabular-nums">
+                    <span className={cn(
+                      "inline-flex rounded-lg px-2 py-0.5 text-xs font-semibold",
+                      finalPct === null ? "text-muted-foreground"
+                        : finalPct >= 80 ? "bg-success/12 text-success"
+                          : finalPct >= 50 ? "bg-warning/15 text-warning-foreground"
+                            : "bg-destructive/15 text-destructive",
+                    )}>
+                      {ratio(student.final_correct, student.final_total)}
+                    </span>
+                  </td>
+                  <td className="px-3 py-3.5 text-center tabular-nums text-muted-foreground">
+                    {ratio(student.review_correct, student.review_total)}
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <div className="flex flex-col gap-1 text-xs">
+                      {student.suggest_oral_check && (
+                        <StatusText tone="warning">Устная проверка</StatusText>
+                      )}
+                      {student.paste_attempts > 0 && (
+                        <span className="font-medium text-destructive">Вставки: {student.paste_attempts}</span>
+                      )}
+                      {student.interruptions > 0 && (
+                        <span className="text-muted-foreground">
+                          Прерываний: {student.interruptions}{student.away_seconds > 0 ? ` (${durationLabel(student.away_seconds)})` : ""}
+                        </span>
+                      )}
+                      {!student.suggest_oral_check && student.paste_attempts === 0 && student.interruptions === 0 && (
+                        <span className="text-muted-foreground">Без замечаний</span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3.5 text-right">
+                    <Link
+                      href={`/teacher/groups/${id}/students/${student.id}?${linkQuery}`}
+                      prefetch={false}
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-primary hover:bg-primary/10"
+                    >
+                      <span>Открыть</span>
+                      <ChevronRightIcon aria-hidden="true" className="size-3.5" />
+                    </Link>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    )}
   </Page>;
 }
