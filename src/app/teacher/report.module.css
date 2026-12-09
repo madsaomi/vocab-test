@@ -1,54 +1,116 @@
 .subtitle {
-  margin-top: -.4rem;
-  color: #42536a;
+  color: var(--muted-foreground);
 }
 
 .dates, .metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
-  gap: .65rem 1rem;
-}
-
-.dates input {
-  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: .75rem;
 }
 
 .cards {
+  display: grid;
+  gap: 1rem;
   padding: 0;
   list-style: none;
 }
 
 .card {
-  margin-block: 1rem;
-  padding: 1rem;
-  border: 1px solid #d6dfe9;
-  border-radius: .75rem;
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  padding: 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.4);
   overflow-wrap: anywhere;
 }
 
-.card h2, .card h3, .card p:first-child {
-  margin-top: 0;
-}
-
-.metrics {
-  margin-block: .5rem 1rem;
-}
-
-.metrics dt {
-  color: #42536a;
-  font-size: .9rem;
-}
-
-.metrics dd {
-  margin: .15rem 0 0;
+.card h2 {
+  font-size: 1.125rem;
   font-weight: 600;
 }
 
-.card > :last-child {
-  margin-bottom: 0;
+.card h2 a {
+  color: var(--primary);
+  text-underline-offset: 4px;
 }
 
-.table {
-  table-layout: fixed;
-  overflow-wrap: anywhere;
+.card h3 {
+  font-size: .8rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.metrics > div {
+  padding: .65rem .8rem;
+  background: var(--muted);
+  border-radius: var(--radius);
+}
+
+.metrics dt {
+  color: var(--muted-foreground);
+  font-size: .8rem;
+  line-height: 1.3;
+}
+
+.metrics dd {
+  margin-top: .2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.flag {
+  align-self: flex-start;
+  padding: .3rem .7rem;
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--accent-foreground);
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+
+.section > h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.details summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--primary);
+}
+
+.details[open] summary {
+  margin-bottom: .75rem;
+}
+
+.filters {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.4);
+}
+
+@media (min-width: 48rem) {
+  .filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+  }
+  .filters > .dates {
+    grid-column: span 3;
+  }
 }

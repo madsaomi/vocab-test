@@ -1,7 +1,14 @@
 .item {
   min-inline-size: 0;
-  margin: 0 0 .65rem;
-  padding: .85rem;
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  padding: 1rem 1.25rem 1.25rem;
+  background: var(--card);
+}
+
+.item legend {
+  font-size: 1.05rem;
 }
 
 .fields {
@@ -10,21 +17,13 @@
   gap: .75rem;
 }
 
-.fields select,
 .fields textarea {
-  width: 100%;
-}
-
-.fields textarea {
-  border: 1px solid #6b7d96;
-  border-radius: .5rem;
-  font: inherit;
-  padding: .65rem;
   resize: vertical;
 }
 
 .note {
-  margin: .25rem 0 0;
+  margin-top: .25rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  color: var(--foreground);
 }

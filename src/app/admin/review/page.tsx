@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentAccount, supabase } from "../../../server/supabase";
 import { saveLevelMapping, saveReviewSettings } from "./actions";
+import { Button } from "@/components/ui/button";
+import { formGrid, formStack, Notice, Page, PageHeader, Panel } from "@/components/app/page";
 import { blankMappingRows, cefrLevels, levelMaxLength, reviewFields, type LevelMapping, type ReviewSettings } from "./settings";
 
 const messages = {
@@ -28,34 +30,43 @@ export default async function ReviewSettingsPage({ searchParams }: { searchParam
   const { status } = await searchParams;
   const message = Object.entries(messages).find(([key]) => key === status)?.[1];
 
-  return <>
-    <p><Link href="/account">Кабинет</Link></p>
-    <h1>Настройки повторения</h1>
-    {message && <p role={status === "saved" || status === "mapping_saved" ? "status" : "alert"}>{message}</p>}
-    <form action={saveReviewSettings}>
-      {reviewFields.map(({ name, label, min, max }) => <label key={name}>
-        {label}
-        <input type="number" name={name} min={min} max={max} step={1} required defaultValue={settings[name]} />
-      </label>)}
-      <button>Сохранить настройки</button>
-    </form>
-    <h2>Соответствие уровней CEFR</h2>
-    <p>Слова A1–B1 переходят в «Выучено» после месячной проверки. Если у слова нет CEFR, уровень берётся из столбца Level по этому списку. Пока соответствие не задано, такие слова повторяются каждые 60 дней. CEFR, указанный у слова, важнее списка. Чтобы удалить строку, оставьте CEFR пустым.</p>
-    <form action={saveLevelMapping}>
-      {rows.map((row, index) => <fieldset key={index}>
-        <label>
-          Уровень курса
-          <input name="level" maxLength={levelMaxLength} defaultValue={row.level} />
-        </label>
-        <label>
-          CEFR
-          <select name="cefr" defaultValue={row.cefr}>
-            <option value="">Не задан</option>
-            {cefrLevels.map((value) => <option key={value} value={value}>{value}</option>)}
-          </select>
-        </label>
-      </fieldset>)}
-      <button>Сохранить соответствие</button>
-    </form>
-  </>;
+  return <Page width="wide">
+    <PageHeader title="Настройки повторения" back={{ href: "/account", label: "Кабинет" }} />
+    {message && <Notice tone={status === "saved" || status === "mapping_saved" ? "success" : "error"}>{message}</Notice>}
+    <div className="grid items-start gap-6 lg:grid-cols-2">
+    <Panel title="Интервалы и сессии">
+      <form action={saveReviewSettings} className={formStack}>
+        <div className={formGrid}>
+          {reviewFields.map(({ name, label, min, max }) => <label key={name}>
+            {label}
+            <input type="number" name={name} min={min} max={max} step={1} required defaultValue={settings[name]} />
+          </label>)}
+        </div>
+        <Button className="w-full sm:w-fit">Сохранить настройки</Button>
+      </form>
+    </Panel>
+    <Panel
+      title="Соответствие уровней CEFR"
+      description="Слова A1–B1 переходят в «Выучено» после месячной проверки. Если у слова нет CEFR, уровень берётся из столбца Level по этому списку. Пока соответствие не задано, такие слова повторяются каждые 60 дней. CEFR, указанный у слова, важнее списка. Чтобы удалить строку, оставьте CEFR пустым."
+    >
+      <form action={saveLevelMapping} className={formStack}>
+        {rows.map((row, index) => <fieldset key={index} className="grid grid-cols-[minmax(0,1fr)_8rem] gap-3 border-0 p-0">
+          <legend className="sr-only">Строка соответствия {index + 1}</legend>
+          <label>
+            Уровень курса
+            <input name="level" maxLength={levelMaxLength} defaultValue={row.level} />
+          </label>
+          <label>
+            CEFR
+            <select name="cefr" defaultValue={row.cefr}>
+              <option value="">Не задан</option>
+              {cefrLevels.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+        </fieldset>)}
+        <Button className="w-full sm:w-fit">Сохранить соответствие</Button>
+      </form>
+    </Panel>
+    </div>
+  </Page>;
 }

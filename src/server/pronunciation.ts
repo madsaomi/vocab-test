@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac } from "node:crypto";
+import { voskPronunciationProvider } from "./vosk-pronunciation";
 import {
   canonicalPronunciationAttempt, canonicalPronunciationWordRequest,
   type SignedPronunciationAttempt, type SignedPronunciationWordRequest,
@@ -76,14 +77,19 @@ export function isMockPronunciationProvider(): boolean {
 }
 
 export function isPronunciationConfigured(): boolean {
-  return isMockPronunciationProvider();
+  return isMockPronunciationProvider() || voskPronunciationProvider() !== null;
+}
+
+/** The Vosk service accepts only 16 kHz mono PCM WAV, so the recorder must encode WAV for it. */
+export function pronunciationNeedsWav(): boolean {
+  return !isMockPronunciationProvider() && voskPronunciationProvider() !== null;
 }
 
 export function getPronunciationProvider(): PronunciationProvider {
   if (isMockPronunciationProvider()) {
     return mockProvider;
   }
-  return unconfiguredProvider;
+  return voskPronunciationProvider() ?? unconfiguredProvider;
 }
 
 /**

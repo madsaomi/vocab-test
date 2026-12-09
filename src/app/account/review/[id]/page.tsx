@@ -2,13 +2,17 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { RATE_LIMITED_MESSAGE, RATE_LIMITED_NOTICE } from "../../../../server/rate-limit";
 import { currentAccount, supabase } from "../../../../server/supabase";
+import { pronunciationNeedsWav } from "../../../../server/pronunciation";
 import { FocusTracker } from "../../assignments/[id]/focus-tracker";
 import { PronunciationStep, type PronunciationRestore } from "../../assignments/[id]/pronunciation-step";
 import {
   AnswerFeedback, MissedWords, WrittenAnswer,
   type MissedWord, type Verdict,
 } from "../../assignments/[id]/question-controls";
+import { ActionRow, QuestionPrompt, ResultHeadline, SessionCard } from "../../assignments/[id]/session-ui";
 import { submitReviewStep } from "../actions";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Notice, Page, PageHeader } from "@/components/app/page";
 
 type Progress = { question: number; total: number; prompt: string; context?: string | null };
 type State =
@@ -31,12 +35,18 @@ export default async function ReviewPage({ params, searchParams }: {
   const state = data as State;
 
   if (state.phase === "result") {
-    return <>
-      <h1>Результат повторения</h1>
-      <p>Верных ответов — {state.correct} из {state.total}.</p>
-      <MissedWords words={state.missed} />
-      <Link href="/account#review" prefetch={false}>Вернуться к очереди повторения</Link>
-    </>;
+    return <Page>
+      <PageHeader title="Результат повторения" back={{ href: "/account#review", label: "Кабинет", prefetch: false }} />
+      <SessionCard>
+        <ResultHeadline passed={state.correct === state.total} title="Повторение завершено" correct={state.correct} total={state.total}>
+          Верных ответов
+        </ResultHeadline>
+        <MissedWords words={state.missed} />
+        <ActionRow>
+          <Link href="/account#review" prefetch={false} className={buttonVariants()}>Вернуться к очереди повторения</Link>
+        </ActionRow>
+      </SessionCard>
+    </Page>;
   }
 
   // Restores attempts, issue state and reference audio after a reload (SPEC §8); the word is not passed on.
@@ -51,24 +61,26 @@ export default async function ReviewPage({ params, searchParams }: {
     }
   }
   const action = submitReviewStep.bind(null, id, state.question);
-  return <>
+  return <Page>
     <FocusTracker sessionKind="review" sessionId={id} question={state.question} phase={state.phase} />
-    <p><Link href="/account#review" prefetch={false}>Кабинет</Link></p>
-    <h1>Повторение слов</h1>
-    {rateLimited && <p role="alert">{RATE_LIMITED_MESSAGE}</p>}
-    <p>Слово {state.question} из {state.total}</p>
-    <h2>{state.prompt}</h2>
-    {state.context && <p>{state.context}</p>}
-    {state.phase === "question" && <WrittenAnswer action={action} />}
-    {state.phase === "pronunciation" && <PronunciationStep
-      key={state.question} sessionKind="review" sessionId={id} question={state.question} fallbackAction={action}
-      restored={restored}
-    />}
-    {state.phase === "feedback" && <>
-      <AnswerFeedback answer={state.answer} expected={state.expected} audio={state.audio} verdict={state.verdict} />
-      <form action={action}><button name="step" value="next">
-        {state.question === state.total ? "Показать результат" : "Следующее слово"}
-      </button></form>
-    </>}
-  </>;
+    <PageHeader title="Повторение слов" back={{ href: "/account#review", label: "Кабинет", prefetch: false }} />
+    {rateLimited && <Notice tone="error">{RATE_LIMITED_MESSAGE}</Notice>}
+    <SessionCard>
+      <QuestionPrompt question={state.question} total={state.total} prompt={state.prompt} context={state.context} />
+      {state.phase === "question" && <WrittenAnswer action={action} />}
+      {state.phase === "pronunciation" && <PronunciationStep
+        key={state.question} sessionKind="review" sessionId={id} question={state.question} fallbackAction={action}
+        restored={restored}
+        useWav={pronunciationNeedsWav()}
+      />}
+      {state.phase === "feedback" && <>
+        <AnswerFeedback answer={state.answer} expected={state.expected} audio={state.audio} verdict={state.verdict} />
+        <ActionRow>
+          <form action={action}><Button name="step" value="next">
+            {state.question === state.total ? "Показать результат" : "Следующее слово"}
+          </Button></form>
+        </ActionRow>
+      </>}
+    </SessionCard>
+  </Page>;
 }

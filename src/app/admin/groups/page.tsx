@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { accountRoles, currentAccount, supabase } from "../../../server/supabase";
 import { saveGroup } from "./actions";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState, formGrid, formStack, Notice, Page, PageHeader, Panel, SectionTitle } from "@/components/app/page";
+import { cn } from "@/lib/utils";
 
 const messages = {
   saved: "Группа сохранена.",
@@ -38,26 +41,41 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
   const enrolled = new Set(roster?.data?.map(({ student_id }) => student_id));
   const message = Object.entries(messages).find(([key]) => key === status)?.[1];
 
-  return <>
-    <p><a href="/account">Кабинет</a></p>
-    <h1>Учебные группы</h1>
-    {message && <p role={status === "saved" ? "status" : "alert"}>{message}</p>}
-    {groups.data.length ? <ul className="group-list">
-      {groups.data.map((item) => <li key={item.id}>
-        <a href={`/admin/groups?edit=${item.id}`}>{item.name}</a>
-        <span>{item.level} · <time dateTime={item.starts_on}>{item.starts_on.split("-").reverse().join(".")}</time></span>
-        <a href={`/admin/groups/${item.id}/calendar`}>Календарь группы</a>
-      </li>)}
-    </ul> : <p>Групп пока нет.</p>}
-    <h2>{group ? `Редактирование: ${group.name}` : "Новая группа"}</h2>
-    {group && <a href="/admin/groups">Создать новую группу</a>}
-    {(!teachers.length || !managers.length) && <p>Для сохранения группы нужны активные преподаватель и менеджер.</p>}
-    <form key={group?.id ?? "new"} action={saveGroup}>
+  return <Page width="wide">
+    <PageHeader title="Учебные группы" back={{ href: "/account", label: "Кабинет" }} />
+    {message && <Notice tone={status === "saved" ? "success" : "error"}>{message}</Notice>}
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+    <section className="flex flex-col gap-3">
+      <SectionTitle>Все группы</SectionTitle>
+      {groups.data.length ? <ul className="flex flex-col gap-2">
+        {groups.data.map((item) => <li key={item.id} className={cn(
+          "flex flex-col gap-2 rounded-xl border bg-card p-4",
+          item.id === group?.id && "border-primary/40 ring-2 ring-primary/15",
+        )}>
+          <div className="flex flex-col">
+            <span className="font-semibold">{item.name}</span>
+            <span className="text-sm text-muted-foreground">{item.level} · Старт <time dateTime={item.starts_on}>{item.starts_on.split("-").reverse().join(".")}</time></span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <a href={`/admin/groups?edit=${item.id}`} className={buttonVariants({ variant: "outline", size: "sm" })} aria-current={item.id === group?.id ? "page" : undefined}>Изменить</a>
+            <a href={`/admin/groups/${item.id}/calendar`} className={buttonVariants({ variant: "ghost", size: "sm" })}>Календарь группы</a>
+          </div>
+        </li>)}
+      </ul> : <EmptyState>Групп пока нет.</EmptyState>}
+    </section>
+    <Panel
+      title={group ? `Редактирование: ${group.name}` : "Новая группа"}
+      actions={group && <a href="/admin/groups" className={buttonVariants({ variant: "outline", size: "sm" })}>Создать новую группу</a>}
+    >
+    {(!teachers.length || !managers.length) && <Notice tone="info">Для сохранения группы нужны активные преподаватель и менеджер.</Notice>}
+    <form key={group?.id ?? "new"} action={saveGroup} className={formStack}>
       <input type="hidden" name="id" value={group?.id ?? randomUUID()} />
       <input type="hidden" name="mode" value={group ? "update" : "create"} />
       <label>Название<input name="name" required maxLength={120} defaultValue={group?.name} /></label>
+      <div className={formGrid}>
       <label>Уровень<input name="level" required maxLength={60} defaultValue={group?.level ?? "Beginner"} /></label>
       <label>Дата старта<input type="date" name="start" required defaultValue={group?.starts_on} /></label>
+      </div>
       <label>Преподаватель<select name="teacher" required defaultValue={teacher ?? ""}>
         <option value="">Выберите преподавателя</option>
         {teachers.map(({ id, display_name }) => <option key={id} value={id}>{display_name}</option>)}
@@ -72,9 +90,11 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
           <input type="checkbox" name="students" value={id} defaultChecked={enrolled.has(id)} />
           {display_name}
         </label>)}
-        {!students.length && <p>Активных учеников пока нет.</p>}
+        {!students.length && <p className="text-sm text-muted-foreground">Активных учеников пока нет.</p>}
       </fieldset>
-      <button disabled={!teachers.length || !managers.length}>Сохранить группу</button>
+      <Button disabled={!teachers.length || !managers.length} className="w-full sm:w-fit">Сохранить группу</Button>
     </form>
-  </>;
+    </Panel>
+    </div>
+  </Page>;
 }

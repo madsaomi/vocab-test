@@ -1,0 +1,204 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Dark mode follows the device setting; no toggle is needed in the MVP. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: var(--font-sans);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Stanford navy as primary, a warm amber accent for highlights. */
+:root {
+  --background: oklch(0.975 0.006 250);
+  --foreground: oklch(0.24 0.04 258);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.04 258);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.24 0.04 258);
+  --primary: oklch(0.39 0.095 257);
+  --primary-foreground: oklch(0.985 0.005 250);
+  --secondary: oklch(0.94 0.018 255);
+  --secondary-foreground: oklch(0.3 0.07 257);
+  --muted: oklch(0.955 0.008 250);
+  --muted-foreground: oklch(0.47 0.03 257);
+  --accent: oklch(0.95 0.045 75);
+  --accent-foreground: oklch(0.42 0.11 55);
+  --destructive: oklch(0.55 0.2 27);
+  --success: oklch(0.52 0.13 155);
+  --success-foreground: oklch(0.985 0.01 155);
+  --warning: oklch(0.62 0.15 65);
+  --warning-foreground: oklch(0.25 0.06 60);
+  --border: oklch(0.9 0.012 255);
+  --input: oklch(0.84 0.02 255);
+  --ring: oklch(0.58 0.15 50);
+  --chart-1: oklch(0.39 0.095 257);
+  --chart-2: oklch(0.62 0.15 65);
+  --chart-3: oklch(0.52 0.13 155);
+  --chart-4: oklch(0.6 0.12 230);
+  --chart-5: oklch(0.55 0.2 27);
+  --radius: 0.75rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.18 0.02 258);
+    --foreground: oklch(0.95 0.008 250);
+    --card: oklch(0.225 0.025 258);
+    --card-foreground: oklch(0.95 0.008 250);
+    --popover: oklch(0.225 0.025 258);
+    --popover-foreground: oklch(0.95 0.008 250);
+    --primary: oklch(0.78 0.09 255);
+    --primary-foreground: oklch(0.2 0.04 258);
+    --secondary: oklch(0.29 0.04 258);
+    --secondary-foreground: oklch(0.92 0.02 255);
+    --muted: oklch(0.26 0.025 258);
+    --muted-foreground: oklch(0.74 0.025 255);
+    --accent: oklch(0.32 0.06 65);
+    --accent-foreground: oklch(0.9 0.08 75);
+    --destructive: oklch(0.7 0.18 25);
+    --success: oklch(0.72 0.14 155);
+    --success-foreground: oklch(0.2 0.04 155);
+    --warning: oklch(0.78 0.14 70);
+    --warning-foreground: oklch(0.22 0.05 60);
+    --border: oklch(1 0 0 / 11%);
+    --input: oklch(1 0 0 / 18%);
+    --ring: oklch(0.75 0.14 60);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans antialiased;
+    color-scheme: light dark;
+  }
+  body {
+    @apply min-h-dvh bg-background text-foreground;
+  }
+  h1, h2, h3 {
+    @apply font-heading text-balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+  }
+  [id] {
+    scroll-margin-top: 5rem;
+  }
+
+  /* Fallback for plain form controls that are not shadcn components yet. */
+  input:not([data-slot]):not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select:not([data-slot]),
+  textarea:not([data-slot]) {
+    @apply min-h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-base text-foreground;
+  }
+  input[type="checkbox"]:not([data-slot]),
+  input[type="radio"]:not([data-slot]) {
+    @apply size-5 accent-primary;
+  }
+  input[type="file"]:not([data-slot]) {
+    @apply w-full text-sm file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-secondary file:px-4 file:font-medium file:text-secondary-foreground;
+  }
+  button:not([data-slot]) {
+    @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 font-medium text-primary-foreground hover:bg-primary/85 disabled:opacity-50;
+  }
+  label:has(> input:not([type="checkbox"]):not([type="radio"]), > select, > textarea) {
+    @apply flex flex-col gap-2 text-sm font-medium;
+  }
+  label:has(> input[type="checkbox"], > input[type="radio"]) {
+    @apply flex min-h-11 items-center gap-3;
+  }
+  label small {
+    @apply font-normal text-muted-foreground;
+  }
+  fieldset:not([data-slot]) {
+    @apply rounded-xl border p-4;
+  }
+  legend:not([data-slot]) {
+    @apply px-1 font-medium;
+  }
+}
+
+/* Shared list and table patterns used across staff pages. */
+@layer components {
+  .group-list {
+    @apply flex flex-col divide-y overflow-hidden rounded-xl border bg-card;
+  }
+  .group-list > li {
+    @apply flex flex-col gap-1 px-4 py-3;
+  }
+  .group-list > li > a {
+    @apply w-fit font-medium text-primary underline-offset-4 hover:underline;
+  }
+  .group-list > li span {
+    @apply text-sm text-muted-foreground;
+  }
+  .calendar-table {
+    @apply block w-full overflow-x-auto rounded-xl border bg-card text-sm;
+    border-collapse: collapse;
+  }
+  .calendar-table th,
+  .calendar-table td {
+    @apply border-b px-4 py-2.5 text-left align-top;
+  }
+  .calendar-table thead th {
+    @apply bg-muted/60 font-medium text-muted-foreground;
+  }
+  .calendar-table tbody tr:last-child > * {
+    @apply border-b-0;
+  }
+  .import-preview {
+    @apply max-h-96 overflow-auto;
+  }
+  .roster-choice {
+    @apply flex min-h-11 items-center gap-3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,4 +1,7 @@
 import { redirect } from "next/navigation";
+import { DownloadIcon } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { Page, PageHeader, Panel } from "@/components/app/page";
 import { accountRoles, currentAccount, supabase } from "../../../server/supabase";
 import { ImportForm } from "./import-form";
 
@@ -10,12 +13,20 @@ export default async function VocabularyPage() {
   if (roles.error) throw new Error("Role lookup failed");
   if (!roles.data.some(({ role }) => role === "admin")) redirect("/account");
 
-  return <>
-    <p><a href="/account">Кабинет</a></p>
-    <h1>Импорт словаря</h1>
-    <p><a href="/vocabulary-template.xlsx" download>Скачать шаблон XLSX</a></p>
-    <p>Один лист, до 1 000 строк и 2 МБ. Для обновления записи сохраните её Word ID и Sense ID.</p>
-    <p>При необходимости добавьте столбец CEFR (A1–C2), чтобы указать уровень отдельного слова.</p>
-    <ImportForm />
-  </>;
+  return <Page width="wide">
+    <PageHeader
+      title="Импорт словаря"
+      back={{ href: "/account", label: "Кабинет" }}
+      actions={<a href="/vocabulary-template.xlsx" download className={buttonVariants({ variant: "outline" })}>
+        <DownloadIcon data-icon="inline-start" aria-hidden="true" />Скачать шаблон XLSX
+      </a>}
+    />
+    <Panel>
+      <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-muted-foreground">
+        <li>Один лист, до 1 000 строк и 2 МБ. Для обновления записи сохраните её Word ID и Sense ID.</li>
+        <li>При необходимости добавьте столбец CEFR (A1–C2), чтобы указать уровень отдельного слова.</li>
+      </ul>
+      <ImportForm />
+    </Panel>
+  </Page>;
 }

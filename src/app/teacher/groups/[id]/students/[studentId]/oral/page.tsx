@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { currentAccount, supabase } from "../../../../../../../server/supabase";
 import { finishOralCheck, startOralCheck } from "./actions";
 import styles from "./oral.module.css";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState, Notice, Page, PageHeader, SectionTitle } from "@/components/app/page";
 
 type CheckSummary = { id: string; started_at: string; finished_at: string | null; total: number; correct: number | null };
 type CheckList = { group_name: string; student_name: string; checks: CheckSummary[] };
@@ -69,21 +71,22 @@ export default async function OralChecksPage({ params, searchParams }: {
   const studentPath = `/teacher/groups/${id}/students/${studentId}`;
   const path = `${studentPath}/oral`;
 
-  return <>
-    <p><Link href={studentPath}>Карточка ученика</Link></p>
-    <h1>Устные проверки</h1>
-    <p>{info.student_name} · {info.group_name}</p>
-    {query.status === "empty" && <p role="status">У ученика пока нет назначенных слов в этой группе.</p>}
-    {query.status === "invalid" && <p role="alert">Проверьте, что отмечено каждое слово и комментарии не длиннее 300 символов.</p>}
-    {query.status === "saved" && <p role="status">Результаты устной проверки сохранены.</p>}
-    {draft
-      ? draft.id !== check?.id && <p><Link href={`${path}?check=${draft.id}`}>Продолжить проверку</Link></p>
-      : <form action={startOralCheck.bind(null, id, studentId)}><button>Сформировать набор слов</button></form>}
+  return <Page width="wide">
+    <PageHeader
+      title="Устные проверки"
+      eyebrow={`${info.student_name} · ${info.group_name}`}
+      back={{ href: studentPath, label: "Карточка ученика" }}
+      actions={draft
+        ? draft.id !== check?.id && <Link href={`${path}?check=${draft.id}`} className={buttonVariants()}>Продолжить проверку</Link>
+        : <form action={startOralCheck.bind(null, id, studentId)}><Button>Сформировать набор слов</Button></form>}
+    />
+    {query.status === "empty" && <Notice tone="info">У ученика пока нет назначенных слов в этой группе.</Notice>}
+    {query.status === "invalid" && <Notice tone="error">Проверьте, что отмечено каждое слово и комментарии не длиннее 300 символов.</Notice>}
+    {query.status === "saved" && <Notice tone="success">Результаты устной проверки сохранены.</Notice>}
 
-    {check && !check.finished_at && <>
-      <h2>Проверка ученика</h2>
-      <p>Назовите ученику русский перевод и отметьте результат по каждому слову.</p>
-      <form action={finishOralCheck.bind(null, id, studentId, check.id, check.items.map(({ position }) => position))}>
+    {check && !check.finished_at && <section className="flex flex-col gap-3">
+      <SectionTitle description="Назовите ученику русский перевод и отметьте результат по каждому слову.">Проверка ученика</SectionTitle>
+      <form className="flex flex-col gap-3" action={finishOralCheck.bind(null, id, studentId, check.id, check.items.map(({ position }) => position))}>
         {check.items.map((item) => <fieldset className={styles.item} key={item.position}>
           <legend><ItemHeading item={item} /></legend>
           <div className={styles.fields}>
@@ -108,13 +111,12 @@ export default async function OralChecksPage({ params, searchParams }: {
             </label>
           </div>
         </fieldset>)}
-        <button>Сохранить результаты</button>
+        <Button size="lg" className="w-full sm:w-fit sm:self-end">Сохранить результаты</Button>
       </form>
-    </>}
+    </section>}
 
-    {check?.finished_at && <section>
-      <h2>Результат проверки</h2>
-      <p>{check.items.filter((item) => item.result === "correct").length} из {check.items.length} верно</p>
+    {check?.finished_at && <section className="flex flex-col gap-3">
+      <SectionTitle description={`${check.items.filter((item) => item.result === "correct").length} из ${check.items.length} верно`}>Результат проверки</SectionTitle>
       <ul className="group-list">
         {check.items.map((item) => <li key={item.position}>
           <div><ItemHeading item={item} /></div>
@@ -126,9 +128,9 @@ export default async function OralChecksPage({ params, searchParams }: {
       </ul>
     </section>}
 
-    <section>
-      <h2>История</h2>
-      {info.checks.length === 0 ? <p>Проверок пока нет.</p> : <ul className="group-list">
+    <section className="flex flex-col gap-3">
+      <SectionTitle>История</SectionTitle>
+      {info.checks.length === 0 ? <EmptyState>Проверок пока нет.</EmptyState> : <ul className="group-list">
         {info.checks.map((entry) => <li key={entry.id}>
           <Link href={`${path}?check=${entry.id}`} aria-current={entry.id === check?.id ? "page" : undefined}>
             {localTime.format(new Date(entry.finished_at ?? entry.started_at))}
@@ -137,5 +139,5 @@ export default async function OralChecksPage({ params, searchParams }: {
         </li>)}
       </ul>}
     </section>
-  </>;
+  </Page>;
 }

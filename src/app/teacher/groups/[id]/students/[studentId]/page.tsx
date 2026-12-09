@@ -5,6 +5,10 @@ import {
   assignmentStatuses, dateLabel, durationLabel, ratio, reportFilters, reportSearch, timeLabel, uuid, type ReportQuery,
 } from "../../../../report";
 import styles from "../../../../report.module.css";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { EmptyState, Notice, Page, PageHeader } from "@/components/app/page";
 
 const sourceLabels = {
   initial: "Первая проверка",
@@ -94,21 +98,22 @@ export default async function TeacherStudentPage({ params, searchParams }: {
   const report = data as StudentReport;
   const groupPath = `/teacher/groups/${id}`;
 
-  return <>
-    <p><Link href={`${groupPath}?${reportSearch(filters)}`} prefetch={false}>{report.group.name}</Link></p>
-    <h1>{report.student.name}</h1>
-    <p className={styles.subtitle}>Отчёт за {dateLabel(filters.from)} — {dateLabel(filters.to)} по Ташкенту.</p>
-    {filters.invalidPeriod && <p role="alert">Проверьте даты. Показан отчёт за последние 30 дней.</p>}
-    {filters.unit && <p>Юнит — {filters.unit}</p>}
-    <p><Link href={`${groupPath}/students/${studentId}/oral`} prefetch={false}>Устные проверки</Link></p>
+  return <Page width="wide">
+    <PageHeader
+      title={report.student.name}
+      description={<>Отчёт за {dateLabel(filters.from)} — {dateLabel(filters.to)} по Ташкенту.{filters.unit && <> Юнит — {filters.unit}.</>}</>}
+      back={{ href: `${groupPath}?${reportSearch(filters)}`, label: report.group.name, prefetch: false }}
+      actions={<Link href={`${groupPath}/students/${studentId}/oral`} prefetch={false} className={buttonVariants({ variant: "outline" })}>Устные проверки</Link>}
+    />
+    {filters.invalidPeriod && <Notice tone="error">Проверьте даты. Показан отчёт за последние 30 дней.</Notice>}
 
-    <section>
+    <section className={styles.section}>
       <h2>Календарь заданий</h2>
       {filters.status && <p>Статус задания — {assignmentStatuses[filters.status]}</p>}
-      {report.assignments.length === 0 && <p>Заданий по выбранным фильтрам нет.</p>}
+      {report.assignments.length === 0 && <EmptyState>Заданий по выбранным фильтрам нет.</EmptyState>}
       <ul className={styles.cards}>{report.assignments.map((assignment) => <li className={styles.card} key={assignment.id}>
         <h3>День {assignment.study_day} · <time dateTime={assignment.date}>{dateLabel(assignment.date)}</time></h3>
-        <p className={styles.subtitle}>{assignmentStatuses[assignment.status]}</p>
+        <Badge variant={assignment.status === "overdue" ? "destructive" : assignment.status === "completed" ? "success" : "secondary"}>{assignmentStatuses[assignment.status]}</Badge>
         <dl className={styles.metrics}>
           <div><dt>Срок</dt><dd><time dateTime={assignment.deadline_at}>{timeLabel(assignment.deadline_at)}</time></dd></div>
           {assignment.completed_at && <div>
@@ -121,9 +126,9 @@ export default async function TeacherStudentPage({ params, searchParams }: {
       </li>)}</ul>
     </section>
 
-    <section>
+    <section className={styles.section}>
       <h2>Проблемные слова</h2>
-      {report.problem_words.length === 0 && <p>Нет данных об ошибках за выбранный период.</p>}
+      {report.problem_words.length === 0 && <EmptyState>Нет данных об ошибках за выбранный период.</EmptyState>}
       <ul className={styles.cards}>{report.problem_words.map((word) => <li className={styles.card} key={word.sense_id}>
         <h3><span lang="en">{word.word}</span> — {word.translation}</h3>
         <dl className={styles.metrics}>
@@ -134,20 +139,20 @@ export default async function TeacherStudentPage({ params, searchParams }: {
       </li>)}</ul>
     </section>
 
-    <section>
+    <section className={styles.section}>
       <h2>Ближайшие повторения</h2>
       {report.future_reviews.length > 0
-        ? <table className={`calendar-table ${styles.table}`}>
-          <thead><tr><th scope="col">Слово</th><th scope="col">Запланировано</th></tr></thead>
-          <tbody>{report.future_reviews.map((review, index) => <tr key={`${review.word}-${review.due_at}-${index}`}>
-            <td><span lang="en">{review.word}</span> — {review.translation}</td>
-            <td><time dateTime={review.due_at}>{timeLabel(review.due_at)}</time></td>
-          </tr>)}</tbody>
-        </table>
-        : <p>Нет запланированных повторений.</p>}
+        ? <div className="overflow-hidden rounded-xl border bg-card"><Table className="table-fixed">
+          <TableHeader><TableRow><TableHead scope="col" className="px-4">Слово</TableHead><TableHead scope="col" className="px-4">Запланировано</TableHead></TableRow></TableHeader>
+          <TableBody>{report.future_reviews.map((review, index) => <TableRow key={`${review.word}-${review.due_at}-${index}`}>
+            <TableCell className="px-4 whitespace-normal break-words"><span lang="en" className="font-medium">{review.word}</span> — {review.translation}</TableCell>
+            <TableCell className="px-4 whitespace-normal tabular-nums"><time dateTime={review.due_at}>{timeLabel(review.due_at)}</time></TableCell>
+          </TableRow>)}</TableBody>
+        </Table></div>
+        : <EmptyState>Нет запланированных повторений.</EmptyState>}
     </section>
 
-    <section>
+    <section className={styles.section}>
       <h2>Активность и прерывания</h2>
       <dl className={styles.metrics}>
         <div><dt>Активное время</dt><dd>{durationLabel(report.focus_summary.active_seconds)}</dd></div>
@@ -155,9 +160,9 @@ export default async function TeacherStudentPage({ params, searchParams }: {
         <div><dt>Время отсутствия</dt><dd>{durationLabel(report.focus_summary.away_seconds)}</dd></div>
         <div><dt>Попытки вставки</dt><dd>{report.focus_summary.paste_attempts}</dd></div>
       </dl>
-      {report.focus_summary.suggest_oral_check && <p>Рекомендуется устная проверка</p>}
+      {report.focus_summary.suggest_oral_check && <p className={styles.flag}>Рекомендуется устная проверка</p>}
       {report.focus_events.length > 0
-        ? <details>
+        ? <details className={styles.details}>
           <summary>Зафиксированные события ({report.focus_events.length})</summary>
           <ul className={styles.cards}>{report.focus_events.map((event) => <li className={styles.card} key={event.id}>
             <p><time dateTime={event.started_at}>{timeLabel(event.started_at)}</time> · {sessionKindLabels[event.session_kind] ?? event.session_kind}</p>
@@ -168,10 +173,10 @@ export default async function TeacherStudentPage({ params, searchParams }: {
         : <p>За выбранный период прерываний не зафиксировано.</p>}
     </section>
 
-    <section>
+    <section className={styles.section}>
       <h2>История попыток</h2>
       {report.attempts.length > 0
-        ? <details>
+        ? <details className={styles.details}>
           <summary>Последние ответы за период ({report.attempts.length})</summary>
           <ul className={styles.cards}>{report.attempts.map((attempt) => <li className={styles.card} key={attempt.id}>
             <p><time dateTime={attempt.date}>{timeLabel(attempt.date)}</time> · {sourceLabels[attempt.source]}</p>
@@ -185,5 +190,5 @@ export default async function TeacherStudentPage({ params, searchParams }: {
         </details>
         : <p>За выбранный период ответов нет.</p>}
     </section>
-  </>;
+  </Page>;
 }

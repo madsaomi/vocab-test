@@ -1,6 +1,11 @@
 import { notFound, redirect } from "next/navigation";
 import { currentAccount, supabase } from "../../../../../server/supabase";
-import styles from "./study.module.css";
+import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Notice, Page, PageHeader, SectionTitle } from "@/components/app/page";
 
 type StudyWord = {
   position: number;
@@ -31,12 +36,11 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
   const check = `/account/assignments/${id}/check`;
   // SPEC §5/§12: these words wait for an oral answer in another check, retake or review session.
   if (error?.code === "55000" && error.message === "Words are being assessed elsewhere") {
-    return <>
-      <p><a href="/account">Кабинет ученика</a></p>
-      <h1>Слова для изучения</h1>
-      <p role="status">Сейчас эти слова проверяются в другом задании или в повторении. Карточки откроются,
-        когда вы ответите на них устно.</p>
-    </>;
+    return <Page>
+      <PageHeader title="Слова для изучения" back={{ href: "/account", label: "Кабинет" }} />
+      <Notice tone="info">Сейчас эти слова проверяются в другом задании или в повторении. Карточки откроются,
+        когда вы ответите на них устно.</Notice>
+    </Page>;
   }
   if (error?.code === "55000") redirect(check);
   if (error?.code === "42501") notFound();
@@ -44,30 +48,63 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
   if (!data) notFound();
   const assignment: StudyAssignment = data;
 
-  return <>
-    <p><a href="/account">Кабинет ученика</a></p>
-    <h1>Слова для изучения</h1>
-    <p>{assignment.group} · День {assignment.day}</p>
-    <table className={`calendar-table ${styles.wordTable}`}>
-      <thead><tr><th scope="col">Слово</th><th scope="col">Перевод</th></tr></thead>
-      <tbody>{assignment.words.map((item) => <tr key={item.position}>
-        <td lang="en"><a href={`#word-${item.position}`}>{item.word}</a></td>
-        <td>{item.translation}</td>
-      </tr>)}</tbody>
-    </table>
-    <h2>Карточки</h2>
-    {assignment.words.map((item) => <article className={styles.card} id={`word-${item.position}`} key={item.position}>
-      <h3 lang="en">{item.word}</h3>
-      <p>{item.translation}</p>
-      {item.part_of_speech && <p><span>Часть речи</span> <span lang="en">{item.part_of_speech}</span></p>}
-      {item.definition && <p lang="en">{item.definition}</p>}
-      {(item.example_1 || item.example_2) && <ul lang="en">
-        {item.example_1 && <li>{item.example_1}</li>}
-        {item.example_2 && <li>{item.example_2}</li>}
-      </ul>}
-      {item.image && <img src={item.image} alt={`Иллюстрация к слову «${item.word}»`} loading="lazy" referrerPolicy="no-referrer" />}
-      {item.audio && <audio aria-label={`Произношение слова «${item.word}»`} src={item.audio} controls preload="none" />}
-    </article>)}
-    <p><a href={check}>Перейти к проверке</a></p>
-  </>;
+  return <Page>
+    <PageHeader
+      title="Слова для изучения"
+      eyebrow={`${assignment.group} · День ${assignment.day}`}
+      back={{ href: "/account", label: "Кабинет" }}
+      actions={<Link href={check} prefetch={false} className={buttonVariants()}>Перейти к проверке</Link>}
+    />
+    <section aria-labelledby="word-list-title" className="flex flex-col gap-3">
+      <SectionTitle><span id="word-list-title">Список слов</span></SectionTitle>
+      <div className="overflow-hidden rounded-xl border bg-card">
+        <Table className="table-fixed">
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col" className="px-4">Слово</TableHead>
+              <TableHead scope="col" className="px-4">Перевод</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>{assignment.words.map((item) => <TableRow key={item.position}>
+            <TableCell lang="en" className="px-4 py-3 whitespace-normal break-words">
+              <a href={`#word-${item.position}`} className="font-medium text-primary underline-offset-4 hover:underline">{item.word}</a>
+            </TableCell>
+            <TableCell className="px-4 py-3 whitespace-normal break-words">{item.translation}</TableCell>
+          </TableRow>)}</TableBody>
+        </Table>
+      </div>
+    </section>
+    <section aria-labelledby="cards-title" className="flex flex-col gap-3">
+      <SectionTitle><span id="cards-title">Карточки</span></SectionTitle>
+      <div className="flex flex-col gap-4">
+        {assignment.words.map((item) => <Card id={`word-${item.position}`} key={item.position} className="gap-4 py-5">
+          <CardContent className="flex flex-col gap-4 px-5">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex min-w-0 flex-col gap-1">
+                <h3 lang="en" className="text-2xl font-semibold tracking-tight break-words">{item.word}</h3>
+                <p className="text-lg text-muted-foreground">{item.translation}</p>
+              </div>
+              {item.part_of_speech && <Badge variant="secondary" lang="en">
+                <span className="sr-only">Часть речи: </span>{item.part_of_speech}
+              </Badge>}
+            </div>
+            {item.definition && <p lang="en" className="text-pretty">{item.definition}</p>}
+            {(item.example_1 || item.example_2) && <ul lang="en" className="flex flex-col gap-2 border-l-2 border-accent-foreground/30 pl-4 text-muted-foreground italic">
+              {item.example_1 && <li>{item.example_1}</li>}
+              {item.example_2 && <li>{item.example_2}</li>}
+            </ul>}
+            {item.image && <img
+              src={item.image}
+              alt={`Иллюстрация к слову «${item.word}»`}
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              className="max-h-72 w-full rounded-lg bg-muted object-contain"
+            />}
+            {item.audio && <audio aria-label={`Произношение слова «${item.word}»`} src={item.audio} controls preload="none" className="w-full" />}
+          </CardContent>
+        </Card>)}
+      </div>
+    </section>
+    <Link href={check} prefetch={false} className={buttonVariants({ size: "lg", className: "w-full sm:w-fit sm:self-end" })}>Перейти к проверке</Link>
+  </Page>;
 }

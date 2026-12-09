@@ -1,6 +1,10 @@
 import { notFound, redirect } from "next/navigation";
 import { accountRoles, currentAccount, supabase } from "../../../../../server/supabase";
 import { changeCalendar } from "./actions";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { formGrid, formStack, Notice, Page, PageHeader, Panel } from "@/components/app/page";
+import { cn } from "@/lib/utils";
 
 const weekdays = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница"];
 const statuses: Record<string, string> = {
@@ -48,52 +52,70 @@ export default async function CalendarPage({ params, searchParams }: {
   if (preview.error || pauses.error) throw new Error("Calendar lookup failed");
   const action = changeCalendar.bind(null, id, fromDate);
 
-  return <>
-    <p><a href="/admin/groups">Учебные группы</a></p>
-    <h1>Календарь группы «{group.data.name}»</h1>
-    <p>Старт {dateLabel(group.data.starts_on)}. Часовой пояс — Ташкент.</p>
-    {status === "saved" && <p role="status">Календарь сохранён.</p>}
-    {status === "error" && <p role="alert">Изменение не сохранено. Проверьте даты паузы или настройки учебных дней.</p>}
-    <h2>Предпросмотр на 14 дней</h2>
-    <form method="get">
-      <label>Показать с даты<input name="from" type="date" required defaultValue={fromDate} max="9999-12-01" /></label>
-      <button>Показать</button>
-    </form>
-    <table className="calendar-table">
-      <thead><tr><th scope="col">Дата</th><th scope="col">План новых слов</th></tr></thead>
-      <tbody>{(preview.data as { calendar_date: string; status: string; study_day: number | null; new_words: number }[]).map((day) =>
-        <tr key={day.calendar_date}>
-          <td><time dateTime={day.calendar_date}>{dateLabel(day.calendar_date)}</time></td>
-          <td>{day.study_day ? `День ${day.study_day} · ${day.new_words} слов` : statuses[day.status]}</td>
-        </tr>
-      )}</tbody>
-    </table>
-    <h2>Учебные дни</h2>
-    <form action={action}>
-      <input type="hidden" name="mode" value="settings" />
-      <label>Новых слов в учебный день<input type="number" name="words" min={1} max={100} required defaultValue={group.data.words_per_day} /></label>
-      <fieldset>
-        <legend>Дни с новой лексикой</legend>
-        {weekdays.map((label, index) => <label className="roster-choice" key={label}>
-          <input type="checkbox" name="weekdays" value={index + 1} defaultChecked={group.data.teaching_days.includes(index + 1)} />
-          {label}
-        </label>)}
-      </fieldset>
-      <button>Сохранить настройки</button>
-    </form>
-    <h2>Праздники и паузы</h2>
-    {pauses.data.map((pause) => <form key={pause.id} action={action}>
-      <input type="hidden" name="mode" value="cancel" />
-      <input type="hidden" name="pause" value={pause.id} />
-      <p>{dateLabel(pause.first_day)} — {dateLabel(pause.last_day)}. {pause.reason}</p>
-      {pause.first_day > currentDate && <button>Отменить паузу</button>}
-    </form>)}
-    <form action={action}>
-      <input type="hidden" name="mode" value="pause" />
-      <label>Первый день паузы<input type="date" name="first" required /></label>
-      <label>Последний день включительно<input type="date" name="last" required /></label>
-      <label>Причина<input name="reason" maxLength={120} required /></label>
-      <button>Добавить паузу</button>
-    </form>
-  </>;
+  return <Page width="wide">
+    <PageHeader
+      title={`Календарь группы «${group.data.name}»`}
+      description={`Старт ${dateLabel(group.data.starts_on)}. Часовой пояс — Ташкент.`}
+      back={{ href: "/admin/groups", label: "Учебные группы" }}
+    />
+    {status === "saved" && <Notice tone="success">Календарь сохранён.</Notice>}
+    {status === "error" && <Notice tone="error">Изменение не сохранено. Проверьте даты паузы или настройки учебных дней.</Notice>}
+    <div className="grid items-start gap-6 lg:grid-cols-2">
+    <Panel title="Предпросмотр на 14 дней">
+      <form method="get" className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <label className="flex-1">Показать с даты<input name="from" type="date" required defaultValue={fromDate} max="9999-12-01" /></label>
+        <Button variant="outline">Показать</Button>
+      </form>
+      <ul className="flex flex-col divide-y overflow-hidden rounded-lg border">
+        {(preview.data as { calendar_date: string; status: string; study_day: number | null; new_words: number }[]).map((day) =>
+          <li key={day.calendar_date} className={cn("flex items-center justify-between gap-3 px-4 py-2.5 text-sm", !day.study_day && "bg-muted/50 text-muted-foreground")}>
+            <time dateTime={day.calendar_date} className="tabular-nums">{dateLabel(day.calendar_date)}</time>
+            {day.study_day
+              ? <span className="font-medium text-foreground">День {day.study_day} · {day.new_words} слов</span>
+              : <Badge variant={day.status === "pause" ? "warning" : "outline"}>{statuses[day.status]}</Badge>}
+          </li>
+        )}
+      </ul>
+    </Panel>
+    <div className="flex flex-col gap-6">
+    <Panel title="Учебные дни">
+      <form action={action} className={formStack}>
+        <input type="hidden" name="mode" value="settings" />
+        <label>Новых слов в учебный день<input type="number" name="words" min={1} max={100} required defaultValue={group.data.words_per_day} /></label>
+        <fieldset>
+          <legend>Дни с новой лексикой</legend>
+          <div className="grid sm:grid-cols-2">
+            {weekdays.map((label, index) => <label className="roster-choice" key={label}>
+              <input type="checkbox" name="weekdays" value={index + 1} defaultChecked={group.data.teaching_days.includes(index + 1)} />
+              {label}
+            </label>)}
+          </div>
+        </fieldset>
+        <Button className="w-full sm:w-fit">Сохранить настройки</Button>
+      </form>
+    </Panel>
+    <Panel title="Праздники и паузы">
+      {pauses.data.length > 0 && <ul className="flex flex-col gap-2">
+        {pauses.data.map((pause) => <li key={pause.id}>
+          <form action={action} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/60 px-4 py-3">
+            <input type="hidden" name="mode" value="cancel" />
+            <input type="hidden" name="pause" value={pause.id} />
+            <p className="text-sm"><span className="font-medium tabular-nums">{dateLabel(pause.first_day)} — {dateLabel(pause.last_day)}</span>. {pause.reason}</p>
+            {pause.first_day > currentDate && <Button variant="destructive" size="sm">Отменить паузу</Button>}
+          </form>
+        </li>)}
+      </ul>}
+      <form action={action} className={formStack}>
+        <input type="hidden" name="mode" value="pause" />
+        <div className={formGrid}>
+          <label>Первый день паузы<input type="date" name="first" required /></label>
+          <label>Последний день включительно<input type="date" name="last" required /></label>
+        </div>
+        <label>Причина<input name="reason" maxLength={120} required /></label>
+        <Button variant="outline" className="w-full sm:w-fit">Добавить паузу</Button>
+      </form>
+    </Panel>
+    </div>
+    </div>
+  </Page>;
 }

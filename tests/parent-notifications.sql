@@ -81,9 +81,18 @@ begin
 
   -- Link the same guardian to Bob as well to test single consolidated report
   code_bob := public.create_guardian_link_code(bob, 'Родитель Б');
-  update public.guardian_links gl
-  set guardian_id = target_guardian, linked_at = now(), link_code = null, link_code_expires_at = null
-  where gl.guardian_id = (code_bob->>'guardian_id')::uuid and gl.student_id = bob;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  if public.confirm_telegram_guardian_link(code_bob->>'link_code', 987654321)->>'guardian_id'
+      is distinct from target_guardian::text then
+    raise exception 'Expected Telegram chat to reuse the existing guardian';
+  end if;
+  begin
+    perform public.confirm_telegram_guardian_link(code_bob->>'link_code', 987654321);
+    raise exception 'Expected a consumed code to be rejected';
+  exception when invalid_parameter_value then null;
+  end;
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', admin_id, 'session_id', admin_session, 'role', 'authenticated')::text, true);
 
   built := public.build_daily_parent_notifications(today);
   if built <> 1 then
@@ -106,8 +115,38 @@ begin
     raise exception 'Consolidated message missing required lines: %', notif_text;
   end if;
 
+  update public.notification_settings set send_hour = 0, send_minute = 0 where singleton;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  if not exists (
+    select 1 from public.claim_due_telegram_notifications() n where n.notification_id = notif_id
+  ) then
+    raise exception 'Expected the worker to claim this report';
+  end if;
+  if exists (
+    select 1 from public.claim_due_telegram_notifications() n where n.notification_id = notif_id
+  ) then
+    raise exception 'The worker claimed this report twice';
+  end if;
+
   perform public.record_notification_delivery(notif_id, 'failed_retryable', '429', 'http_429');
+  if exists (select 1 from public.claim_due_telegram_notifications() n where n.notification_id = notif_id) then
+    raise exception 'Retry was claimed before its scheduled time';
+  end if;
+  update public.notifications set next_attempt_at = now() where id = notif_id;
+  if not exists (select 1 from public.claim_due_telegram_notifications() n where n.notification_id = notif_id) then
+    raise exception 'Scheduled retry was not claimed';
+  end if;
   perform public.record_notification_delivery(notif_id, 'sent', '{"ok":true}', null);
+  if exists (select 1 from public.claim_due_telegram_notifications() n where n.notification_id = notif_id) then
+    raise exception 'Sent report was claimed again';
+  end if;
+
+  -- A late result from a worker that no longer holds the claim must not change the row.
+  begin
+    perform public.record_notification_delivery(notif_id, 'failed_retryable', '429', 'http_429');
+    raise exception 'Unclaimed delivery result was accepted';
+  exception when object_not_in_prerequisite_state then null;
+  end;
 
   select count(*) into attempts_count from public.delivery_attempts d where d.notification_id = notif_id;
   if attempts_count <> 2 then

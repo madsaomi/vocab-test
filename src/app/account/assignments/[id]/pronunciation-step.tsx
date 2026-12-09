@@ -2,7 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { MicIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { beginMicPermissionRequest, endMicPermissionRequest } from "./mic-permission";
+import { pronunciationWav } from "./pronunciation-wav";
 
 type SessionKind = "check" | "followup" | "review";
 type QuestionAction = (form: FormData) => Promise<void>;
@@ -35,6 +38,7 @@ type PronunciationStepProps = {
   question: number;
   fallbackAction: QuestionAction;
   restored?: PronunciationRestore | null;
+  useWav?: boolean;
 };
 
 export function PronunciationStep({
@@ -44,12 +48,15 @@ export function PronunciationStep({
   question,
   fallbackAction,
   restored,
+  useWav = false,
 }: PronunciationStepProps) {
   const router = useRouter();
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const permissionPendingRef = useRef(false);
+  const recordingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const mounted = useRef(false);
 
   const [recording, setRecording] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -65,12 +72,16 @@ export function PronunciationStep({
   const [issueRecorded, setIssueRecorded] = useState(restored?.issue_recorded ?? false);
 
   useEffect(() => {
+    mounted.current = true;
     return () => {
+      mounted.current = false;
+      clearTimeout(recordingTimer.current);
       if (permissionPendingRef.current) {
         permissionPendingRef.current = false;
         endMicPermissionRequest(0);
       }
       if (recorderRef.current && recorderRef.current.state !== "inactive") {
+        recorderRef.current.onstop = null;
         recorderRef.current.stop();
       }
       streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -89,7 +100,13 @@ export function PronunciationStep({
       if (unavailableReason) {
         form.append("unavailable_reason", unavailableReason);
       } else if (audioBlob) {
-        form.append("audio", audioBlob, "recording.webm");
+        const audio = useWav ? await pronunciationWav(audioBlob).catch(() => null) : audioBlob;
+        if (!mounted.current) return;
+        if (audio) {
+          form.append("audio", audio, useWav ? "recording.wav" : "recording.webm");
+        } else {
+          form.append("unavailable_reason", "audio_conversion_failed");
+        }
       }
 
       const response = await fetch("/api/sessions/pronunciation", {
@@ -148,6 +165,10 @@ export function PronunciationStep({
           endMicPermissionRequest();
         }
       }
+      if (!mounted.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
       chunksRef.current = [];
       const recorder = new MediaRecorder(stream);
@@ -157,6 +178,7 @@ export function PronunciationStep({
         if (event.data.size > 0) chunksRef.current.push(event.data);
       };
       recorder.onstop = () => {
+        clearTimeout(recordingTimer.current);
         stream.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
         recorderRef.current = null;
@@ -167,8 +189,12 @@ export function PronunciationStep({
       };
 
       recorder.start();
+      if (useWav) recordingTimer.current = setTimeout(stopRecording, 10_000);
       setRecording(true);
     } catch {
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      recorderRef.current = null;
       setNotice("Микрофон недоступен или доступ запрещён. Вы можете продолжить без оценки произношения.");
     }
   }
@@ -179,23 +205,28 @@ export function PronunciationStep({
     }
   }
 
-  return <>
-    <p>Произнесите английское слово вслух для оценки произношения.</p>
-    {notice && <p role="status">{notice}</p>}
+  return <div className="flex flex-col gap-4">
+    <p className="text-muted-foreground">Произнесите английское слово вслух для оценки произношения.</p>
+    {notice && <p role="status" className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">{notice}</p>}
     {attemptsUsed > 0 && referenceAudio?.startsWith("https://") && (
-      <audio controls preload="none" src={referenceAudio} aria-label="Эталонное произношение" style={{ maxWidth: "100%" }} />
+      <audio controls preload="none" src={referenceAudio} aria-label="Эталонное произношение" className="w-full" />
     )}
-    <p>
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-muted/40 px-4 py-6">
       {!recording
-        ? <button type="button" onClick={startRecording} disabled={submitting || attemptsUsed >= maxAttempts}>
+        ? <Button type="button" size="lg" onClick={startRecording} disabled={submitting || attemptsUsed >= maxAttempts} className="w-full sm:w-auto">
+          <MicIcon data-icon="inline-start" aria-hidden="true" />
           {attemptsUsed > 0 ? "Повторить запись" : "Записать произношение"}
-        </button>
-        : <button type="button" onClick={stopRecording}>Остановить и проверить</button>}
-    </p>
+        </Button>
+        : <Button type="button" size="lg" variant="destructive" onClick={stopRecording} className="w-full sm:w-auto">
+          <span aria-hidden="true" className="size-2.5 animate-pulse rounded-full bg-current" />
+          Остановить и проверить
+        </Button>}
+      {attemptsUsed > 0 && <span className="text-sm tabular-nums text-muted-foreground">Попытка {attemptsUsed} из {maxAttempts}</span>}
+    </div>
     <form action={fallbackAction}>
-      <button name="step" value="unavailable" disabled={recording || submitting}>
+      <Button name="step" value="unavailable" variant="outline" disabled={recording || submitting} className="w-full">
         {issueRecorded ? "Продолжить" : "Продолжить без оценки произношения"}
-      </button>
+      </Button>
     </form>
-  </>;
+  </div>;
 }

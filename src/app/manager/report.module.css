@@ -1,43 +1,92 @@
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-  gap: .65rem 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .75rem 1rem;
 }
 
 .student {
-  margin-block: 1.5rem;
-  padding-block: .75rem;
-  border-top: 1px solid #d6dfe9;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.4);
+}
+
+.student > h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.student details summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--primary);
 }
 
 .totals {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: .65rem;
+  gap: .75rem;
 }
 
 .totals div {
-  padding: .65rem .8rem;
-  background: #eef2f6;
-  border-radius: .5rem;
+  padding: .75rem .9rem;
+  background: var(--muted);
+  border-radius: var(--radius);
+}
+
+.totals dt {
+  font-size: .85rem;
+  color: var(--muted-foreground);
 }
 
 .totals dd {
-  margin: .25rem 0 0;
-  font-size: 1.25rem;
-  font-weight: 700;
+  margin-top: .25rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .assignments {
+  display: flex;
+  flex-direction: column;
   list-style: none;
   padding: 0;
 }
 
 .assignments li {
-  padding-block: .65rem;
-  border-bottom: 1px solid #d6dfe9;
+  display: flex;
+  flex-direction: column;
+  gap: .15rem;
+  padding-block: .75rem;
+  border-bottom: 1px solid var(--border);
+  font-size: .925rem;
+}
+
+.assignments li:last-child {
+  border-bottom: 0;
 }
 
 .overdue {
-  color: #9e360d;
+  color: var(--destructive);
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 48rem) {
+  .form {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+  }
+  .form > :nth-last-child(-n + 2):not(label) {
+    grid-column: 1 / -1;
+  }
 }

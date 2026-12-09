@@ -1,8 +1,9 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentAccount, supabase } from "../../server/supabase";
 import { GuardianLinkForm } from "./guardian-link-form";
 import styles from "./report.module.css";
+import { Button } from "@/components/ui/button";
+import { EmptyState, Notice, Page, PageHeader } from "@/components/app/page";
 
 type AssignmentStatus = "overdue" | "pending" | "late" | "completed";
 
@@ -104,20 +105,22 @@ export default async function ManagerPage({ searchParams }: {
     byStudent.set(assignment.student_id, current);
   }
 
-  return <>
-    <p><Link href="/account">Кабинет</Link></p>
-    <h1>Задолженность учеников</h1>
-    <p>На <time dateTime={report.today}>{calendarDate.format(new Date(report.today))}</time> по Ташкенту.</p>
-    {invalid && <p role="alert">Проверьте даты периода.</p>}
-    <form>
-      <fieldset className={styles.filters}>
-        <legend>Период для закрытых заданий</legend>
+  return <Page width="wide">
+    <PageHeader
+      title="Задолженность учеников"
+      description={<>На <time dateTime={report.today}>{calendarDate.format(new Date(report.today))}</time> по Ташкенту.</>}
+      back={{ href: "/account", label: "Кабинет" }}
+    />
+    {invalid && <Notice tone="error">Проверьте даты периода.</Notice>}
+    <form className="flex flex-col gap-3 rounded-xl border bg-card p-5 sm:flex-row sm:items-end">
+      <fieldset className={`${styles.filters} flex-1 border-0 p-0`}>
+        <legend className="mb-3 px-0 text-sm font-semibold">Период для закрытых заданий</legend>
         <label>С <input name="from" type="date" defaultValue={report.closed_from} required /></label>
         <label>По <input name="to" type="date" defaultValue={report.closed_to} required /></label>
       </fieldset>
-      <button type="submit">Показать</button>
+      <Button>Показать</Button>
     </form>
-    {report.students.length === 0 && <p>Закреплённых учеников пока нет.</p>}
+    {report.students.length === 0 && <EmptyState>Закреплённых учеников пока нет.</EmptyState>}
     {report.students.map((student) => {
       const tasks = byStudent.get(student.id) ?? [];
       const open = tasks.filter((task) => task.completed_at === null);
@@ -165,5 +168,5 @@ export default async function ManagerPage({ searchParams }: {
           {item.last_error && <div>Ошибка: {item.last_error}</div>}
         </li>)}</ul>}
     </section>
-  </>;
+  </Page>;
 }

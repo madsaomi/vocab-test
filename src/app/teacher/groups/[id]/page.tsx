@@ -5,6 +5,8 @@ import {
   assignmentStatuses, dateLabel, durationLabel, ratio, reportFilters, reportSearch, uuid, type ReportQuery,
 } from "../../report";
 import styles from "../../report.module.css";
+import { Button } from "@/components/ui/button";
+import { EmptyState, Notice, Page, PageHeader } from "@/components/app/page";
 
 type Learner = { id: string; name: string };
 type StudentMetrics = Learner & {
@@ -62,12 +64,10 @@ export default async function TeacherGroupPage({ params, searchParams }: {
   const units = filters.unit && !report.units.includes(filters.unit) ? [...report.units, filters.unit] : report.units;
   const linkQuery = reportSearch(filters);
 
-  return <>
-    <p><Link href="/teacher">Мои группы</Link></p>
-    <h1>{report.group.name}</h1>
-    <p className={styles.subtitle}>{report.group.level}</p>
-    <form method="get" action={`/teacher/groups/${id}`} aria-label="Фильтры отчёта">
-      {filters.invalidPeriod && <p role="alert">Проверьте даты. Показан отчёт за последние 30 дней.</p>}
+  return <Page width="wide">
+    <PageHeader title={report.group.name} eyebrow={report.group.level} back={{ href: "/teacher", label: "Мои группы" }} />
+    {filters.invalidPeriod && <Notice tone="error">Проверьте даты. Показан отчёт за последние 30 дней.</Notice>}
+    <form method="get" action={`/teacher/groups/${id}`} aria-label="Фильтры отчёта" className={styles.filters}>
       <div className={styles.dates}>
         <label>Период с <input type="date" name="from" defaultValue={filters.from} required /></label>
         <label>По <input type="date" name="to" defaultValue={filters.to} required /></label>
@@ -84,11 +84,11 @@ export default async function TeacherGroupPage({ params, searchParams }: {
         <option value="">Все статусы</option>
         {Object.entries(assignmentStatuses).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
       </select><small>Применяется к заданиям и их проверкам.</small></label>
-      <button>Показать отчёт</button>
+      <Button>Показать отчёт</Button>
     </form>
-    <p>Отчёт за {dateLabel(report.from_day)} — {dateLabel(report.to_day)} по Ташкенту.</p>
-    {report.students.length === 0 && <p>За выбранный период нет данных по этому фильтру.</p>}
-    <ul className={styles.cards}>
+    <p className="text-sm text-muted-foreground">Отчёт за {dateLabel(report.from_day)} — {dateLabel(report.to_day)} по Ташкенту.</p>
+    {report.students.length === 0 && <EmptyState>За выбранный период нет данных по этому фильтру.</EmptyState>}
+    <ul className={`${styles.cards} lg:grid-cols-2`}>
       {report.students.map((student) => <li className={styles.card} key={student.id}>
         <h2><Link href={`/teacher/groups/${id}/students/${student.id}?${linkQuery}`} prefetch={false}>{student.name}</Link></h2>
         <h3>Дисциплина</h3>
@@ -111,8 +111,8 @@ export default async function TeacherGroupPage({ params, searchParams }: {
           <div><dt>Прерывания</dt><dd>{student.interruptions}{student.away_seconds > 0 ? ` (${durationLabel(student.away_seconds)})` : ""}</dd></div>
           {student.paste_attempts > 0 && <div><dt>Попытки вставки</dt><dd>{student.paste_attempts}</dd></div>}
         </dl>
-        {student.suggest_oral_check && <p>Рекомендуется устная проверка</p>}
+        {student.suggest_oral_check && <p className={styles.flag}>Рекомендуется устная проверка</p>}
       </li>)}
     </ul>
-  </>;
+  </Page>;
 }

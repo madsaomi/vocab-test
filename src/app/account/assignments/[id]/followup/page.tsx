@@ -2,10 +2,14 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { RATE_LIMITED_MESSAGE, RATE_LIMITED_NOTICE } from "../../../../../server/rate-limit";
 import { currentAccount, supabase } from "../../../../../server/supabase";
+import { pronunciationNeedsWav } from "../../../../../server/pronunciation";
 import { FocusTracker } from "../focus-tracker";
 import { PronunciationStep, type PronunciationRestore } from "../pronunciation-step";
 import { AnswerFeedback, MissedWords, WrittenAnswer, type MissedWord, type Verdict } from "../question-controls";
+import { ActionRow, QuestionPrompt, ResultHeadline, SessionCard } from "../session-ui";
 import { submitFollowupStep } from "./actions";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Notice, Page, PageHeader } from "@/components/app/page";
 
 type Progress = { round: number; question: number; total: number; prompt: string };
 type Feedback = { answer: string; expected: string; audio: string | null; verdict: Verdict };
@@ -58,63 +62,82 @@ export default async function FollowupPage({ params, searchParams }: {
   }
   const action = submitFollowupStep.bind(null, id, round, "question" in state ? state.question : 0);
 
-  return <>
-    <p><Link href="/account" prefetch={false}>Кабинет</Link></p>
-    <h1>{title}</h1>
-    {rateLimited && <p role="alert">{RATE_LIMITED_MESSAGE}</p>}
-    {state.phase === "result" && <>
-      <h2>{state.passed ? "Задание выполнено" : "Задание пока открыто"}</h2>
-      <ul>
-        <li>Первая проверка — {state.first_correct} из {state.total}</li>
-        {state.attempts > 1 && <li>Последняя проверка — {state.correct} из {state.total}</li>}
-        <li>Всего проверок — {state.attempts}</li>
-      </ul>
-      {state.passed && <MissedWords words={state.missed} />}
-      {!state.passed && <p>Для выполнения нужно {state.required} из {state.total}.</p>}
-      {state.pause && <>
-        <p>Вы прошли два раунда разбора и повторной проверки. Сделайте перерыв и вернитесь к заданию позже.</p>
-        <Link href="/account" prefetch={false}>Вернуться позже</Link>
+  return <Page>
+    <PageHeader title={title} back={{ href: "/account", label: "Кабинет", prefetch: false }} />
+    {rateLimited && <Notice tone="error">{RATE_LIMITED_MESSAGE}</Notice>}
+    <SessionCard>
+      {state.phase === "result" && <>
+        <ResultHeadline
+          passed={state.passed}
+          title={state.passed ? "Задание выполнено" : "Задание пока открыто"}
+          correct={state.attempts > 1 ? state.correct : state.first_correct}
+          total={state.total}
+        >
+          {!state.passed && <>Для выполнения нужно {state.required} из {state.total}.</>}
+        </ResultHeadline>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl bg-muted/60 p-4"><dt className="text-sm text-muted-foreground">Первая проверка</dt><dd className="text-lg font-semibold tabular-nums">{state.first_correct} из {state.total}</dd></div>
+          {state.attempts > 1 && <div className="rounded-xl bg-muted/60 p-4"><dt className="text-sm text-muted-foreground">Последняя проверка</dt><dd className="text-lg font-semibold tabular-nums">{state.correct} из {state.total}</dd></div>}
+          <div className="rounded-xl bg-muted/60 p-4"><dt className="text-sm text-muted-foreground">Всего проверок</dt><dd className="text-lg font-semibold tabular-nums">{state.attempts}</dd></div>
+        </dl>
+        {state.passed && <MissedWords words={state.missed} />}
+        {state.pause && <Notice tone="info">
+          Вы прошли два раунда разбора и повторной проверки. Сделайте перерыв и вернитесь к заданию позже.
+        </Notice>}
+        <ActionRow>
+          <Link href="/account" prefetch={false} className={buttonVariants({ variant: "outline" })}>
+            {state.passed ? "Вернуться в кабинет" : "Вернуться позже"}
+          </Link>
+          {state.next_round !== null && !state.passed && <form action={action}>
+            <Button name="step" value={state.pause ? "resume_after_break" : "start_correction"}>
+              {state.pause ? "Продолжить после перерыва" : "Разобрать ошибки"}
+            </Button>
+          </form>}
+        </ActionRow>
       </>}
-      {state.next_round !== null && !state.passed && <form action={action}>
-        <button name="step" value={state.pause ? "resume_after_break" : "start_correction"}>
-          {state.pause ? "Продолжить после перерыва" : "Разобрать ошибки"}
-        </button>
-      </form>}
-      {!state.pause && <Link href="/account" prefetch={false}>{state.passed ? "Вернуться в кабинет" : "Вернуться позже"}</Link>}
-    </>}
-    {"question" in state && <>
-      <FocusTracker
-        sessionKind="followup"
-        sessionId={id}
-        roundNumber={state.round}
-        question={state.question}
-        phase={state.phase === "correction_feedback" ? "feedback" : state.phase}
-      />
-      <p>Слово {state.question} из {state.total}</p>
-      <h2>{state.prompt}</h2>
-    </>}
-    {state.phase === "retake_ready" && <>
-      <p>Вспомните все слова задания по русским переводам.</p>
-      <form action={action}><button name="step" value="start_retake">Начать повторную проверку</button></form>
-    </>}
-    {state.phase === "correction_question" && <WrittenAnswer action={action} correction />}
-    {state.phase === "correction_feedback" && <>
-      <AnswerFeedback answer={state.answer} expected={state.expected} audio={state.audio} />
-      <form action={action}><button name="step" value="correction_next">
-        {state.question === state.total ? "Завершить разбор" : "Следующее слово"}
-      </button></form>
-    </>}
-    {state.phase === "question" && <WrittenAnswer action={action} />}
-    {state.phase === "pronunciation" && <PronunciationStep
-      key={`${state.round}-${state.question}`}
-      sessionKind="followup" sessionId={id} roundNumber={state.round} question={state.question} fallbackAction={action}
-      restored={restored}
-    />}
-    {state.phase === "feedback" && <>
-      <AnswerFeedback answer={state.answer} expected={state.expected} audio={state.audio} verdict={state.verdict} />
-      <form action={action}><button name="step" value="next">
-        {state.question === state.total ? "Показать результат" : "Следующее слово"}
-      </button></form>
-    </>}
-  </>;
+      {"question" in state && <>
+        <FocusTracker
+          sessionKind="followup"
+          sessionId={id}
+          roundNumber={state.round}
+          question={state.question}
+          phase={state.phase === "correction_feedback" ? "feedback" : state.phase}
+        />
+        <QuestionPrompt question={state.question} total={state.total} prompt={state.prompt} />
+      </>}
+      {state.phase === "retake_ready" && <>
+        <div className="flex flex-col items-center gap-2 py-4 text-center">
+          <h2 className="text-xl font-semibold">Повторная проверка</h2>
+          <p className="text-muted-foreground">Вспомните все слова задания по русским переводам.</p>
+        </div>
+        <ActionRow>
+          <form action={action}><Button name="step" value="start_retake">Начать повторную проверку</Button></form>
+        </ActionRow>
+      </>}
+      {state.phase === "correction_question" && <WrittenAnswer action={action} correction />}
+      {state.phase === "correction_feedback" && <>
+        <AnswerFeedback answer={state.answer} expected={state.expected} audio={state.audio} />
+        <ActionRow>
+          <form action={action}><Button name="step" value="correction_next">
+            {state.question === state.total ? "Завершить разбор" : "Следующее слово"}
+          </Button></form>
+        </ActionRow>
+      </>}
+      {state.phase === "question" && <WrittenAnswer action={action} />}
+      {state.phase === "pronunciation" && <PronunciationStep
+        key={`${state.round}-${state.question}`}
+        sessionKind="followup" sessionId={id} roundNumber={state.round} question={state.question} fallbackAction={action}
+        restored={restored}
+        useWav={pronunciationNeedsWav()}
+      />}
+      {state.phase === "feedback" && <>
+        <AnswerFeedback answer={state.answer} expected={state.expected} audio={state.audio} verdict={state.verdict} />
+        <ActionRow>
+          <form action={action}><Button name="step" value="next">
+            {state.question === state.total ? "Показать результат" : "Следующее слово"}
+          </Button></form>
+        </ActionRow>
+      </>}
+    </SessionCard>
+  </Page>;
 }

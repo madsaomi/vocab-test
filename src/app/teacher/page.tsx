@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ChevronRightIcon, UsersIcon } from "lucide-react";
+import { EmptyState, Page, PageHeader } from "@/components/app/page";
 import { currentAccount, supabase } from "../../server/supabase";
 import { dateLabel } from "./report";
 
@@ -13,14 +15,27 @@ export default async function TeacherPage() {
   if (error) throw new Error("Teacher groups lookup failed");
   const groups = data as Group[];
 
-  return <>
-    <p><Link href="/account">Кабинет</Link></p>
-    <h1>Мои группы</h1>
+  return <Page width="wide">
+    <PageHeader title="Мои группы" back={{ href: "/account", label: "Кабинет" }} />
     {groups.length > 0
-      ? <ul className="group-list">{groups.map((group) => <li key={group.id}>
-        <Link href={`/teacher/groups/${group.id}`} prefetch={false}>{group.name}</Link>
-        <span>{group.level} · Старт <time dateTime={group.starts_on}>{dateLabel(group.starts_on)}</time></span>
+      ? <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{groups.map((group) => <li key={group.id}>
+        <Link
+          href={`/teacher/groups/${group.id}`}
+          prefetch={false}
+          className="group flex h-full items-center gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/30 hover:bg-secondary/40"
+        >
+          <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-lg bg-secondary text-secondary-foreground">
+            <UsersIcon className="size-5" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-semibold">{group.name}</span>
+            <span className="text-sm text-muted-foreground">
+              {group.level} · Старт <time dateTime={group.starts_on}>{dateLabel(group.starts_on)}</time>
+            </span>
+          </span>
+          <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+        </Link>
       </li>)}</ul>
-      : <p>Группы пока не назначены.</p>}
-  </>;
+      : <EmptyState>Группы пока не назначены.</EmptyState>}
+  </Page>;
 }

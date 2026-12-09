@@ -15,7 +15,7 @@ export async function sendTelegramNotification({
   chatId: number;
   text: string;
 }): Promise<DeliveryResult> {
-  if (!Number.isInteger(chatId) || chatId <= 0) {
+  if (!Number.isSafeInteger(chatId) || chatId <= 0) {
     return {
       status: "failed_permanent",
       providerResponse: null,
@@ -36,6 +36,7 @@ export async function sendTelegramNotification({
   try {
     const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
+      signal: AbortSignal.timeout(8_000),
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         chat_id: chatId,
@@ -44,33 +45,34 @@ export async function sendTelegramNotification({
       }),
     });
 
-    const bodyText = (await response.text()).slice(0, 500);
+    // The body is not needed; failing to discard it must not turn a delivered message into "unknown".
+    await response.body?.cancel().catch(() => undefined);
     if (response.ok) {
       return {
         status: "sent",
-        providerResponse: bodyText,
+        providerResponse: null,
         errorMessage: null,
       };
     }
 
-    if (response.status === 429 || response.status >= 500) {
+    if (response.status === 429) {
       return {
         status: "failed_retryable",
-        providerResponse: bodyText,
+        providerResponse: null,
         errorMessage: `http_${response.status}`,
       };
     }
 
     return {
       status: "failed_permanent",
-      providerResponse: bodyText,
-      errorMessage: `http_${response.status}`,
-    };
-  } catch (err) {
-    return {
-      status: "failed_retryable",
       providerResponse: null,
-      errorMessage: err instanceof Error ? err.message.slice(0, 200) : "network_error",
+      errorMessage: response.status >= 500 ? "delivery_outcome_unknown" : `http_${response.status}`,
+    };
+  } catch {
+    return {
+      status: "failed_permanent",
+      providerResponse: null,
+      errorMessage: "delivery_outcome_unknown",
     };
   }
 }
