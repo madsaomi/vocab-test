@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { Literata, Onest } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { PwaRegister } from "./pwa-register";
@@ -35,7 +36,10 @@ export const metadata: Metadata = {
   },
 };
 
-export default function Layout({ children }: { children: ReactNode }) {
+// Reading the request makes every page render per request, so each gets the nonce
+// from its own Content-Security-Policy (src/proxy.ts); a prerendered page would not.
+export default async function Layout({ children }: { children: ReactNode }) {
+  await headers();
   return (
     <html lang="ru" className={cn(onest.variable, literata.variable)}>
       <body className="flex flex-col">

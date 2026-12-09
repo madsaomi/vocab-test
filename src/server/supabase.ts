@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { authCookieOptions } from "./security-headers";
 
 // Called from route handlers and server actions, where cookies are writable.
 export async function supabase(readOnly = false) {
@@ -10,6 +11,7 @@ export async function supabase(readOnly = false) {
   if (!url || !key) throw new Error("Configure the local Supabase connection");
 
   return createServerClient(url, key, {
+    cookieOptions: authCookieOptions,
     cookies: {
       getAll: () => jar.getAll(),
       setAll: (values) => {

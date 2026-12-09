@@ -13,6 +13,30 @@ type TelegramUpdate = {
 
 const startCommand = /^\/start(?:@\w+)?\s+([A-Z0-9]{6,32})$/i;
 
+// A Telegram text message is at most 4096 characters, so a real update stays far below this.
+const MAX_BODY_BYTES = 64 * 1024;
+
+/** Reads the body as text, refusing anything over the limit without buffering it all first. */
+async function readLimited(request: Request): Promise<string | null> {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 export async function POST(request: Request) {
   const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
   if (!expectedSecret) {
@@ -25,9 +49,13 @@ export async function POST(request: Request) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
 
+  const body = await readLimited(request);
+  if (body === null) {
+    return Response.json({ error: "payload_too_large" }, { status: 413 });
+  }
   let update: TelegramUpdate;
   try {
-    update = (await request.json()) as TelegramUpdate;
+    update = JSON.parse(body) as TelegramUpdate;
   } catch {
     return Response.json({ error: "invalid_json" }, { status: 400 });
   }

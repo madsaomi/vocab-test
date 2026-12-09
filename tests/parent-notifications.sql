@@ -26,6 +26,15 @@ declare
 begin
   insert into auth.sessions(id, user_id) values (manager_session, manager), (admin_session, admin_id);
   update public.profiles set contact_phone = '+998 90 123 45 67' where id = manager;
+  -- SPEC §14: the audit log records that a phone is set, never the number itself.
+  if exists (select 1 from public.audit_logs l where l.subject::text like '%90 123 45 67%')
+    or not exists (
+      select 1 from public.audit_logs l
+      where l.relation_name = 'profiles' and l.subject->>'id' = manager::text
+        and (l.subject->>'contact_phone_set')::boolean
+    ) then
+    raise exception 'Audit log stored the phone number or lost the contact_phone_set marker';
+  end if;
 
   insert into public.groups(id, name, level, starts_on, manager_id)
     values (target_group, 'Notifications group', 'Fixture', today - 3, manager);

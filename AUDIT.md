@@ -14,27 +14,27 @@
 
 ## Приоритет 1 — сломано или обходится
 
-1. **? Ambiguous column в двух SECURITY DEFINER функциях.** Неквалифицированный `session_id` совпадает с именем параметра:
+1. **✔ Ambiguous column в двух SECURITY DEFINER функциях.** Неквалифицированный `session_id` совпадает с именем параметра:
    - `supabase/migrations/20261206001200_pronunciation_provider.sql:216` — `where q.session_id = session_id` → оценка произношения в повторениях, вероятно, падает с 42702;
    - `supabase/migrations/20261206001100_focus_telemetry.sql:82` — `on conflict (..., session_id, ...)` → вероятно, падает вся телеметрия фокуса.
    Тесты, которые это поймали бы, не запускаются (см. п. 5).
 2. **✔ Результат произношения подделывается студентом.** `record_pronunciation_attempt` выдан роли `authenticated` (`pronunciation_provider.sql:241-243`) и принимает `status`/`confidence`/`provider` от клиента. Любой студент через PostgREST может записать `correct`. Плюс шаг `unavailable` / поле `unavailable_reason` (`src/app/api/sessions/pronunciation/route.ts:62-69`) затирает статус `issue` — преподаватель его не увидит.
 3. **✔ Mastered недостижим без столбца CEFR — нужно решение, а не исправление.** `review_scheduler.sql:119` берёт уровень из `cefr`, иначе из `level`; `Beginner` не входит в `A1/A2/B1` (`:147`). Это задокументировано как намеренное (`README.md:63`), а SPEC.md (§7, §11, §15) соответствия «уровень курса → CEFR» не задаёт. Варианты: Beginner = A1 по умолчанию; сделать CEFR обязательным в шаблоне; импорт подставляет CEFR. Код не менялся.
-4. **Смена календаря задним числом.** `issue_assignments` пересчитывает порядковые номера дней от `starts_on` (`group_calendar.sql:144-153`) + `on conflict do nothing` (`assignments.sql:116`). Смена учебных дней или более ранняя дата старта порождают ложный «долг» в прошлом (и уведомления родителям) или пропуск слов.
+4. **✔ Смена календаря задним числом.** `issue_assignments` пересчитывает порядковые номера дней от `starts_on` (`group_calendar.sql:144-153`) + `on conflict do nothing` (`assignments.sql:116`). Смена учебных дней или более ранняя дата старта порождают ложный «долг» в прошлом (и уведомления родителям) или пропуск слов.
 5. **✔ `npm test` не исполняет 4 из 7 SQL-сценариев.** `tests/access.test.mjs:91,104,117` грузит только `assignments.sql`, `assessment.sql`, `reviews.sql`. Не выполняются `pronunciation.sql`, `focus-telemetry.sql`, `staff-reports.sql`, `parent-notifications.sql` — приёмка этапов 5–6 фактически не проверяется.
 
 ## Приоритет 2 — расхождения со SPEC.md
 
 - **✔ Вставка в тест не отключается**, только логируется (`src/app/account/assignments/[id]/focus-tracker.tsx:151-157`). ТЗ §8 требует отключить.
-- **Нет «повторения через 2 ч после коррекции»** (ТЗ §7.3): верный retake не сдвигает срок (`review_scheduler.sql:143-146`).
-- **Retake считается независимым успехом** (`review_scheduler.sql:168,196-198`), хотя ответ был показан.
-- **Запрос микрофона учитывается как прерывание** (`focus_telemetry.sql:157,172`).
+- **✔ Нет «повторения через 2 ч после коррекции»** (ТЗ §7.3): верный retake не сдвигает срок (`review_scheduler.sql:143-146`).
+- **✔ Retake считается независимым успехом** (`review_scheduler.sql:168,196-198`), хотя ответ был показан.
+- **✔ Запрос микрофона учитывается как прерывание** (`focus_telemetry.sql:157,172`).
 - **§7.5 ~30% устойчивых слов в сессии — не реализовано** (`review_sessions.sql:54-69` берёт только просроченные).
-- **Устная проверка: максимум 12 слов, минимума нет**; в ТЗ 10–15 (`oral_checks.sql:17,140`).
-- **День словаря молча пропускается**, если слов больше `words_per_day` (`assignments.sql:107`).
-- **§10 Telegram-уведомления — только схема:** webhook не вызывает `confirm_telegram_guardian_link`, `sendTelegramNotification` нигде не вызывается, рассылки нет в cron; второго ребёнка к тому же родителю не привязать (`parent_notifications.sql:18,116,152`).
+- **✔ Устная проверка: максимум 12 слов, минимума нет**; в ТЗ 10–15 (`oral_checks.sql:17,140`).
+- **✔ День словаря молча пропускается**, если слов больше `words_per_day` (`assignments.sql:107`).
+- **✔ §10 Telegram-уведомления — только схема:** (привязка и утренняя сводка — `20261207001000`, `20261207001100`, коммит `5c5f438`) webhook не вызывает `confirm_telegram_guardian_link`, `sendTelegramNotification` нигде не вызывается, рассылки нет в cron; второго ребёнка к тому же родителю не привязать (`parent_notifications.sql:18,116,152`).
 - **§12 API:** нет `/sessions/{id}/answers` и `finish`, нет OpenAPI, офлайн-черновика; `CLEAR_USER_CACHE` в `public/sw.js:18` никто не шлёт.
-- **§6:** реального провайдера произношения нет, только mock.
+- **✔ §6:** реального провайдера произношения нет, только mock. (Vosk-сервис в `services/pronunciation-vosk`, коммит `5c5f438`; на реальном Python не запускался.)
 
 ## Второе мнение: Antigravity (Gemini)
 
@@ -50,14 +50,14 @@
 
 Критичных и высоких уязвимостей агент не нашёл: RLS включён везде, `search_path = ''` у всех SECURITY DEFINER, service-role клиента в коде нет, IDOR закрыт проверками в RPC, open redirect нет.
 
-- Mock-провайдер управляется полем `mock_hint`, если `PRONUNCIATION_PROVIDER=mock` окажется в проде (`route.ts:75-77`) — запретить при `NODE_ENV=production`.
-- Нет CSP и HSTS (`next.config.ts`), auth-cookie без `secure` в проде; URL картинок/аудио от админа рендерятся студентам.
+- ✔ Mock-провайдер управляется полем `mock_hint`, если `PRONUNCIATION_PROVIDER=mock` окажется в проде (`route.ts:75-77`) — запретить при `NODE_ENV=production`.
+- ✔ Нет CSP и HSTS (`next.config.ts`), auth-cookie без `secure` в проде. CSP с nonce на каждый ответ — `src/proxy.ts`, `src/server/security-headers.ts`; HSTS только в production, без preload; cookie Supabase получают `Secure` в production. Открыто: URL картинок/аудио от админа по-прежнему рендерятся студентам (CSP разрешает для них только https:).
 - ✔ `focus_events` / `focus_settings` без `revoke all ... from anon, authenticated` — сейчас не дыра (нет политик), но мина на будущее.
-- `record_focus_event` — неограниченные вставки (можно раздувать БД).
-- Telegram webhook: сравнение секрета через `!==` вместо `timingSafeEqual`, нет лимита тела.
-- `audit_logs` сохраняет `contact_phone` (`foundation.sql:118-120`).
-- XLSX: ExcelJS грузит всю книгу до проверки числа строк (только для админа).
-- `src/proxy.ts` не ограничивает доступ — защита только в каждой странице; риск регрессии.
+- ✔ `record_focus_event` — неограниченные вставки (можно раздувать БД).
+- ✔ Telegram webhook: сравнение секрета через `timingSafeEqual`; тело запроса ограничено 64 КБ (`readLimited` в `src/app/api/telegram/webhook/route.ts`), больше — 413.
+- ✔ `audit_logs` сохраняет `contact_phone` (`foundation.sql:118-120`). Теперь хранится только `contact_phone_set`, старые записи очищены — `20261209000100_audit_without_phone.sql`; проверка в `tests/parent-notifications.sql` (на этой машине не запускалась, нет Docker).
+- ✔ XLSX: ExcelJS грузит всю книгу до проверки числа строк (только для админа). Риск закрыт раньше: `inspectArchive` до загрузки ограничивает файл 2 МБ, распакованный объём 12 МБ и 100 записей архива.
+- ✔ `src/proxy.ts` не ограничивает доступ — защита только в каждой странице; риск регрессии. Теперь proxy перенаправляет анонимного посетителя закрытых разделов на вход; проверка ролей по-прежнему в страницах и RPC.
 
 ## Исправлено (проверено на локальном Supabase, `npm test`)
 
