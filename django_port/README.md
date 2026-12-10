@@ -33,6 +33,13 @@ docker compose run --rm web python manage.py makemigrations --check  # моде�
 docker compose up -d --build web                                     # код копируется в образ: после правок пересобрать
 ```
 
+## Произношение
+
+Локально (`DJANGO_DEBUG=1`) работает mock-провайдер. Для Vosk: `PRONUNCIATION_PROVIDER=vosk`,
+`VOSK_SERVICE_URL`, `VOSK_SERVICE_TOKEN` (32+ символа) — сервис в `../services/pronunciation-vosk`.
+Ключ подписи `PRONUNCIATION_SIGNING_SECRET` (32+ символа, случайный) при старте копируется в
+`private.app_secrets` командой `sync_app_secrets`; без DEBUG тестовые ключ и mock не запустятся.
+
 ## Чистая база
 
 ```sh

@@ -27,7 +27,7 @@ services:
       - ../supabase/migrations:/legacy/migrations:ro
       - ../tests:/legacy/tests:ro
       - ../supabase/seed.sql:/legacy/seed.sql:ro
-    command: ["sh", "-c", "python manage.py migrate --noinput && uvicorn student_port.asgi:application --host 0.0.0.0 --port 8000"]
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py sync_app_secrets && uvicorn student_port.asgi:application --host 0.0.0.0 --port 8000"]
     depends_on:
       db:
         condition: service_healthy
@@ -41,6 +41,10 @@ services:
       # Legacy schema and SQL tests, applied/run by migration 0002 and run_legacy_sql_tests.
       LEGACY_MIGRATIONS_DIR: /legacy/migrations
       LEGACY_SQL_TESTS_DIR: /legacy/tests
+      # Pronunciation: mock provider works only with DJANGO_DEBUG=1 (local dev). For Vosk set
+      # PRONUNCIATION_PROVIDER=vosk, VOSK_SERVICE_URL and VOSK_SERVICE_TOKEN (32+ chars).
+      PRONUNCIATION_PROVIDER: mock
+      PRONUNCIATION_SIGNING_SECRET: insecure-local-pronunciation-signing-only
     ports:
       - "127.0.0.1:8010:8000"
 volumes:

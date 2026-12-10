@@ -1,4 +1,16 @@
-<form method="post" class="stack">
+{% load static %}
+<form
+  method="post"
+  {% if request.path %}action="{{ request.path }}"{% endif %}
+  class="stack"
+  data-draft-form
+  data-draft-kind="{% if request.resolver_match.url_name == 'check' %}check{% elif request.resolver_match.url_name == 'followup' %}followup{% elif request.resolver_match.url_name == 'review_session' %}review{% endif %}"
+  data-draft-session="{% if request.resolver_match.url_name == 'review_session' %}{{ session_id }}{% else %}{{ assignment_id }}{% endif %}"
+  data-draft-round="{% if include_round %}{{ round_number|default:0 }}{% else %}0{% endif %}"
+  data-draft-question="{{ state.question }}"
+  data-draft-write-step="{{ write_step|default:'write' }}"
+  data-draft-skip-step="{{ skip_step|default:'skip' }}"
+>
   {% csrf_token %}
   {% if include_round %}
   <input type="hidden" name="round_number" value="{{ round_number }}">
@@ -25,8 +37,15 @@
       maxlength="250"
       required
       autofocus
+      data-answer-guard="answer-paste-hint"
     >
-    <p class="enter-hint">Enter — ответить</p>
+    <div class="draft-meta">
+      <p class="enter-hint">Enter — ответить</p>
+      <div role="status" aria-live="polite" aria-atomic="true">
+        <p id="answer-paste-hint" class="tone-near draft-status" data-paste-hint hidden></p>
+        <p class="notice draft-status" data-draft-status hidden></p>
+      </div>
+    </div>
   </section>
 
   {# Первая submit-кнопка в DOM — «Ответить», чтобы Enter никогда не отправлял «Не знаю». #}
@@ -35,3 +54,4 @@
     <button type="submit" name="step" value="{{ skip_step|default:'skip' }}" formnovalidate class="btn btn-secondary btn-full">Не знаю</button>
   </div>
 </form>
+<script src="{% static 'drafts.js' %}" defer></script>

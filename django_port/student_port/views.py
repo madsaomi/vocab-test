@@ -1,17 +1,20 @@
 from datetime import date, datetime
 import difflib
 import math
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from asgiref.sync import sync_to_async
 from django.contrib.auth.decorators import login_required
-from django.http import Http404
+from django.contrib.staticfiles import finders
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
 from .legacy import RateLimited, StateConflict, rpc
+from .pronunciation import step_context
 
 TASHKENT_TZ = ZoneInfo("Asia/Tashkent")
 
@@ -447,6 +450,29 @@ def _build_result_ring(correct: int, total: int, required: int | None, passed: b
     }
 
 
+def _pwa_asset(name, content_type):
+    source = finders.find(name)
+    if source is None:
+        raise Http404
+    try:
+        content = Path(source).read_bytes()
+    except FileNotFoundError as exc:
+        raise Http404 from exc
+    return HttpResponse(content, content_type=content_type, headers={"Cache-Control": "no-cache"})
+
+
+@require_safe
+def service_worker(request):
+    response = _pwa_asset("sw.js", "application/javascript")
+    response["Service-Worker-Allowed"] = "/"
+    return response
+
+
+@require_safe
+def web_manifest(request):
+    return _pwa_asset("manifest.webmanifest", "application/manifest+json")
+
+
 @login_required
 @require_GET
 async def today(request):
@@ -656,15 +682,17 @@ async def check(request, assignment_id):
         and state.get("question") is not None
         and state.get("question") == state.get("total")
     )
+    pronunciation, restore_limited = await step_context(request, state, "check", assignment_id)
 
     context = {
         "student": user,
         "display_name": _display_name(user),
         "assignment_id": assignment_id,
-        "rate_limited": rate_limited,
+        "rate_limited": rate_limited or restore_limited,
         "rate_limited_message": RATE_LIMITED_MESSAGE,
         "state": state,
         "phase": phase,
+        "pronunciation": pronunciation,
         "progress": progress,
         "close_url": reverse("today"),
         "progress_label": "Ход проверки",
@@ -788,15 +816,19 @@ async def followup(request, assignment_id):
         )
         has_next_round = state.get("next_round") is not None
 
+    pronunciation, restore_limited = await step_context(
+        request, state, "followup", assignment_id, round_number,
+    )
     context = {
         "student": user,
         "display_name": _display_name(user),
         "assignment_id": assignment_id,
         "page_title": page_title,
-        "rate_limited": rate_limited,
+        "rate_limited": rate_limited or restore_limited,
         "rate_limited_message": RATE_LIMITED_MESSAGE,
         "state": state,
         "phase": phase,
+        "pronunciation": pronunciation,
         "round_number": round_number,
         "include_round": True,
         "progress": progress,
@@ -910,15 +942,17 @@ async def review_session(request, session_id):
         and state.get("question") is not None
         and state.get("question") == state.get("total")
     )
+    pronunciation, restore_limited = await step_context(request, state, "review", session_id)
 
     context = {
         "student": user,
         "display_name": _display_name(user),
         "session_id": session_id,
-        "rate_limited": rate_limited,
+        "rate_limited": rate_limited or restore_limited,
         "rate_limited_message": RATE_LIMITED_MESSAGE,
         "state": state,
         "phase": phase,
+        "pronunciation": pronunciation,
         "progress": progress,
         "close_url": f"{reverse('today')}#review",
         "include_round": False,

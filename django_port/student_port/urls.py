@@ -9,6 +9,8 @@ urlpatterns = [
     path("login/", RateLimitedLoginView.as_view(), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("password/", account_views.password, name="password"),
+    path("sw.js", views.service_worker, name="service_worker"),
+    path("manifest.webmanifest", views.web_manifest, name="web_manifest"),
     path("api/", include("student_port.api_urls")),
     path("teacher/", teacher_views.groups, name="teacher_groups"),
     path("teacher/groups/<uuid:group_id>/", teacher_views.group, name="teacher_group"),

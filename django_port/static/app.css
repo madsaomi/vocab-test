@@ -50,6 +50,7 @@ h1, h2, h3, h4, p, ul, ol, dl, dd, form { margin: 0; }
 h1, h2, h3, h4, th, strong { font-weight: 500; }
 a { color: inherit; text-decoration: none; }
 [id] { scroll-margin-top: 24px; }
+[hidden] { display: none !important; }
 
 :focus-visible {
   outline: 2px solid var(--ink);
@@ -257,6 +258,21 @@ a { color: inherit; text-decoration: none; }
   font-size: 13px;
 }
 .btn-ghost:hover { background: var(--paper); color: var(--ink); }
+
+.btn:disabled, .btn-ghost:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.btn-primary:disabled:hover { background: var(--ink); }
+.btn-primary:disabled:active {
+  transform: none;
+  box-shadow: 0 3px 0 var(--ink-press);
+}
+.btn-secondary:disabled:hover {
+  background: transparent;
+  border-color: var(--rule);
+  color: var(--text);
+}
 
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 
@@ -625,3 +641,73 @@ a { color: inherit; text-decoration: none; }
 .staff-links li + li { border-top: 1px solid var(--rule); }
 .staff-links a { display: block; padding: 12px 0; font-size: 17px; color: var(--ink); text-decoration: none; }
 .staff-links a:hover { text-decoration: underline; }
+
+/* Pronunciation step (DESIGN.md «Тетрадь») */
+.pronunciation-status {
+  font-size: 15px;
+  color: var(--muted);
+}
+.pronunciation-status[data-tone="recording"] {
+  color: var(--bad);
+  font-weight: 500;
+}
+.pronunciation-status[data-tone="near"] {
+  padding: 12px 16px;
+  border-radius: 8px;
+  border-left: 3px solid var(--near);
+  background: var(--near-bg);
+  color: var(--text);
+}
+.pronunciation-status[data-tone="bad"] {
+  padding: 12px 16px;
+  border-radius: 8px;
+  border-left: 3px solid var(--bad);
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.pronunciation-status[data-tone="ok"] {
+  padding: 12px 16px;
+  border-radius: 8px;
+  border-left: 3px solid var(--ok);
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.pronunciation-audio {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.pronunciation-attempts {
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+
+.pronunciation-record-btn[data-recording="1"] {
+  background: var(--bad);
+  color: var(--sheet);
+  box-shadow: 0 3px 0 var(--ink-press);
+}
+.pronunciation-record-btn[data-recording="1"]:hover {
+  background: var(--bad);
+}
+.pronunciation-record-btn[data-recording="1"]:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ink-press);
+}
+
+.pronunciation-fallback-form {
+  display: flex;
+}
+
+/* Offline answer draft status (DESIGN.md «Тетрадь») */
+.draft-meta {
+  display: flex;
+  flex-direction: column;
+}
+.draft-status:not([hidden]) {
+  margin-top: 12px;
+}

@@ -3,8 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1e3a5f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Stanford Vocabulary">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>{% block title %}Stanford Vocabulary{% endblock %}</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="{% static 'icon.svg' %}" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="{% static 'apple-icon.png' %}">
   <link rel="stylesheet" href="{% static 'app.css' %}">
+  <script src="{% static 'pwa.js' %}" defer></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main-content">Перейти к содержанию</a>
@@ -18,7 +26,7 @@
       {% if student %}
       <div class="header-user">
         <a href="{% url 'password' %}" class="header-user-name" title="Сменить пароль">{{ display_name|default:student.username }}</a>
-        <form method="post" action="{% url 'logout' %}">
+        <form method="post" action="{% url 'logout' %}" data-logout-form>
           {% csrf_token %}
           <button type="submit" class="btn-ghost">Выйти</button>
         </form>
@@ -39,5 +47,26 @@
   <main id="main-content" tabindex="-1" class="site-main">
     {% block content %}{% endblock %}
   </main>
+  {% if student and phase != "question" and phase != "correction_question" %}
+  <script src="{% static 'drafts.js' %}" defer></script>
+  {% endif %}
+  {% if state and state.question %}
+    {% if request.resolver_match.url_name == "check" and assignment_id %}
+      {% if phase == "question" or phase == "pronunciation" or phase == "feedback" %}
+  <div hidden data-focus-tracker data-focus-endpoint="/api/sessions/events" data-focus-kind="check" data-focus-session="{{ assignment_id }}" data-focus-round="0" data-focus-question="{{ state.question }}" data-focus-phase="{{ phase }}"></div>
+  <script src="{% static 'focus.js' %}" defer></script>
+      {% endif %}
+    {% elif request.resolver_match.url_name == "followup" and assignment_id %}
+      {% if phase == "correction_question" or phase == "correction_feedback" or phase == "question" or phase == "pronunciation" or phase == "feedback" %}
+  <div hidden data-focus-tracker data-focus-endpoint="/api/sessions/events" data-focus-kind="followup" data-focus-session="{{ assignment_id }}" data-focus-round="{{ round_number|default:0 }}" data-focus-question="{{ state.question }}" data-focus-phase="{% if phase == 'correction_feedback' %}feedback{% else %}{{ phase }}{% endif %}"></div>
+  <script src="{% static 'focus.js' %}" defer></script>
+      {% endif %}
+    {% elif request.resolver_match.url_name == "review_session" and session_id %}
+      {% if phase == "question" or phase == "pronunciation" or phase == "feedback" %}
+  <div hidden data-focus-tracker data-focus-endpoint="/api/sessions/events" data-focus-kind="review" data-focus-session="{{ session_id }}" data-focus-round="0" data-focus-question="{{ state.question }}" data-focus-phase="{{ phase }}"></div>
+  <script src="{% static 'focus.js' %}" defer></script>
+      {% endif %}
+    {% endif %}
+  {% endif %}
 </body>
 </html>

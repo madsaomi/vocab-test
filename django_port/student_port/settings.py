@@ -30,6 +30,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "student_port.api.PronunciationUploadMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "student_port.middleware.RevokedSessionMiddleware",
@@ -82,3 +83,21 @@ USE_TZ = True
 SESSION_COOKIE_AGE = 14 * 24 * 60 * 60
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+
+PRONUNCIATION_PROVIDER = os.environ.get("PRONUNCIATION_PROVIDER", "unconfigured")
+PRONUNCIATION_SIGNING_SECRET = os.environ.get("PRONUNCIATION_SIGNING_SECRET", "")
+PRONUNCIATION_MIN_CONFIDENCE = os.environ.get("PRONUNCIATION_MIN_CONFIDENCE", "0.6")
+VOSK_SERVICE_URL = os.environ.get("VOSK_SERVICE_URL", "")
+VOSK_SERVICE_TOKEN = os.environ.get("VOSK_SERVICE_TOKEN", "")
+
+# Outside local development, refuse dev-only pronunciation settings: the mock provider marks any
+# recording correct, and a known signing key lets anyone forge signed results (stage 5 review).
+if not DEBUG:
+    from django.core.exceptions import ImproperlyConfigured
+
+    if PRONUNCIATION_PROVIDER == "mock":
+        raise ImproperlyConfigured("PRONUNCIATION_PROVIDER=mock is only allowed with DJANGO_DEBUG=1")
+    if PRONUNCIATION_SIGNING_SECRET and (
+        len(PRONUNCIATION_SIGNING_SECRET) < 32 or "insecure" in PRONUNCIATION_SIGNING_SECRET
+    ):
+        raise ImproperlyConfigured("Set a random PRONUNCIATION_SIGNING_SECRET of 32+ characters")

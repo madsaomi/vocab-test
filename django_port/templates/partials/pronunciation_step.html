@@ -1,3 +1,106 @@
+{% load static %}
+{% if pronunciation %}
+{% with restore=pronunciation.restore attempts_used=pronunciation.restore.attempts_used|default:0 max_attempts=pronunciation.restore.max_attempts|default:4 %}
+{% with ref_audio=restore.audio|default:"" %}
+<div
+  class="stack"
+  data-pronunciation-step
+  data-endpoint="{{ pronunciation.endpoint|default:'/api/sessions/pronunciation' }}"
+  data-use-wav="{% if pronunciation.use_wav %}1{% else %}0{% endif %}"
+  data-attempts-used="{{ attempts_used }}"
+  data-max-attempts="{{ max_attempts }}"
+  data-issue-recorded="{% if restore.issue_recorded %}1{% else %}0{% endif %}"
+>
+  {% for field_name, field_value in pronunciation.fields.items %}
+  <input type="hidden" name="{{ field_name }}" value="{{ field_value }}" data-pronunciation-field>
+  {% endfor %}
+
+  <section class="sheet">
+    <div class="prompt-block">
+      <p class="prompt-hint">Произнесите по-английски</p>
+      <h1 class="prompt-word">{% firstof pronunciation.prompt state.prompt %}</h1>
+      {% firstof pronunciation.context state.context "" as prompt_context %}{% with prompt_context=prompt_context %}
+      {% if prompt_context %}
+      <p class="prompt-context">{{ prompt_context }}</p>
+      {% endif %}
+      {% endwith %}
+    </div>
+
+    <p
+      class="pronunciation-status"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      {% if attempts_used > 0 %}data-tone="near"{% endif %}
+      data-pronunciation-status
+    >{% if attempts_used > 0 %}Попробуйте произнести слово ещё раз (попытка {{ attempts_used }} из {{ max_attempts }}).{% else %}Нажмите «Записать произношение» и произнесите английское слово вслух.{% endif %}</p>
+
+    <noscript>
+      <p class="notice notice-near">Для записи голоса нужен JavaScript. Вы можете продолжить без оценки произношения.</p>
+    </noscript>
+
+    <div class="pronunciation-audio" data-pronunciation-audio-wrap{% if not attempts_used or ref_audio|slice:":8" != "https://" %} hidden{% endif %}>
+      <p class="meta">Эталонное произношение</p>
+      <audio
+        controls
+        preload="none"
+        aria-label="Эталонное произношение"
+        class="audio-player"
+        data-pronunciation-audio
+        {% if attempts_used > 0 and ref_audio|slice:":8" == "https://" %}src="{{ ref_audio }}"{% endif %}
+      ></audio>
+    </div>
+
+    <p class="meta tabular-nums pronunciation-attempts" data-pronunciation-attempts{% if not attempts_used %} hidden{% endif %}>
+      {% if attempts_used > 0 %}Попытка {{ attempts_used }} из {{ max_attempts }}{% endif %}
+    </p>
+  </section>
+
+  <div class="check-dock">
+    <button
+      type="button"
+      class="btn btn-primary btn-full pronunciation-record-btn"
+      aria-pressed="false"
+      data-pronunciation-record
+      {% if attempts_used >= max_attempts %}disabled{% endif %}
+      autofocus
+    >
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-pronunciation-icon-mic>
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+        <line x1="12" y1="19" x2="12" y2="22"/>
+      </svg>
+      <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-pronunciation-icon-stop hidden>
+        <rect x="6" y="6" width="12" height="12" rx="2"/>
+      </svg>
+      <span data-pronunciation-record-label>{% if attempts_used > 0 %}Повторить запись{% else %}Записать произношение{% endif %}</span>
+    </button>
+
+    <button
+      type="button"
+      class="btn btn-secondary btn-full"
+      data-pronunciation-retry
+      hidden
+    >
+      Повторить отправку записи
+    </button>
+
+    <form method="post" class="pronunciation-fallback-form">
+      {% csrf_token %}
+      {% if include_round %}
+      <input type="hidden" name="round_number" value="{{ round_number }}">
+      {% endif %}
+      <input type="hidden" name="question" value="{% firstof state.question pronunciation.fields.question %}">
+      <button type="submit" name="step" value="unavailable" class="btn btn-secondary btn-full" data-pronunciation-fallback>
+        {% if restore.issue_recorded %}Продолжить{% else %}Продолжить без оценки произношения{% endif %}
+      </button>
+    </form>
+  </div>
+</div>
+<script src="{% static 'pronunciation.js' %}" defer></script>
+{% endwith %}
+{% endwith %}
+{% else %}
 <section class="sheet">
   <div class="prompt-block">
     <p class="prompt-hint">Произношение</p>
@@ -21,3 +124,4 @@
     </button>
   </form>
 </div>
+{% endif %}
