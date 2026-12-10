@@ -23,7 +23,8 @@ INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
-    "student_port",
+    "django.contrib.staticfiles",
+    "student_port.apps.StudentPortConfig",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -48,7 +49,11 @@ DATABASES = {"default": {
     "PASSWORD": os.environ["PGPASSWORD"],
 }}
 
-AUTH_USER_MODEL = "student_port.Student"
+AUTH_USER_MODEL = "student_port.Account"
+# Requires an active profile and a role in public.user_roles on top of the password.
+AUTHENTICATION_BACKENDS = ["student_port.backends.AccountBackend"]
+STATIC_URL = "/static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
     "django.contrib.auth.hashers.BCryptPasswordHasher",

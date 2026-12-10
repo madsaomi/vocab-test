@@ -1,36 +1,39 @@
-# Django-пилот: кабинет ученика (этап 1)
+# Stanford Vocabulary на Django
 
-Отдельная копия на собственном PostgreSQL: вход, задание дня, письменный ответ.
-Next.js и сервисы Supabase для работы не нужны; локальный Supabase нужен только
-как источник при импорте (читается в транзакции read only).
+Перенос с Next.js и Supabase. План и решения — в [PLAN.md](PLAN.md), правила дизайна — в
+[DESIGN.md](DESIGN.md).
+
+Схема и функции `public.*` из `../supabase/migrations` применяются без изменений к отдельному
+PostgreSQL поверх слоя совместимости `compat/`. Django отвечает за вход, страницы и вызов этих
+функций. Next.js и сервисы Supabase для работы не нужны.
 
 ## Запуск
 
 ```sh
 cd django_port
-docker compose up -d            # PostgreSQL + миграции + uvicorn (ASGI) на http://127.0.0.1:8010
+docker compose up -d                                              # PostgreSQL, миграции, uvicorn (ASGI) на http://127.0.0.1:8010
+docker compose run --rm web python manage.py load_seed --demo     # тестовые аккаунты, демо-слова, задания на сегодня
 ```
 
-Образ `vocab-django-pilot-web` собирается один раз (`docker compose build`, нужна сеть);
-после этого запуск работает без сети.
+Образ `vocab-django-pilot-web` собирается один раз командой `docker compose build`, для этого
+нужна сеть. Потом запуск работает без сети.
 
-## Данные
-
-```sh
-docker compose run --rm web python manage.py import_legacy_snapshot --dry-run   # что будет добавлено
-docker compose run --rm web python manage.py import_legacy_snapshot             # добавить недостающее
-docker compose run --rm web python manage.py seed_pilot_today --username <логин> [--words 10]
-```
-
-- Источник задаётся `LEGACY_READ_DSN` (по умолчанию локальный Supabase на порту 54322).
-- Повторный импорт только добавляет отсутствующие записи; ответы, `completed_at` и пароли
-  в пилоте не перезаписываются. Вывод — только количества.
-- `seed_pilot_today` создаёт в пилотной базе тестовое задание «Тестовый набор (pilot)» на
-  сегодня (Asia/Tashkent), если в копии нет настоящего.
+- Тестовые аккаунты и пароль те же, что в `supabase/seed.sql` для локального Next.js.
+- Реальных данных в Supabase нет, поэтому данные не переносятся.
+- `--demo` загружает словарь Beginner (дни 1–6, по 10 слов) из `fixtures/demo_vocabulary.sql`
+  и выдаёт задания до сегодняшнего дня. В Supabase задания выдавал `pg_cron`; на этапе 6 его
+  заменит команда по расписанию.
 
 ## Проверка
 
 ```sh
-docker compose run --rm web python manage.py test student_port      # приёмочные тесты на PostgreSQL
+docker compose run --rm web python manage.py run_legacy_sql_tests    # все tests/*.sql на отдельной базе
+docker compose run --rm web python manage.py test student_port       # Django-тесты на PostgreSQL
 docker compose run --rm web python manage.py makemigrations --check  # модели совпадают с миграциями
+```
+
+## Чистая база
+
+```sh
+docker compose down -v && docker compose up -d && docker compose run --rm web python manage.py load_seed --demo
 ```

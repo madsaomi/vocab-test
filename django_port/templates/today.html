@@ -1,68 +1,187 @@
 {% extends "base.html" %}
-{% block title %}Задание дня — Stanford Vocabulary{% endblock %}
+{% block title %}Кабинет ученика — Stanford Vocabulary{% endblock %}
 {% block content %}
-<nav>
-  <span class="student-name">{{ student.display_name|default:student.username }}</span>
-  <form method="post" action="{% url 'logout' %}">
-    {% csrf_token %}
-    <button type="submit" class="secondary">Выйти</button>
-  </form>
-</nav>
+<div class="page {% if has_dashboard %}page-wide{% else %}page-narrow{% endif %}">
+  <header class="page-header">
+    <div class="page-header-row">
+      <h1 class="page-title">{{ display_name }}</h1>
+      <time datetime="{{ today_iso }}" class="meta cap-first">{{ today_long_date }}</time>
+    </div>
+  </header>
 
-<section class="card">
-  <h1>Задание дня</h1>
-  <p class="meta">{{ today|date:"j E Y" }}</p>
-  {% if today_assignments %}
-  <ul class="clean">
-    {% for work in today_assignments %}
-    <li class="item-row">
-      <a href="{% url 'assignment' work.id %}">{{ work.group_name }}, день {{ work.study_day }}</a>
-      <span class="num">
-        {% if work.completed_at %}
-          <span class="status-ok">выполнено{% if work.total_items %} ({{ work.correct_items }} из {{ work.total_items }}){% endif %}</span>
-        {% elif work.total_items and work.answered_items >= work.total_items %}
-          <span class="status-bad">порог не набран ({{ work.correct_items }} из {{ work.total_items }})</span>
-        {% elif work.answered_items %}
-          <span class="status-warn">в процессе ({{ work.answered_items }} из {{ work.total_items }})</span>
-        {% else %}
-          <span class="status-muted">не начато</span>
-        {% endif %}
-      </span>
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p>На сегодня заданий нет.</p>
-  {% if not older_assignments %}
-  <p class="meta">Когда появятся новые задания, они отобразятся здесь.</p>
+  {% if rate_limited %}
+  <div role="alert" class="notice notice-bad">
+    <p>{{ rate_limited_message }}</p>
+  </div>
   {% endif %}
-  {% endif %}
-</section>
 
-{% if older_assignments %}
-<section class="card">
-  <h2>Предыдущие задания</h2>
-  <ul class="clean">
-    {% for work in older_assignments %}
-    <li class="item-row">
-      <span>
-        <a href="{% url 'assignment' work.id %}">{{ work.group_name }}, день {{ work.study_day }}</a>
-        <span class="meta"> · {{ work.assigned_on|date:"j E Y" }}</span>
-      </span>
-      <span class="num">
-        {% if work.completed_at %}
-          <span class="status-ok">выполнено{% if work.total_items %} ({{ work.correct_items }} из {{ work.total_items }}){% endif %}</span>
-        {% elif work.total_items and work.answered_items >= work.total_items %}
-          <span class="status-bad">порог не набран ({{ work.correct_items }} из {{ work.total_items }})</span>
-        {% elif work.answered_items %}
-          <span class="status-warn">в процессе ({{ work.answered_items }} из {{ work.total_items }})</span>
+  {% if not_student %}
+  <section class="sheet empty-state">
+    <h2 class="empty-title">Кабинет ученика недоступен</h2>
+    <p class="meta">Для этого аккаунта роль ученика не назначена.</p>
+  </section>
+  {% elif has_dashboard %}
+  <div class="dashboard-grid">
+    <div class="dashboard-main">
+
+      {% if hero_mode == "today" %}
+      <section aria-labelledby="today-title" class="sheet sheet-primary">
+        <div class="sheet-head">
+          <h2 id="today-title" class="sheet-label">Сегодня</h2>
+          <time datetime="{{ today_iso }}" class="meta cap-first">{{ today_long_date }}</time>
+        </div>
+        <ul class="today-list">
+          {% for item in todays %}
+          <li class="today-item">
+            <div class="today-meta-row">
+              <span class="meta">{{ item.group }} · день {{ item.day }}</span>
+              <span class="meta {% if item.status_tone == 'warning' %}tone-near{% endif %}">{{ item.status_label }}</span>
+            </div>
+            <p class="big-count tabular-nums">{{ item.word_count_label }}</p>
+            <p class="meta tabular-nums">Срок сдачи: {{ item.short_date }}</p>
+            <ol class="step-chain" aria-label="Этапы задания">
+              <li class="{% if item.assessment_started or item.assessment_finished %}is-done{% else %}is-current{% endif %}">Изучить</li>
+              <li class="{% if item.assessment_finished %}is-done{% elif item.assessment_started %}is-current{% endif %}">Проверить</li>
+              <li class="{% if item.assessment_finished %}is-done{% endif %}">Произношение</li>
+            </ol>
+            <div class="actions">
+              <a href="{{ item.primary.href }}" class="btn {% if forloop.first %}btn-primary{% else %}btn-secondary{% endif %}">{{ item.primary.label }}</a>
+              {% if item.secondary %}
+              <a href="{{ item.secondary.href }}" class="btn btn-secondary">{{ item.secondary.label }}</a>
+              {% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      {% elif hero_mode == "review" %}
+      <section aria-labelledby="today-title" class="sheet sheet-primary">
+        <div class="sheet-head">
+          <h2 id="today-title" class="sheet-label">Сегодня · повторение</h2>
+          <time datetime="{{ today_iso }}" class="meta cap-first">{{ today_long_date }}</time>
+        </div>
+        <p class="big-count tabular-nums">
+          {% if review.due_count == 1 %}{{ review.due_count_label }} ждёт{% else %}{{ review.due_count_label }} ждут{% endif %}
+        </p>
+        <p class="meta">Новых слов на сегодня нет — можно повторить уже пройденные.</p>
+        <div class="actions">
+          <a href="{% url 'review' %}" class="btn btn-primary">
+            {% if review.active_session_id %}Продолжить повторение{% else %}Начать повторение{% endif %}
+          </a>
+        </div>
+      </section>
+
+      {% elif hero_mode == "overdue" %}
+      <section aria-labelledby="today-title" class="sheet sheet-primary">
+        <div class="sheet-head">
+          <h2 id="today-title" class="sheet-label">Сегодня</h2>
+          <span class="meta tone-bad">Просрочено</span>
+        </div>
+        <p class="big-count tabular-nums tone-bad">{{ overdue_count_label }}</p>
+        <p class="meta">Новых слов на сегодня нет — закройте прошлые задания.</p>
+        <div class="actions">
+          <a href="#debt" class="btn btn-primary">Перейти к задолженности</a>
+        </div>
+      </section>
+
+      {% else %}
+      <section aria-labelledby="today-title" class="sheet sheet-primary empty-state">
+        <div class="sheet-head">
+          <h2 id="today-title" class="sheet-label">Сегодня</h2>
+          <time datetime="{{ today_iso }}" class="meta cap-first">{{ today_long_date }}</time>
+        </div>
+        <p class="empty-title tone-ok">На сегодня всё выполнено</p>
+        <p class="meta">
+          {% if review and review.next_due_label %}
+            Ближайшее повторение — <time datetime="{{ review.next_due_at }}">{{ review.next_due_label }}</time>.
+          {% else %}
+            Новых заданий и задолженности сейчас нет.
+          {% endif %}
+        </p>
+      </section>
+      {% endif %}
+
+      {% if overdue %}
+      <section id="debt" aria-labelledby="debt-title" class="sheet">
+        <div class="sheet-head">
+          <h2 id="debt-title" class="sheet-title">Задолженность</h2>
+          <span class="meta tabular-nums tone-bad">{{ overdue_count_label }}</span>
+        </div>
+        <ul class="ruled-list">
+          {% for item in overdue %}
+          <li class="ruled-row">
+            <div class="debt-body">
+              <span class="debt-title">
+                День {{ item.day }} · {{ item.group }} · <span class="tabular-nums">{{ item.word_count_label }}</span>
+              </span>
+              <span class="debt-meta">
+                <span class="tabular-nums">{{ item.short_date }}</span>
+                <span class="tone-bad">Просрочено</span>
+                <span>{{ item.status_label }}</span>
+              </span>
+            </div>
+            <div class="row-actions">
+              <a href="{{ item.primary.href }}" class="btn btn-secondary btn-sm">{{ item.primary.label }}</a>
+              {% if item.secondary %}
+              <a href="{{ item.secondary.href }}" class="btn btn-ghost btn-sm">{{ item.secondary.label }}</a>
+              {% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+    </div>
+
+    {% if review %}
+    <aside class="dashboard-side" aria-label="Повторение и прогресс">
+      <section id="review" aria-labelledby="review-title" class="sheet">
+        <h2 id="review-title" class="sheet-label">Повторение</h2>
+        {% if review.due_active %}
+        <p class="side-count tabular-nums">
+          {% if review.due_count == 1 %}{{ review.due_count_label }} ждёт{% else %}{{ review.due_count_label }} ждут{% endif %}
+        </p>
         {% else %}
-          <span class="status-muted">не начато</span>
+        <p class="side-count">Очередь пуста</p>
         {% endif %}
-      </span>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
+        <p class="meta">
+          {% if review.next_due_label %}
+            Ближайшее — <time datetime="{{ review.next_due_at }}">{{ review.next_due_label }}</time>.
+          {% elif review.due_active %}
+            Можно повторить прямо сейчас.
+          {% else %}
+            Слова появятся после первой проверки.
+          {% endif %}
+        </p>
+        {% if review.due_active and hero_mode != "review" %}
+        <a href="{% url 'review' %}" class="btn btn-secondary btn-full">
+          {% if review.active_session_id %}Продолжить повторение{% else %}Повторить{% endif %}
+        </a>
+        {% endif %}
+      </section>
+
+      {% if review.has_any_results or review.mastered_count %}
+      <section aria-labelledby="ladder-title" class="sheet">
+        <h2 id="ladder-title" class="sheet-label">Лестница интервалов</h2>
+        <ol class="ladder">
+          {% for iv in review.intervals %}
+          <li class="ladder-step">
+            <span class="ladder-dur tabular-nums">{{ iv.duration_label|default:iv.label }}</span>
+            <span class="ladder-val tabular-nums">{% if iv.total %}{{ iv.correct }}/{{ iv.total }}{% else %}0{% endif %}</span>
+          </li>
+          {% endfor %}
+          <li class="ladder-step ladder-mastered">
+            <span class="ladder-dur">Выучено</span>
+            <span class="ladder-val tabular-nums">{{ review.mastered_count }}</span>
+          </li>
+        </ol>
+      </section>
+      {% endif %}
+    </aside>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
 {% endblock %}

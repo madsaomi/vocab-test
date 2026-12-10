@@ -24,12 +24,13 @@ services:
       network: host
     volumes:
       - .:/app
+      - ../supabase/migrations:/legacy/migrations:ro
+      - ../tests:/legacy/tests:ro
+      - ../supabase/seed.sql:/legacy/seed.sql:ro
     command: ["sh", "-c", "python manage.py migrate --noinput && uvicorn student_port.asgi:application --host 0.0.0.0 --port 8000"]
     depends_on:
       db:
         condition: service_healthy
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     environment:
       DJANGO_DEBUG: "1"
       DJANGO_SECRET_KEY: insecure-local-student-port-only
@@ -37,8 +38,9 @@ services:
       PGDATABASE: vocab_django
       PGUSER: vocab
       PGPASSWORD: local-django-db
-      # Local Supabase database, opened read-only by import_legacy_snapshot.
-      LEGACY_READ_DSN: ${LEGACY_READ_DSN:-postgresql://postgres:postgres@host.docker.internal:54322/postgres}
+      # Legacy schema and SQL tests, applied/run by migration 0002 and run_legacy_sql_tests.
+      LEGACY_MIGRATIONS_DIR: /legacy/migrations
+      LEGACY_SQL_TESTS_DIR: /legacy/tests
     ports:
       - "127.0.0.1:8010:8000"
 volumes:

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Слова для изучения — Stanford Vocabulary{% endblock %}
+{% block body_class %}{% if words %}has-dock{% endif %}{% endblock %}
+{% block content %}
+<div class="page page-study">
+  <header class="page-header">
+    <a href="{% url 'today' %}" class="back-link">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="19" y1="12" x2="5" y2="12"/>
+        <polyline points="12 19 5 12 12 5"/>
+      </svg>
+      Кабинет
+    </a>
+    <div class="page-header-row">
+      <div class="page-header">
+        {% if assignment %}
+        <p class="meta tabular-nums">{{ assignment.group }} · день {{ assignment.day }} · {{ word_count_label }}</p>
+        {% endif %}
+        <h1 class="page-title">Слова для изучения</h1>
+      </div>
+      {% if assignment %}
+      <a href="{% url 'check' assignment_id %}" class="btn btn-secondary btn-sm">Перейти к проверке</a>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if rate_limited %}
+  <div role="alert" class="notice notice-bad">
+    <p>{{ rate_limited_message }}</p>
+  </div>
+  {% elif assessed_elsewhere %}
+  <div role="status" class="notice">
+    <p>Сейчас эти слова проверяются в другом задании или в повторении. Карточки откроются после ответа.</p>
+  </div>
+  {% elif words %}
+  <section aria-labelledby="word-list-title" class="stack">
+    <h2 id="word-list-title" class="sheet-title">Список слов</h2>
+    <div class="table-wrap">
+      <table class="word-table">
+        <thead>
+          <tr>
+            <th scope="col">Слово</th>
+            <th scope="col">Перевод</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in words %}
+          <tr>
+            <td lang="en">
+              <a href="#word-{{ item.position }}" class="word-link">{{ item.word }}</a>
+            </td>
+            <td>{{ item.translation }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="cards-title" class="stack">
+    <h2 id="cards-title" class="sheet-title">Карточки</h2>
+    {% for item in words %}
+    <article id="word-{{ item.position }}" class="sheet">
+      <p class="meta tabular-nums">{{ item.position }} из {{ words|length }}</p>
+      <div>
+        <h3 lang="en" class="word-entry-term">
+          {{ item.word }}{% if item.part_of_speech %}<span class="word-pos"><span class="sr-only">Часть речи: </span>{{ item.part_of_speech }}</span>{% endif %}
+        </h3>
+        <p class="word-translation">{{ item.translation }}</p>
+      </div>
+      {% if item.definition %}
+      <p lang="en" class="meta">{{ item.definition }}</p>
+      {% endif %}
+      {% if item.example_1 or item.example_2 %}
+      <ul lang="en" class="example-list">
+        {% if item.example_1 %}<li>{{ item.example_1 }}</li>{% endif %}
+        {% if item.example_2 %}<li>{{ item.example_2 }}</li>{% endif %}
+      </ul>
+      {% endif %}
+      {% if item.image %}
+      <img
+        src="{{ item.image }}"
+        alt="Иллюстрация к слову «{{ item.word }}»"
+        loading="lazy"
+        referrerpolicy="no-referrer"
+        class="word-image"
+      >
+      {% endif %}
+      {% if item.audio %}
+      <audio controls preload="none" src="{{ item.audio }}" aria-label="Произношение слова «{{ item.word }}»" class="audio-player"></audio>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </section>
+
+  <div class="check-dock">
+    <a href="{% url 'check' assignment_id %}" class="btn btn-primary btn-full">Перейти к проверке</a>
+  </div>
+  {% else %}
+  <section class="sheet empty-state">
+    <h2 class="empty-title">Слов пока нет</h2>
+    <p class="meta">В этом задании нет слов для изучения.</p>
+    <div class="actions">
+      <a href="{% url 'today' %}" class="btn btn-secondary">Вернуться в кабинет</a>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
