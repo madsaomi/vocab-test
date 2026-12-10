@@ -1,0 +1,26 @@
+# Verify the app as the least-privilege role vocab_app (production shape).
+#
+#   export APP_DB_PASSWORD="<random value, 16+ chars>"
+#   F="-f compose.yaml -f compose.approle.yaml"
+#   docker compose $F run --rm owner sh -c "python manage.py migrate --noinput && python manage.py provision_db_roles && python manage.py load_seed --demo"
+#   docker compose $F up -d --force-recreate web       # web now connects as vocab_app
+#   docker compose up -d --force-recreate web          # back to the normal state
+#
+# `owner` is the normal compose web service (database owner) for migrate/provision/seed.
+# `web` here never migrates: vocab_app owns nothing and cannot create tables.
+services:
+  owner:
+    extends:
+      file: compose.yaml
+      service: web
+    environment:
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD to a random value}
+    ports: !reset []
+    depends_on:
+      db:
+        condition: service_healthy
+  web:
+    command: ["uvicorn", "student_port.asgi:application", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      PGUSER: vocab_app
+      PGPASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD to a random value}

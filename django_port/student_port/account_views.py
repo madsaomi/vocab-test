@@ -30,7 +30,9 @@ def password(request):
     form = AccountPasswordChangeForm(user=request.user, data=request.POST or None)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
-            user = form.save()
+            # vocab_app may update only password and last_login (sql/provision/app_role_grants.sql).
+            user = form.save(commit=False)
+            user.save(update_fields=["password"])
             update_session_auth_hash(request, user)
             current_session_id = request.session.get("auth_session_id")
             with connection.cursor() as cursor:

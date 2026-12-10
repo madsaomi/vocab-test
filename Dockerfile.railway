@@ -1,0 +1,29 @@
+FROM python:3.12-slim-trixie
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    LEGACY_MIGRATIONS_DIR=/legacy/migrations \
+    LEGACY_SQL_TESTS_DIR=/legacy/tests \
+    OPENAPI_PATH=/legacy/openapi/v1.json
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends bash ca-certificates curl gzip openssl postgresql-client-17 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY django_port/requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY django_port/ /app/
+COPY supabase/migrations/ /legacy/migrations/
+COPY tests/ /legacy/tests/
+COPY openapi/ /legacy/openapi/
+
+RUN DJANGO_DEBUG=0 \
+    DJANGO_SECRET_KEY="$(python -c 'import secrets;print(secrets.token_urlsafe(64))')" \
+    DJANGO_ALLOWED_HOSTS=build.invalid \
+    DJANGO_CSRF_TRUSTED_ORIGINS=https://build.invalid \
+    DATABASE_URL=postgresql://collectstatic@localhost/collectstatic \
+    python manage.py collectstatic --noinput
+
+CMD ["sh", "/app/deploy/start-web.sh"]

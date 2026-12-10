@@ -3,9 +3,11 @@ from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.urls import include, path
 
 from . import account_views, admin_views, manager_views, teacher_views, views
+from .csp import HEALTHCHECK_ROUTE, healthcheck
 from .login_view import RateLimitedLoginView
 
 urlpatterns = [
+    path(HEALTHCHECK_ROUTE, healthcheck, name="healthz"),
     path("login/", RateLimitedLoginView.as_view(), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("password/", account_views.password, name="password"),
@@ -33,5 +35,5 @@ urlpatterns = [
     path("review/<uuid:session_id>/", views.review_session, name="review_session"),
 ]
 
-# DEBUG only (returns nothing otherwise); production static serving is stage 7.
+# Local development fallback. WhiteNoise serves collected files on Railway.
 urlpatterns += staticfiles_urlpatterns()
