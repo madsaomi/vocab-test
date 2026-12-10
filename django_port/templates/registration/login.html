@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Вход ученика — Stanford Vocabulary{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Вход ученика</h1>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit">Войти</button>
+  </form>
+</section>
+{% endblock %}

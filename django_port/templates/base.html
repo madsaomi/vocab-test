@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Stanford Vocabulary{% endblock %}</title>
+<style>
+  :root {
+    --bg: #faf8f5;
+    --surface: #ffffff;
+    --border: #e6e1d8;
+    --ink: #172026;
+    --primary: #1e2d3d;
+    --muted: #5c6773;
+    --focus: #c77d19;
+    --ok: #1d6b43;
+    --warn: #8f5b10;
+    --bad: #a63232;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 2rem 1rem 3rem;
+    background: var(--bg);
+    color: var(--ink);
+    font: 1rem/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  main {
+    max-width: 44rem;
+    margin: 0 auto;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .student-name {
+    font-weight: 600;
+    color: var(--primary);
+  }
+  h1, h2 {
+    margin: 0 0 .5rem;
+    color: var(--primary);
+    line-height: 1.25;
+  }
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.15rem; }
+  p { margin: 0 0 1rem; }
+  .meta, .num { font-variant-numeric: tabular-nums; }
+  .meta { color: var(--muted); font-size: .9375rem; }
+  a { color: var(--primary); text-underline-offset: 3px; }
+  a:hover { color: var(--focus); }
+  label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: .35rem;
+  }
+  input[type="text"],
+  input[type="password"],
+  input[type="email"],
+  input:not([type]) {
+    width: 100%;
+    font: inherit;
+    padding: .6rem .75rem;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: .75rem;
+  }
+  input:focus-visible,
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+  }
+  button {
+    font: inherit;
+    font-weight: 600;
+    padding: .55rem 1rem;
+    border-radius: 8px;
+    border: 1px solid var(--primary);
+    background: var(--primary);
+    color: #ffffff;
+    cursor: pointer;
+  }
+  button.secondary {
+    background: transparent;
+    color: var(--primary);
+    border-color: var(--border);
+  }
+  button.secondary:hover {
+    border-color: var(--primary);
+  }
+  progress {
+    width: 100%;
+    height: .5rem;
+    accent-color: var(--primary);
+    margin: .25rem 0 1rem;
+  }
+  ul.clean {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  ul.clean li {
+    padding: .75rem 0;
+    border-top: 1px solid var(--border);
+  }
+  ul.clean li:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+  ul.clean li:last-child {
+    padding-bottom: 0;
+  }
+  .item-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .status-ok { color: var(--ok); font-weight: 600; }
+  .status-warn { color: var(--warn); font-weight: 600; }
+  .status-bad { color: var(--bad); font-weight: 600; }
+  .status-muted { color: var(--muted); }
+  .errorlist {
+    list-style: none;
+    margin: 0 0 .75rem;
+    padding: .5rem .75rem;
+    border-radius: 8px;
+    border: 1px solid var(--bad);
+    color: var(--bad);
+    background: #fdf6f6;
+    font-size: .9375rem;
+  }
+  .prompt-word {
+    font-size: 1.35rem;
+    margin: .5rem 0 1rem;
+  }
+</style>
+</head>
+<body>
+<main>
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

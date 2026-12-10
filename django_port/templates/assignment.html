@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ work.group_name }}, день {{ work.study_day }} — Stanford Vocabulary{% endblock %}
+{% block content %}
+<nav>
+  <a href="{% url 'today' %}">К заданиям</a>
+  <form method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="secondary">Выйти</button>
+  </form>
+</nav>
+
+<section class="card">
+  <h1>{{ work.group_name }}, день {{ work.study_day }}</h1>
+  <p class="meta">{{ work.assigned_on|date:"j E Y" }}</p>
+
+  {% if pending %}
+    <p class="meta">Вопрос {{ number }} из {{ total }} · Отвечено {{ answered_count }} из {{ total }}</p>
+    <progress value="{{ answered_count }}" max="{{ total }}"></progress>
+
+    <h2 class="prompt-word">{{ pending.prompt }}</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="item" value="{{ pending.pk }}">
+      <label for="answer">Напишите по-английски</label>
+      <input id="answer" name="answer" type="text" required maxlength="121" lang="en" autocomplete="off" autofocus>
+      <div class="actions">
+        <button type="submit">Сохранить ответ</button>
+        <button type="submit" name="skip" value="1" formnovalidate class="secondary">Пропустить</button>
+      </div>
+    </form>
+  {% elif total == 0 %}
+    <p>В этом задании нет вопросов.</p>
+  {% else %}
+    {% if work.completed_at %}
+      <h2 class="status-ok">Задание выполнено</h2>
+    {% else %}
+      <h2 class="status-bad">Порог не набран, задание остаётся открытым</h2>
+    {% endif %}
+    <p class="num">Итог: {{ correct_count }} из {{ total }} верно</p>
+    <progress value="{{ correct_count }}" max="{{ total }}"></progress>
+
+    {% if results %}
+    <ul class="clean">
+      {% for item in results %}
+      <li class="item-row">
+        <span>
+          <strong>{{ item.prompt }}</strong> — {{ item.answer.raw|default:"пропущено" }}
+          {% if item.answer.verdict != "correct" %}
+            <span class="meta"> (правильно: {{ item.expected }})</span>
+          {% endif %}
+        </span>
+        <span>
+          {% if item.answer.verdict == "correct" %}
+            <span class="status-ok">верно</span>
+          {% elif item.answer.verdict == "spelling" %}
+            <span class="status-warn">опечатка</span>
+          {% else %}
+            <span class="status-bad">неверно</span>
+          {% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  {% endif %}
+</section>
+
+{% if pending and answered %}
+<section class="card">
+  <h2>Сохранённые ответы</h2>
+  <ul class="clean">
+    {% for item in answered %}
+    <li class="item-row">
+      <span><strong>{{ item.prompt }}</strong> — {{ item.answer.raw|default:"пропущено" }}</span>
+      <span>
+        {% if item.answer.verdict == "correct" %}
+          <span class="status-ok">верно</span>
+        {% elif item.answer.verdict == "spelling" %}
+          <span class="status-warn">опечатка</span>
+        {% else %}
+          <span class="status-bad">неверно</span>
+        {% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

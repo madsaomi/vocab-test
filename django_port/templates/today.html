@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Задание дня — Stanford Vocabulary{% endblock %}
+{% block content %}
+<nav>
+  <span class="student-name">{{ student.display_name|default:student.username }}</span>
+  <form method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="secondary">Выйти</button>
+  </form>
+</nav>
+
+<section class="card">
+  <h1>Задание дня</h1>
+  <p class="meta">{{ today|date:"j E Y" }}</p>
+  {% if today_assignments %}
+  <ul class="clean">
+    {% for work in today_assignments %}
+    <li class="item-row">
+      <a href="{% url 'assignment' work.id %}">{{ work.group_name }}, день {{ work.study_day }}</a>
+      <span class="num">
+        {% if work.completed_at %}
+          <span class="status-ok">выполнено{% if work.total_items %} ({{ work.correct_items }} из {{ work.total_items }}){% endif %}</span>
+        {% elif work.total_items and work.answered_items >= work.total_items %}
+          <span class="status-bad">порог не набран ({{ work.correct_items }} из {{ work.total_items }})</span>
+        {% elif work.answered_items %}
+          <span class="status-warn">в процессе ({{ work.answered_items }} из {{ work.total_items }})</span>
+        {% else %}
+          <span class="status-muted">не начато</span>
+        {% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>На сегодня заданий нет.</p>
+  {% if not older_assignments %}
+  <p class="meta">Когда появятся новые задания, они отобразятся здесь.</p>
+  {% endif %}
+  {% endif %}
+</section>
+
+{% if older_assignments %}
+<section class="card">
+  <h2>Предыдущие задания</h2>
+  <ul class="clean">
+    {% for work in older_assignments %}
+    <li class="item-row">
+      <span>
+        <a href="{% url 'assignment' work.id %}">{{ work.group_name }}, день {{ work.study_day }}</a>
+        <span class="meta"> · {{ work.assigned_on|date:"j E Y" }}</span>
+      </span>
+      <span class="num">
+        {% if work.completed_at %}
+          <span class="status-ok">выполнено{% if work.total_items %} ({{ work.correct_items }} из {{ work.total_items }}){% endif %}</span>
+        {% elif work.total_items and work.answered_items >= work.total_items %}
+          <span class="status-bad">порог не набран ({{ work.correct_items }} из {{ work.total_items }})</span>
+        {% elif work.answered_items %}
+          <span class="status-warn">в процессе ({{ work.answered_items }} из {{ work.total_items }})</span>
+        {% else %}
+          <span class="status-muted">не начато</span>
+        {% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
