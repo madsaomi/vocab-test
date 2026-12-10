@@ -67,3 +67,30 @@ def RevokedSessionMiddleware(get_response):
             return get_response(request)
 
     return middleware
+
+
+@sync_and_async_middleware
+def NoStoreForAuthenticatedMiddleware(get_response):
+    if iscoroutinefunction(get_response):
+
+        async def middleware(request):
+            authenticated = (await request.auser()).is_authenticated
+            response = await get_response(request)
+            if "Cache-Control" not in response.headers and (
+                authenticated or await request.session.ahas_key(SESSION_KEY)
+            ):
+                response.headers["Cache-Control"] = "private, no-store"
+            return response
+
+    else:
+
+        def middleware(request):
+            authenticated = request.user.is_authenticated
+            response = get_response(request)
+            if "Cache-Control" not in response.headers and (
+                authenticated or request.user.is_authenticated
+            ):
+                response.headers["Cache-Control"] = "private, no-store"
+            return response
+
+    return middleware

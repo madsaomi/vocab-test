@@ -2,13 +2,24 @@ from django.contrib.auth import views as auth_views
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.urls import include, path
 
-from . import account_views, views
+from . import account_views, admin_views, manager_views, teacher_views, views
+from .login_view import RateLimitedLoginView
 
 urlpatterns = [
-    path("login/", auth_views.LoginView.as_view(), name="login"),
+    path("login/", RateLimitedLoginView.as_view(), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("password/", account_views.password, name="password"),
     path("api/", include("student_port.api_urls")),
+    path("teacher/", teacher_views.groups, name="teacher_groups"),
+    path("teacher/groups/<uuid:group_id>/", teacher_views.group, name="teacher_group"),
+    path("teacher/groups/<uuid:group_id>/students/<uuid:student_id>/", teacher_views.student, name="teacher_student"),
+    path("teacher/groups/<uuid:group_id>/students/<uuid:student_id>/oral/", teacher_views.oral, name="teacher_oral"),
+    path("manager/", manager_views.dashboard, name="manager"),
+    path("manager/guardian-link/", manager_views.guardian_link, name="manager_guardian_link"),
+    path("admin/groups/", admin_views.groups, name="admin_groups"),
+    path("admin/groups/<uuid:group_id>/calendar/", admin_views.calendar, name="admin_group_calendar"),
+    path("admin/vocabulary/", admin_views.vocabulary, name="admin_vocabulary"),
+    path("admin/review/", admin_views.review, name="admin_review"),
     path("", views.today, name="today"),
     path("assignments/<uuid:assignment_id>/", views.assignment_redirect, name="assignment"),
     path("assignments/<uuid:assignment_id>/study/", views.study, name="study"),

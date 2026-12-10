@@ -8,8 +8,6 @@ while the current session stays live.
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
-from django.contrib.auth.password_validation import MinimumLengthValidator
-from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -24,16 +22,6 @@ class AccountPasswordChangeForm(PasswordChangeForm):
         super().__init__(*args, **kwargs)
         for name in ("new_password1", "new_password2"):
             self.fields[name].widget.attrs["minlength"] = str(MIN_PASSWORD_LENGTH)
-
-    def clean(self):
-        cleaned = super().clean()
-        password = cleaned.get("new_password1")
-        if password and not self.has_error("new_password2"):
-            try:
-                MinimumLengthValidator(MIN_PASSWORD_LENGTH).validate(password, self.user)
-            except ValidationError as error:
-                self.add_error("new_password2", error)
-        return cleaned
 
 
 @login_required

@@ -1,0 +1,326 @@
+from collections import defaultdict
+from datetime import date, datetime
+import re
+from urllib.parse import urlencode
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from asgiref.sync import sync_to_async
+from django.http import Http404
+from django.db import DatabaseError
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
+
+from .legacy import RateLimited, StateConflict, rpc
+from .roles import role_required
+from .views import RATE_LIMITED_MESSAGE, _display_name
+
+
+TASHKENT = ZoneInfo("Asia/Tashkent")
+MONTHS = (
+    "янв.", "февр.", "мар.", "апр.", "мая", "июн.",
+    "июл.", "авг.", "сент.", "окт.", "нояб.", "дек.",
+)
+ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+FORM_UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
+GUARDIAN_FLASH = "manager_guardian_link_result"
+ASSIGNMENT_STATUSES = {
+    "overdue": ("Просрочено", "tone-bad"),
+    "pending": ("В сроке", "meta"),
+    "late": ("Закрыто с опозданием", "tone-near"),
+    "completed": ("Закрыто в срок", "tone-ok"),
+}
+NOTIFICATION_STATUSES = {
+    "pending": ("В очереди", "meta"),
+    "sent": ("Доставлено", "tone-ok"),
+    "failed_retryable": ("Повторная попытка", "tone-near"),
+    "failed_permanent": ("Ошибка доставки", "tone-bad"),
+    "dry_run": ("Тестовый режим", "meta"),
+}
+
+
+def _date_label(value):
+    day = date.fromisoformat(value) if isinstance(value, str) else value
+    return f"{day.day} {MONTHS[day.month - 1]} {day.year} г."
+
+
+def _local_time(value):
+    return datetime.fromisoformat(value).astimezone(TASHKENT)
+
+
+def _time_label(value):
+    local = _local_time(value)
+    return f"{_date_label(local.date())}, {local:%H:%M}"
+
+
+def _period(params):
+    parsed = []
+    for key in ("from", "to"):
+        values = params.getlist(key)
+        if not values or values == [""]:
+            parsed.append(None)
+            continue
+        if len(values) != 1 or not ISO_DATE.fullmatch(values[0]):
+            return None, None, True
+        try:
+            parsed.append(date.fromisoformat(values[0]))
+        except ValueError:
+            return None, None, True
+    start, end = parsed
+    return start, end, bool(start and end and start > end)
+
+
+def _pg_error(exc):
+    return exc.__cause__ or exc
+
+
+async def _load_report(request, start, end, invalid_period):
+    if invalid_period or (start is None and end is None):
+        return await rpc(request, "manager_dashboard"), invalid_period
+    try:
+        report = await rpc(
+            request,
+            "manager_dashboard",
+            closed_from=(start, "date"),
+            closed_to=(end, "date"),
+        )
+    except DatabaseError as exc:
+        if getattr(_pg_error(exc), "sqlstate", None) != "22023":
+            raise
+        return await rpc(request, "manager_dashboard"), True
+    return report, False
+
+
+def _decorate_assignment(task):
+    label, tone = ASSIGNMENT_STATUSES[task["status"]]
+    completed_at = task["completed_at"]
+    correct, total = task["correct"], task["total"]
+    # As in Next.js: the raw count, and nothing at all while the check is unscored.
+    score = f"{correct} из {total}" if correct is not None else ""
+    return {
+        **task,
+        "status_label": label,
+        "tone": tone,
+        "date_label": _date_label(task["date"]),
+        "deadline_label": _time_label(task["deadline_at"]),
+        "completed_label": _time_label(completed_at) if completed_at else None,
+        "score": score,
+    }
+
+
+def _decorate_guardian(guardian, now):
+    expires = guardian["code_expires_at"]
+    if guardian["linked"] and guardian["telegram"]:
+        state, label, tone = "linked", "Telegram подключён", "tone-ok"
+    elif expires and _local_time(expires) > now:
+        state, label, tone = "pending", f"Ожидает привязки до {_time_label(expires)}", "tone-near"
+    else:
+        state, label, tone = "unlinked", "Код истёк", "tone-bad"
+    return {**guardian, "state": state, "status_label": label, "tone": tone}
+
+
+def _decorate_notification(item):
+    label, tone = NOTIFICATION_STATUSES[item["status"]]
+    return {
+        **item,
+        "status_label": label,
+        "tone": tone,
+        "date_label": _date_label(item["report_date"]),
+        "sent_label": _time_label(item["sent_at"]) if item["sent_at"] else None,
+    }
+
+
+def _dashboard_url(params, fragment=""):
+    return f"{reverse('manager')}?{urlencode(params)}{fragment}"
+
+
+def _dashboard_context(report, query, mode, detail_id, selected_id):
+    now = timezone.now()
+    guardians = [_decorate_guardian(g, now) for g in report.get("guardians", [])]
+    guardians_by_student = defaultdict(list)
+    linked_guardians = {}
+    for guardian in guardians:
+        guardians_by_student[guardian["student_id"]].append(guardian)
+        if guardian["linked"]:
+            linked_guardians[guardian["guardian_id"]] = guardian
+
+    open_by_student = defaultdict(list)
+    closed_by_student = defaultdict(list)
+    for task in report["assignments"]:
+        bucket = closed_by_student if task["completed_at"] is not None else open_by_student
+        bucket[task["student_id"]].append(_decorate_assignment(task))
+
+    unlinked_ids = {student["id"] for student in report["unlinked_students"]}
+    filters = {"from": report["closed_from"], "to": report["closed_to"], "filter": mode, "q": query}
+    students = []
+    for student in report["students"]:
+        student_id = student["id"]
+        contacts = guardians_by_student[student_id]
+        linked = next((g for g in contacts if g["state"] == "linked"), None)
+        pending = next((g for g in contacts if g["state"] == "pending"), None)
+        primary = linked or pending or (contacts[0] if contacts else None)
+        telegram_linked = student_id not in unlinked_ids
+        label, tone = "Нет Telegram", "meta"
+        if telegram_linked:
+            label, tone = "Telegram подключён", "tone-ok"
+        elif pending:
+            label = f"Код до {_time_label(pending['code_expires_at'])}"
+            tone = "tone-near"
+        student_open = open_by_student[student_id]
+        student_closed = closed_by_student[student_id]
+        students.append({
+            **student,
+            "has_debt": student["overdue"] > 0 or student["review_overdue"] > 0,
+            "telegram_linked": telegram_linked,
+            "telegram_label": label,
+            "telegram_tone": tone,
+            "guardian": primary,
+            "open_tasks": student_open,
+            "closed_tasks": student_closed,
+            "total_tasks": len(student_open) + len(student_closed),
+            "assignment_sections": (
+                ("Открытые задания", student_open, "Открытых заданий нет."),
+                ("Закрытые за период", student_closed, "Закрытых заданий за период нет."),
+            ),
+            "is_detailed": student_id == detail_id,
+            "detail_url": _dashboard_url({**filters, "details": student_id}, "#assignments"),
+            "link_url": _dashboard_url({**filters, "student": student_id}, "#guardian-link"),
+        })
+
+    students.sort(key=lambda s: (
+        -s["overdue"],
+        -s["review_overdue"],
+        s["name"].casefold().replace("ё", "е"),
+        s["name"].casefold(),
+        s["id"],
+    ))
+    debt_count = sum(student["has_debt"] for student in students)
+    unlinked_count = len(unlinked_ids)
+    folded_query = query.casefold()
+    visible = [
+        student for student in students
+        if folded_query in student["name"].casefold()
+        and (mode != "debt" or student["has_debt"])
+        and (mode != "unlinked" or not student["telegram_linked"])
+    ]
+
+    selected = next((student for student in students if student["id"] == selected_id), None)
+    detailed = next((student for student in visible if student["id"] == detail_id), None)
+    open_tasks = detailed["open_tasks"] if detailed else []
+    closed_tasks = detailed["closed_tasks"] if detailed else []
+
+    return {
+        "report": report,
+        "today_label": _date_label(report["today"]),
+        "students": students,
+        "visible_students": visible,
+        "student_filters": (
+            ("all", f"Все ({len(students)})"),
+            ("debt", f"С долгами ({debt_count})"),
+            ("unlinked", f"Без Telegram ({unlinked_count})"),
+        ),
+        "debt_count": debt_count,
+        "total_overdue": sum(student["overdue"] for student in students),
+        "unlinked_count": unlinked_count,
+        "detailed_student": detailed,
+        "close_details_url": _dashboard_url(filters, "#students"),
+        "assignment_sections": (
+            ("Открытые задания", open_tasks, "Открытых заданий нет."),
+            ("Закрытые за период", closed_tasks, "Закрытых заданий за период нет."),
+        ),
+        "selected_student_id": selected["id"] if selected else "",
+        "guardians": guardians,
+        "linked_guardians": linked_guardians.values(),
+        "notifications": [_decorate_notification(item) for item in report["notifications"]],
+    }
+
+
+@never_cache
+@require_GET
+@role_required("manager")
+async def dashboard(request):
+    user = await request.auser()
+    start, end, invalid_period = _period(request.GET)
+    query = request.GET.get("q", "").strip()
+    mode = request.GET.get("filter", "all")
+    if mode not in {"all", "debt", "unlinked"}:
+        mode = "all"
+    context = {
+        "student": user,
+        "display_name": _display_name(user),
+        "invalid_period": invalid_period,
+        "query": query,
+        "mode": mode,
+    }
+    try:
+        report, context["invalid_period"] = await _load_report(request, start, end, invalid_period)
+        context.update(_dashboard_context(
+            report, query, mode, request.GET.get("details"), request.GET.get("student"),
+        ))
+    except RateLimited:
+        context["report_error"] = RATE_LIMITED_MESSAGE
+    except StateConflict:
+        context["report_error"] = "Не удалось загрузить отчёт. Попробуйте ещё раз."
+
+    flash = await request.session.apop(GUARDIAN_FLASH, None)
+    if flash:
+        context["guardian_error"] = flash.get("error")
+        if flash.get("code"):
+            context["guardian_code"] = flash["code"]
+            context["guardian_expires_at"] = flash["expires_at"]
+            context["guardian_expires_label"] = _time_label(flash["expires_at"])
+    return await sync_to_async(render)(request, "manager/dashboard.html", context)
+
+
+async def _create_guardian_code(request):
+    student_id = request.POST.get("student_id", "")
+    existing = request.POST.get("existing_guardian", "").strip()
+    name = request.POST.get("guardian_name", "").strip()
+    phone = request.POST.get("guardian_phone", "").strip() or None
+    if not FORM_UUID.fullmatch(student_id):
+        return {"error": "Выберите ученика."}
+    if existing and not FORM_UUID.fullmatch(existing):
+        return {"error": "Выберите корректного родителя."}
+    if not existing and not 1 <= len(name) <= 120:
+        return {"error": "Укажите имя родителя (до 120 символов)."}
+    if not existing and phone and len(phone) > 40:
+        return {"error": "Укажите телефон родителя длиной до 40 символов."}
+
+    try:
+        result = await rpc(
+            request,
+            "create_guardian_link_code",
+            target_student=(UUID(student_id), "uuid"),
+            guardian_name="" if existing else name,
+            guardian_phone=None if existing else phone,
+            existing_guardian=(UUID(existing) if existing else None, "uuid"),
+        )
+    except RateLimited:
+        return {"error": RATE_LIMITED_MESSAGE}
+    except StateConflict:
+        return {"error": "Не удалось создать код привязки. Попробуйте ещё раз."}
+    except Http404:
+        # SQLSTATE 42501: the student is not this manager's, or the guardian is someone else's.
+        return {"error": "Нет прав для привязки этого ученика."}
+    except DatabaseError as exc:
+        error = _pg_error(exc)
+        if getattr(error, "sqlstate", None) != "22023":
+            raise
+        if getattr(error.diag, "message_primary", None) == "guardian_already_linked":
+            return {"error": "Этот родитель уже привязан к ученику."}
+        return {"error": "Проверьте данные родителя и ученика."}
+
+    if not result or not result.get("link_code") or not result.get("expires_at"):
+        return {"error": "Не удалось создать код привязки."}
+    return {"code": result["link_code"], "expires_at": result["expires_at"]}
+
+
+@require_POST
+@role_required("manager")
+async def guardian_link(request):
+    flash = await _create_guardian_code(request)
+    await request.session.aset(GUARDIAN_FLASH, flash)
+    return redirect(f"{reverse('manager')}#guardian-link")

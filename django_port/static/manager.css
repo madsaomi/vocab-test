@@ -1,0 +1,79 @@
+/* Специфика страницы менеджера поверх общих правил static/staff.css. */
+
+.manager-tasks-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px 24px;
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--rule);
+}
+
+.manager-tasks-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.manager-tasks-heading {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.manager-task-list {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.manager-task-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.manager-task-item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.manager-task-item:last-child {
+  padding-bottom: 0;
+}
+
+.manager-task-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 15px;
+}
+
+.manager-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.manager-code {
+  gap: 8px;
+}
+
+.manager-code textarea {
+  width: 100%;
+  resize: vertical;
+  background: var(--sheet);
+}
+
+@media (min-width: 640px) {
+  .manager-tasks-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

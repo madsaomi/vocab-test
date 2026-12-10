@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Учебные группы — Stanford Vocabulary{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'staff.css' %}">
+<div class="page page-wide">
+  <header class="page-header">
+    <a href="{% url 'today' %}" class="back-link">← Кабинет</a>
+    <div>
+      <p class="meta">Администрирование</p>
+      <h1 class="page-title">Учебные группы</h1>
+      <p class="meta">Назначайте преподавателей, менеджеров и состав учеников. Расписание новых слов настраивается в календаре каждой группы.</p>
+    </div>
+  </header>
+
+  {% if rate_limited %}
+  <div role="alert" class="notice notice-bad"><p>{{ rate_limited_message }}</p></div>
+  {% elif status_message %}
+  <div role="status" class="notice{% if status == 'saved' %} notice-ok{% else %} notice-bad{% endif %}"><p>{{ status_message }}</p></div>
+  {% endif %}
+
+  <section class="staff-section" aria-labelledby="groups-heading">
+    <div class="staff-section-head">
+      <h2 id="groups-heading" class="sheet-title">Все группы ({{ groups|length }})</h2>
+    </div>
+    {% if groups %}
+    <div class="table-wrap">
+      <table class="staff-table">
+        <thead>
+          <tr>
+            <th scope="col">Группа</th>
+            <th scope="col">Уровень</th>
+            <th scope="col" class="col-num">Старт</th>
+            <th scope="col">Преподаватель</th>
+            <th scope="col">Менеджер</th>
+            <th scope="col">Действия</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for g in groups %}
+          <tr>
+            <td>
+              <span class="staff-link"{% if g.is_current %} aria-current="page"{% endif %}>{{ g.name }}</span>
+            </td>
+            <td>{{ g.level }}</td>
+            <td class="col-num"><time datetime="{{ g.starts_on }}">{{ g.starts_on_label }}</time></td>
+            <td>{{ g.teacher_label|default:"не назначен" }}</td>
+            <td>{{ g.manager_label|default:"не назначен" }}</td>
+            <td class="col-nowrap">
+              <a href="{{ g.edit_url }}" class="btn btn-secondary btn-sm">Изменить</a>
+              <a href="{{ g.calendar_url }}" class="btn btn-secondary btn-sm">Календарь</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <section class="sheet empty-state"><p>Групп пока нет.</p></section>
+    {% endif %}
+  </section>
+
+  <section class="staff-section" aria-labelledby="group-form-heading">
+    <h2 id="group-form-heading" class="sheet-title">{% if editing %}Редактирование: {{ form.name }}{% else %}Новая группа{% endif %}</h2>
+    {% if not notice_enabled %}
+    <div role="status" class="notice notice-near"><p>Для сохранения группы нужны активные преподаватель и менеджер.</p></div>
+    {% endif %}
+    <form method="post" class="sheet">
+      {% csrf_token %}
+      <input type="hidden" name="id" value="{{ form.id }}">
+      <input type="hidden" name="mode" value="{{ form.mode }}">
+
+      <div class="field-group">
+        <label class="field-label" for="group-name">Название</label>
+        <input class="text-input" id="group-name" name="name" required maxlength="120" value="{{ form.name }}">
+        {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="group-level">Уровень</label>
+        <input class="text-input" id="group-level" name="level" required maxlength="60" value="{{ form.level }}">
+        {% if errors.level %}<p class="field-error">{{ errors.level }}</p>{% endif %}
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="group-start">Дата старта</label>
+        <input class="text-input" id="group-start" type="date" name="start" required value="{{ form.start }}">
+        {% if errors.start %}<p class="field-error">{{ errors.start }}</p>{% endif %}
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="group-teacher">Преподаватель</label>
+        <select class="text-input" id="group-teacher" name="teacher" required>
+          <option value="">Выберите преподавателя</option>
+          {% for t in teachers %}
+          <option value="{{ t.id }}"{% if t.id == form.teacher %} selected{% endif %}>{{ t.name }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.teacher %}<p class="field-error">{{ errors.teacher }}</p>{% endif %}
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="group-manager">Менеджер</label>
+        <select class="text-input" id="group-manager" name="manager" required>
+          <option value="">Выберите менеджера</option>
+          {% for m in managers %}
+          <option value="{{ m.id }}"{% if m.id == form.manager %} selected{% endif %}>{{ m.name }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.manager %}<p class="field-error">{{ errors.manager }}</p>{% endif %}
+      </div>
+      <div class="field-group">
+        <span class="field-label">Ученики</span>
+        {% if students %}
+          {% for s in students %}
+          <label><input type="checkbox" name="students" value="{{ s.id }}"{% if s.checked %} checked{% endif %}> {{ s.name }}</label>
+          {% endfor %}
+        {% else %}
+        <p class="meta">Активных учеников пока нет.</p>
+        {% endif %}
+        {% if errors.students %}<p class="field-error">{{ errors.students }}</p>{% endif %}
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="btn btn-primary"{% if not notice_enabled %} disabled{% endif %}>Сохранить группу</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

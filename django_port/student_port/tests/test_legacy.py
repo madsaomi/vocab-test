@@ -69,7 +69,9 @@ class LegacyIntegrationTests(TestCase):
                 "select user_id, not_after from auth.sessions where id = %s",
                 [session_id],
             )
-            self.assertEqual(cursor.fetchone(), (self.student.id, None))
+            user_id, not_after = cursor.fetchone()
+            self.assertEqual(user_id, self.student.id)
+            self.assertIsNotNone(not_after)  # server-side session lifetime (14 days)
 
         self.client.logout()
 

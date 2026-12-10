@@ -91,5 +91,62 @@ def rpc_sync(user_id, session_id, name: str, /, **params) -> Any:
                 if match:
                     raise RateLimited(int(match.group(1))) from exc
             if error.diag.sqlstate == "55000":
-                raise StateConflict from exc
+                raise StateConflict(error.diag.message_primary) from exc
+        raise
+
+
+async def query(request, sql: str, params: list | tuple = ()) -> list[dict]:
+    """Run a read-only SELECT under the ``authenticated`` role so RLS matches Supabase.
+
+    Next.js reached a few admin tables directly through PostgREST. The Django
+    port calls this helper for those reads when no ``public.*`` function exists;
+    everything else goes through :func:`rpc`. Each result row is a ``dict``.
+    """
+    user = await request.auser()
+    session_id = await request.session.aget("auth_session_id")
+    if not user.is_authenticated or session_id is None:
+        raise Http404
+    return await sync_to_async(query_sync)(user.id, session_id, sql, params)
+
+
+def query_sync(user_id, session_id, sql: str, params: list | tuple = ()) -> list[dict]:
+    if not sql.lstrip().lower().startswith("select"):
+        raise ValueError("legacy.query only runs SELECT statements")
+
+    claims = json.dumps({
+        "sub": str(user_id),
+        "session_id": str(session_id),
+        "role": "authenticated",
+    })
+
+    try:
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute(
+                "select current_setting('role'), "
+                "current_setting('request.jwt.claims', true)"
+            )
+            previous_role, previous_claims = cursor.fetchone()
+            cursor.execute("set local role authenticated")
+            cursor.execute("select set_config('request.jwt.claims', %s, true)", [claims])
+            cursor.execute(sql, list(params))
+            columns = [column[0] for column in cursor.description]
+            rows = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            cursor.execute(
+                "select set_config('request.jwt.claims', %s, true)",
+                [previous_claims or ""],
+            )
+            cursor.execute("select set_config('role', %s, true)", [previous_role])
+            return rows
+    except (DatabaseError, Error) as exc:
+        error = exc if isinstance(exc, Error) else exc.__cause__
+        if isinstance(error, Error):
+            if error.diag.sqlstate == "42501":
+                raise Http404 from exc
+            if error.diag.sqlstate == "P0429":
+                detail = error.diag.message_detail or ""
+                match = re.search(r"(?:^|;)retry_after=(\d+)(?:;|$)", detail)
+                if match:
+                    raise RateLimited(int(match.group(1))) from exc
+            if error.diag.sqlstate == "55000":
+                raise StateConflict(error.diag.message_primary) from exc
         raise

@@ -97,11 +97,21 @@ MONTHS_SHORT_RU = (
     "июн.",
     "июл.",
     "авг.",
-    "сент.",
+    "сен.",
     "окт.",
     "нояб.",
     "дек.",
 )
+
+
+def _bounded_int(value, low=0, high=10000):
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        return None
+    try:
+        parsed = int(value)
+    except ValueError:
+        return None
+    return parsed if low <= parsed <= high else None
 
 
 def _display_name(user) -> str:
@@ -578,9 +588,8 @@ async def check(request, assignment_id):
         if step not in ALLOWED_CHECK_STEPS:
             return redirect("check", assignment_id=assignment_id)
 
-        try:
-            question = int(request.POST.get("question", "0"))
-        except (TypeError, ValueError):
+        question = _bounded_int(request.POST.get("question", "0"))
+        if question is None:
             return redirect("check", assignment_id=assignment_id)
 
         rpc_step = "write" if step == "skip" else step
@@ -683,10 +692,9 @@ async def followup(request, assignment_id):
         if step not in ALLOWED_FOLLOWUP_STEPS:
             return redirect("followup", assignment_id=assignment_id)
 
-        try:
-            round_number = int(request.POST.get("round_number", "0"))
-            question = int(request.POST.get("question", "0"))
-        except (TypeError, ValueError):
+        round_number = _bounded_int(request.POST.get("round_number", "0"))
+        question = _bounded_int(request.POST.get("question", "0"))
+        if round_number is None or question is None:
             return redirect("followup", assignment_id=assignment_id)
 
         if step == "skip":
@@ -847,9 +855,8 @@ async def review_session(request, session_id):
         if step not in ALLOWED_REVIEW_STEPS:
             return redirect("review_session", session_id=session_id)
 
-        try:
-            question = int(request.POST.get("question", "0"))
-        except (TypeError, ValueError):
+        question = _bounded_int(request.POST.get("question", "0"))
+        if question is None:
             return redirect("review_session", session_id=session_id)
 
         rpc_step = "write" if step == "skip" else step
@@ -914,11 +921,10 @@ async def review_session(request, session_id):
         "phase": phase,
         "progress": progress,
         "close_url": f"{reverse('today')}#review",
-        "progress_label": "Ход повторения",
         "include_round": False,
         "write_step": "write",
         "skip_step": "skip",
-        "show_verdict": True,
+        "show_verdict": phase == "feedback",
         "next_step": "next",
         "next_label": "Показать результат" if is_last_question else "Следующее слово",
         "verdict_label": VERDICT_LABELS.get(verdict, "") if verdict else "",

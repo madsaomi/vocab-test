@@ -90,7 +90,7 @@ a { color: inherit; text-decoration: none; }
   padding: 8px 16px;
   border-radius: 8px;
   background: var(--ink);
-  color: #fffdf8;
+  color: var(--sheet);
   font-size: 13px;
   font-weight: 500;
 }
@@ -228,7 +228,7 @@ a { color: inherit; text-decoration: none; }
 
 .btn-primary {
   background: var(--ink);
-  color: #fffdf8;
+  color: var(--sheet);
   box-shadow: 0 3px 0 var(--ink-press);
 }
 .btn-primary:hover { background: var(--ink-press); }
@@ -578,8 +578,19 @@ a { color: inherit; text-decoration: none; }
   border-bottom: 1px solid var(--rule);
 }
 .forecast-fill { display: block; width: 100%; background: var(--heat-0); border-radius: 2px 2px 0 0; }
+.h-0 { height: 0%; }
+.h-1 { height: 10%; }
+.h-2 { height: 20%; }
+.h-3 { height: 30%; }
+.h-4 { height: 40%; }
+.h-5 { height: 50%; }
+.h-6 { height: 60%; }
+.h-7 { height: 70%; }
+.h-8 { height: 80%; }
+.h-9 { height: 90%; }
+.h-10 { height: 100%; }
 .forecast-today .forecast-fill { background: var(--ink); }
-.forecast-today .forecast-count, .forecast-today .forecast-label { color: var(--ink); font-weight: 600; }
+.forecast-today .forecast-count, .forecast-today .forecast-label { color: var(--ink); font-weight: 500; }
 .forecast-label { font-size: 12px; color: var(--muted); }
 
 /* Practice calendar: 12 weeks, columns are weeks */
@@ -593,7 +604,24 @@ a { color: inherit; text-decoration: none; }
   gap: 3px;
   margin-bottom: 8px;
 }
-.heat-cell { aspect-ratio: 1; border-radius: 2px; background: var(--heat-0); }
+.heat-cell { position: relative; aspect-ratio: 1; border-radius: 2px; background: var(--heat-0); }
 .heat-1 { background: var(--heat-1); }
 .heat-2 { background: var(--heat-2); }
 .heat-3 { background: var(--heat-3); }
+
+/* Staff section nav (DESIGN.md «Страницы сотрудников») */
+.staff-nav { border-bottom: 1px solid var(--rule); background: var(--sheet); }
+.staff-nav-inner {
+  max-width: 60rem; margin: 0 auto; padding: 0 16px;
+  display: flex; gap: 20px; overflow-x: auto;
+}
+.staff-nav a {
+  display: inline-block; padding: 10px 0; font-size: 13px; color: var(--muted);
+  text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap;
+}
+.staff-nav a:hover { color: var(--ink); }
+.staff-nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 500; }
+.staff-links { list-style: none; padding: 0; display: flex; flex-direction: column; }
+.staff-links li + li { border-top: 1px solid var(--rule); }
+.staff-links a { display: block; padding: 12px 0; font-size: 17px; color: var(--ink); text-decoration: none; }
+.staff-links a:hover { text-decoration: underline; }

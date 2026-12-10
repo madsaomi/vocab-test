@@ -16,7 +16,7 @@ def create_auth_session(sender, request, user, **kwargs):
         cursor.execute(
             """
             insert into auth.sessions (id, user_id, created_at, not_after)
-            values (%s, %s, now(), null)
+            values (%s, %s, now(), now() + interval '14 days')
             """,
             [session_id, user.pk],
         )

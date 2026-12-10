@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Мои группы — Stanford Vocabulary{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'staff.css' %}">
+<div class="page page-wide">
+  <header class="page-header">
+    <a href="{% url 'today' %}" class="back-link">← Кабинет</a>
+    <div class="page-header-row">
+      <h1 class="page-title">Мои группы</h1>
+      {% if groups %}
+      <p class="meta tabular-nums">{{ groups_count_label }}</p>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if rate_limited %}
+  <div role="alert" class="notice notice-bad">
+    <p>{{ rate_limited_message }}</p>
+  </div>
+  {% elif groups %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Список групп">
+    <table class="staff-table">
+      <thead>
+        <tr>
+          <th scope="col">Группа</th>
+          <th scope="col">Уровень</th>
+          <th scope="col" class="col-num">Старт</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for group in groups %}
+        <tr>
+          <td>
+            <a href="{{ group.url }}" class="staff-link">{{ group.name }}</a>
+          </td>
+          <td>{{ group.level }}</td>
+          <td class="col-num">
+            <time datetime="{{ group.starts_on }}">{{ group.starts_on_label }}</time>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <section class="sheet empty-state">
+    <p>Группы пока не назначены.</p>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

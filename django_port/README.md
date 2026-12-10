@@ -30,6 +30,7 @@ docker compose run --rm web python manage.py load_seed --demo     # тестов
 docker compose run --rm web python manage.py run_legacy_sql_tests    # все tests/*.sql на отдельной базе
 docker compose run --rm web python manage.py test student_port       # Django-тесты на PostgreSQL
 docker compose run --rm web python manage.py makemigrations --check  # модели совпадают с миграциями
+docker compose up -d --build web                                     # код копируется в образ: после правок пересобрать
 ```
 
 ## Чистая база

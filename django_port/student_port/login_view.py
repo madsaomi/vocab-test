@@ -1,0 +1,56 @@
+from datetime import timedelta
+
+from django.contrib.auth.views import LoginView
+from django.db import connection, transaction
+
+LOGIN_WINDOW = timedelta(minutes=15)
+LOGIN_BLOCKED_MESSAGE = (
+    "Слишком много попыток входа. Подождите 15 минут и попробуйте снова."
+)
+
+
+class RateLimitedLoginView(LoginView):
+    def post(self, request, *args, **kwargs):
+        form = self.get_form()
+        username_field = form.fields["username"]
+        username = username_field.to_python(request.POST.get("username", "").strip())
+        keys = [(f"ip:{request.META.get('REMOTE_ADDR', '')}", 20)]
+        if username and len(username) <= username_field.max_length and "\x00" not in username:
+            keys.append((f"user:{username.lower()}", 5))
+
+        with transaction.atomic(), connection.cursor() as cursor:
+            # Take locks in the same order for every request and hold them through
+            # authentication and failure registration.
+            for key, _ in keys:
+                cursor.execute(
+                    "select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(%s, 0))",
+                    [key],
+                )
+
+            for key, limit in keys:
+                cursor.execute(
+                    "select private.login_blocked(%s, %s, %s)",
+                    [key, limit, LOGIN_WINDOW],
+                )
+                if cursor.fetchone()[0]:
+                    return self._blocked_response(username)
+
+            if form.is_valid():
+                return self.form_valid(form)
+
+            for key, _ in keys:
+                cursor.execute("select private.register_login_failure(%s)", [key])
+            return self.form_invalid(form)
+
+    def _blocked_response(self, username):
+        form_kwargs = self.get_form_kwargs()
+        form_kwargs.pop("data", None)
+        form_kwargs.pop("files", None)
+        form_kwargs["initial"] = {**form_kwargs["initial"], "username": username}
+        form = self.get_form_class()(**form_kwargs)
+        # An unbound form skips cleaning and has no cleaned_data of its own.
+        form.cleaned_data = {}
+        form.add_error(None, LOGIN_BLOCKED_MESSAGE)
+        response = self.render_to_response(self.get_context_data(form=form), status=429)
+        response.headers["Retry-After"] = str(int(LOGIN_WINDOW.total_seconds()))
+        return response

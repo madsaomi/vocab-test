@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Кабинет ученика — Stanford Vocabulary{% endblock %}
+{% block title %}{% if not_student %}Кабинет{% else %}Кабинет ученика{% endif %} — Stanford Vocabulary{% endblock %}
 {% block content %}
 <div class="page {% if has_dashboard %}page-wide{% else %}page-narrow{% endif %}">
   <header class="page-header">
@@ -16,9 +16,17 @@
   {% endif %}
 
   {% if not_student %}
-  <section class="sheet empty-state">
-    <h2 class="empty-title">Кабинет ученика недоступен</h2>
-    <p class="meta">Для этого аккаунта роль ученика не назначена.</p>
+  <section class="sheet staff-home" aria-labelledby="staff-home-title">
+    <h2 id="staff-home-title" class="sheet-label">{{ role_summary }}</h2>
+    {% if staff_nav|length > 1 %}
+    <ul class="staff-links">
+      {% for item in staff_nav %}{% if not forloop.first %}
+      <li><a href="{{ item.url }}">{{ item.label }}</a></li>
+      {% endif %}{% endfor %}
+    </ul>
+    {% else %}
+    <p class="meta">Для этого аккаунта пока нет доступных разделов.</p>
+    {% endif %}
   </section>
   {% elif has_dashboard %}
   <div class="dashboard-grid">
@@ -179,7 +187,7 @@
           {% for day in progress.forecast %}
           <li class="forecast-day{% if day.today %} forecast-today{% endif %}">
             <span class="forecast-count tabular-nums">{{ day.count }}</span>
-            <span class="forecast-bar"><span class="forecast-fill" style="height: {{ day.height }}%"></span></span>
+            <span class="forecast-bar"><span class="forecast-fill h-{% widthratio day.height 10 1 %}"></span></span>
             <time class="forecast-label" datetime="{{ day.day }}">{{ day.label }}</time>
           </li>
           {% endfor %}
@@ -211,7 +219,7 @@
         <h2 id="heat-title" class="sheet-label">Практика за 12 недель</h2>
         <ol class="heat" aria-describedby="heat-summary">
           {% for cell in progress.activity %}
-          <li class="heat-cell heat-{{ cell.level }}" title="{{ cell.day }}: {{ cell.count }}"></li>
+          <li class="heat-cell heat-{{ cell.level }}" title="{{ cell.day }}: {{ cell.count }}"><span class="sr-only">{{ cell.day }}: {{ cell.count }}</span></li>
           {% endfor %}
         </ol>
         <p id="heat-summary" class="meta tabular-nums">

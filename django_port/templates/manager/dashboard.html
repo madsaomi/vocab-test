@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Задолженность учеников — Stanford Vocabulary{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'staff.css' %}">
+<link rel="stylesheet" href="{% static 'manager.css' %}">
+<div class="page page-wide">
+  <header class="page-header">
+    <a href="{% url 'today' %}" class="back-link">← Кабинет</a>
+    <div class="page-header-row">
+      <h1 class="page-title">Задолженность учеников</h1>
+      {% if report %}
+      <p class="meta tabular-nums">На <time datetime="{{ report.today }}">{{ today_label }}</time> по Ташкенту.</p>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if invalid_period %}
+  <div role="alert" class="notice notice-bad">
+    <p>Проверьте даты периода.</p>
+  </div>
+  {% endif %}
+  {% if report_error %}
+  <div role="alert" class="notice notice-bad">
+    <p>{{ report_error }}</p>
+  </div>
+  {% endif %}
+
+  {% if report %}
+  <form method="get" action="{% url 'manager' %}" aria-label="Фильтры отчёта" class="staff-filters">
+    <div class="filter-field">
+      <label for="manager-from">Период с</label>
+      <input id="manager-from" name="from" type="date" value="{{ report.closed_from }}" aria-describedby="manager-period-hint" required>
+    </div>
+    <div class="filter-field">
+      <label for="manager-to">По</label>
+      <input id="manager-to" name="to" type="date" value="{{ report.closed_to }}" aria-describedby="manager-period-hint" required>
+    </div>
+    {% if students %}
+    <div class="filter-field">
+      <label for="manager-filter">Ученики</label>
+      <select id="manager-filter" name="filter">
+        {% for value, label in student_filters %}
+        <option value="{{ value }}"{% if mode == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-field">
+      <label for="manager-query">Поиск по имени</label>
+      <input id="manager-query" name="q" type="search" value="{{ query }}">
+    </div>
+    {% endif %}
+    <div class="staff-filters-actions">
+      <button type="submit" class="btn btn-primary btn-sm">Показать</button>
+    </div>
+  </form>
+  <p id="manager-period-hint" class="meta staff-filters-note">Период применяется к закрытым заданиям.</p>
+
+  <section class="staff-section" id="students" aria-label="Ученики">
+    {% if students %}
+    <dl class="staff-summary" aria-label="Сводка по задолженности">
+      <div class="staff-summary-item">
+        <dt>Учеников с долгами</dt>
+        <dd class="{% if debt_count %}tone-bad{% else %}tone-muted{% endif %}">{{ debt_count }} <span class="staff-summary-sub">из {{ students|length }}</span></dd>
+      </div>
+      <div class="staff-summary-item">
+        <dt>Просрочено заданий</dt>
+        <dd class="{% if total_overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ total_overdue }}</dd>
+      </div>
+      <div class="staff-summary-item">
+        <dt>Без Telegram</dt>
+        <dd class="{% if unlinked_count %}tone-near{% else %}tone-ok{% endif %}">{{ unlinked_count }}</dd>
+      </div>
+    </dl>
+
+    {% if visible_students %}
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Задолженность по ученикам">
+      <table class="staff-table">
+        <thead>
+          <tr>
+            <th scope="col">Ученик</th>
+            <th scope="col" class="col-num">Долги</th>
+            <th scope="col" class="col-num">В сроке</th>
+            <th scope="col" class="col-num">Долги по повторению</th>
+            <th scope="col">Telegram</th>
+            <th scope="col" class="col-action">Действия</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for learner in visible_students %}
+          <tr{% if learner.total_tasks %} class="staff-row-has-details"{% endif %}>
+            <td class="col-wrap">
+              <span class="term">{{ learner.name }}</span>
+              {% if learner.guardian %}
+              <span class="cell-sub">Родитель: {{ learner.guardian.name }}{% if learner.guardian.phone %} · {{ learner.guardian.phone }}{% endif %}</span>
+              {% endif %}
+            </td>
+            <td class="col-num">
+              <span class="{% if learner.overdue %}tone-bad status-text{% else %}tone-muted{% endif %}">{{ learner.overdue }}</span>
+            </td>
+            <td class="col-num tone-muted">{{ learner.pending }}</td>
+            <td class="col-num">
+              <span class="{% if learner.review_overdue %}tone-near status-text{% else %}tone-muted{% endif %}">{{ learner.review_overdue }}</span>
+            </td>
+            <td class="col-nowrap">
+              <span class="status-text {{ learner.telegram_tone }}">{{ learner.telegram_label }}</span>
+            </td>
+            <td class="col-action">
+              {% if not learner.telegram_linked %}
+              <a href="{{ learner.link_url }}" class="staff-link">Привязать</a>
+              {% else %}
+              <span class="tone-muted">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% if learner.total_tasks %}
+          <tr class="staff-details-row">
+            <td colspan="6">
+              <details class="staff-row-details"{% if learner.is_detailed %} open{% endif %}>
+                <summary class="tabular-nums">Задания ({{ learner.total_tasks }})</summary>
+                <div class="manager-tasks-grid">
+                  {% for heading, tasks, empty_message in learner.assignment_sections %}
+                  <div class="manager-tasks-col">
+                    <h3 class="manager-tasks-heading tabular-nums">{{ heading }} ({{ tasks|length }})</h3>
+                    {% if tasks %}
+                    <ul class="manager-task-list">
+                      {% for task in tasks %}
+                      <li class="manager-task-item">
+                        <div class="manager-task-head">
+                          <span class="term">{{ task.group_name }} · День {{ task.study_day }}</span>
+                          <span class="status-text {{ task.tone }}">{{ task.status_label }}</span>
+                        </div>
+                        <div class="manager-task-meta tabular-nums">
+                          <span><time datetime="{{ task.date }}">{{ task.date_label }}</time></span>
+                          <span>Дедлайн: <time datetime="{{ task.deadline_at }}">{{ task.deadline_label }}</time></span>
+                          {% if task.completed_at %}
+                          <span>Закрыто: <time datetime="{{ task.completed_at }}">{{ task.completed_label }}</time></span>
+                          {% endif %}
+                          {% if task.score %}
+                          <span>Последний результат: {{ task.score }}</span>
+                          {% endif %}
+                          {% if not task.completed_at %}
+                            {% if task.assessment_state == "in_progress" %}
+                            <span>Проверка в процессе</span>
+                            {% elif task.assessment_state == "not_started" %}
+                            <span>Проверка ещё не началась</span>
+                            {% endif %}
+                          {% endif %}
+                        </div>
+                      </li>
+                      {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="meta">{{ empty_message }}</p>
+                    {% endif %}
+                  </div>
+                  {% endfor %}
+                </div>
+              </details>
+            </td>
+          </tr>
+          {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <section class="sheet empty-state">
+      <p>По выбранному фильтру учеников нет.</p>
+      {% if mode != "all" or query %}
+      <div class="actions">
+        <a href="{% url 'manager' %}?from={{ report.closed_from }}&amp;to={{ report.closed_to }}" class="btn btn-secondary btn-sm">Сбросить фильтры</a>
+      </div>
+      {% endif %}
+    </section>
+    {% endif %}
+    {% else %}
+    <section class="sheet empty-state">
+      <p>Закреплённых учеников пока нет.</p>
+    </section>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if report or guardian_code or guardian_error %}
+  <section class="staff-section" id="guardian-link" aria-labelledby="guardian-heading">
+    <h2 id="guardian-heading" class="sheet-title">Привязка родителей в Telegram</h2>
+    {% if guardian_error %}
+    <div class="notice notice-bad" role="alert">
+      <p>{{ guardian_error }}</p>
+    </div>
+    {% endif %}
+    {% if guardian_code %}
+    <div class="notice notice-ok manager-code" role="status">
+      <p>Одноразовый код создан. Действует до <time datetime="{{ guardian_expires_at }}">{{ guardian_expires_label }}</time>.</p>
+      <label class="field-group">
+        <span class="field-label">Сообщение для родителя</span>
+        <textarea class="text-input" rows="5" readonly>Здравствуйте! Это учебный центр Stanford.
+Чтобы получать уведомления о заданиях ребёнка в Telegram, откройте наш бот и отправьте ему команду:
+/start {{ guardian_code }}
+Код действует 72 часа с момента создания.</textarea>
+      </label>
+    </div>
+    {% endif %}
+
+    {% if report %}
+      {% if report.unlinked_students %}
+      <p class="staff-flag">Без привязанного Telegram: {% for learner in report.unlinked_students %}{{ learner.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+      {% elif students %}
+      <p class="tone-ok status-text">У всех закреплённых учеников привязан родитель в Telegram.</p>
+      {% endif %}
+
+      {% if guardians %}
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Статусы привязки родителей">
+        <table class="staff-table">
+          <thead>
+            <tr>
+              <th scope="col">Ученик</th>
+              <th scope="col">Родитель</th>
+              <th scope="col">Telegram</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for guardian in guardians %}
+            <tr>
+              <td><span class="term">{{ guardian.student_name }}</span></td>
+              <td>
+                {{ guardian.name }}
+                {% if guardian.phone %}<span class="cell-sub tabular-nums">{{ guardian.phone }}</span>{% endif %}
+              </td>
+              <td class="col-nowrap"><span class="status-text {{ guardian.tone }}">{{ guardian.status_label }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+
+      {% if students %}
+      <form class="staff-filters" method="post" action="{% url 'manager_guardian_link' %}" aria-label="Создать код привязки родителя">
+        {% csrf_token %}
+        <div class="filter-field">
+          <label for="guardian-student">Ученик</label>
+          <select id="guardian-student" name="student_id" required>
+            {% for learner in students %}
+            <option value="{{ learner.id }}"{% if learner.id == selected_student_id %} selected{% endif %}>{{ learner.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% if linked_guardians %}
+        <div class="filter-field">
+          <label for="guardian-existing">Существующий родитель</label>
+          <select id="guardian-existing" name="existing_guardian">
+            <option value="">Новый родитель</option>
+            {% for guardian in linked_guardians %}
+            <option value="{{ guardian.guardian_id }}">{{ guardian.name }}{% if guardian.phone %} ({{ guardian.phone }}){% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        <div class="filter-field">
+          <label for="guardian-name">Имя нового родителя</label>
+          <input id="guardian-name" name="guardian_name" maxlength="120"{% if not linked_guardians %} required{% endif %}>
+        </div>
+        <div class="filter-field">
+          <label for="guardian-phone">Телефон нового родителя (необязательно)</label>
+          <input id="guardian-phone" name="guardian_phone" type="tel" maxlength="40">
+        </div>
+        <div class="staff-filters-actions">
+          <button class="btn btn-secondary btn-sm" type="submit">Создать код привязки</button>
+        </div>
+      </form>
+      {% endif %}
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if report %}
+  <section class="staff-section" aria-labelledby="notification-heading">
+    <h2 id="notification-heading" class="sheet-title">История уведомлений родителям</h2>
+    {% if notifications %}
+    <div class="table-wrap" tabindex="0" role="region" aria-label="История уведомлений родителям">
+      <table class="staff-table">
+        <thead>
+          <tr>
+            <th scope="col">Родитель</th>
+            <th scope="col" class="col-num">Отчёт за</th>
+            <th scope="col" class="col-num">Попыток</th>
+            <th scope="col" class="col-num">Отправлено</th>
+            <th scope="col">Статус</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in notifications %}
+          <tr>
+            <td>
+              <span class="term">{{ item.guardian_name }}</span>
+              {% if item.guardian_phone %}<span class="cell-sub tabular-nums">{{ item.guardian_phone }}</span>{% endif %}
+            </td>
+            <td class="col-num"><time datetime="{{ item.report_date }}">{{ item.date_label }}</time></td>
+            <td class="col-num">{{ item.attempt_count }}</td>
+            <td class="col-num">{% if item.sent_at %}<time datetime="{{ item.sent_at }}">{{ item.sent_label }}</time>{% else %}<span class="tone-muted">—</span>{% endif %}</td>
+            <td>
+              <span class="status-text {{ item.tone }}">{{ item.status_label }}</span>
+              {% if item.last_error %}<span class="cell-sub tone-bad">Ошибка: {{ item.last_error }}</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="meta">Уведомления родителям ещё не формировались.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

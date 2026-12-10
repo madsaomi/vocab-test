@@ -26,6 +26,15 @@
       {% endif %}
     </div>
   </header>
+  {% if staff_nav %}
+  <nav class="staff-nav" aria-label="Разделы">
+    <div class="staff-nav-inner">
+      {% for item in staff_nav %}
+      <a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>
+      {% endfor %}
+    </div>
+  </nav>
+  {% endif %}
 
   <main id="main-content" tabindex="-1" class="site-main">
     {% block content %}{% endblock %}

@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Устные проверки{% if info %} — {{ info.student_name }}{% endif %} — Stanford Vocabulary{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'staff.css' %}">
+<div class="page page-wide">
+  <header class="page-header">
+    <a href="{{ student_url }}" class="back-link">← Карточка ученика</a>
+    <div class="page-header-row">
+      <div class="page-header">
+        {% if info %}
+        <p class="meta">{{ info.student_name }} · {{ info.group_name }}</p>
+        {% endif %}
+        <h1 class="page-title">Устные проверки</h1>
+      </div>
+      {% if info %}
+        {% if draft %}
+          {% if show_continue_draft %}
+          <a href="{{ oral_url }}?check={{ draft.id }}" class="btn {% if check and not check_finished %}btn-secondary{% else %}btn-primary{% endif %} btn-sm">Продолжить проверку</a>
+          {% endif %}
+        {% else %}
+        <form method="post" action="{{ oral_url }}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="start">
+          <button type="submit" class="btn {% if check and not check_finished %}btn-secondary{% else %}btn-primary{% endif %} btn-sm">Сформировать набор слов</button>
+        </form>
+        {% endif %}
+      {% endif %}
+    </div>
+  </header>
+
+  {% if rate_limited %}
+  <div role="alert" class="notice notice-bad">
+    <p>{{ rate_limited_message }}</p>
+  </div>
+  {% endif %}
+
+  {% if status_notice == "empty" %}
+  <div role="status" class="notice">
+    <p>У ученика пока нет назначенных слов в этой группе.</p>
+  </div>
+  {% elif status_notice == "invalid" %}
+  <div role="alert" class="notice notice-bad">
+    <p>Проверьте, что отмечено каждое слово и комментарии не длиннее 300 символов.</p>
+  </div>
+  {% elif status_notice == "saved" %}
+  <div role="status" class="notice notice-ok">
+    <p>Результаты устной проверки сохранены.</p>
+  </div>
+  {% endif %}
+
+  {% if check and not check_finished %}
+  <section class="staff-section" aria-labelledby="oral-active-title">
+    <div class="staff-section-head">
+      <h2 id="oral-active-title" class="sheet-title">Проверка ученика</h2>
+      <p class="meta">Назовите ученику русский перевод и отметьте результат по каждому слову.</p>
+    </div>
+    {% if check_short_set %}
+    <div role="status" class="notice">
+      <p>В наборе {{ check_total }} из рекомендованных 10–15 слов — у ученика пока недостаточно назначенных слов в этой группе.</p>
+    </div>
+    {% endif %}
+    <form method="post" action="{{ oral_url }}" class="sheet">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="finish">
+      <input type="hidden" name="check_id" value="{{ check.id }}">
+
+      {% for item in check_items %}
+      <fieldset class="oral-item">
+        <legend>{{ item.prompt }} — <strong lang="en" class="term">{{ item.expected }}</strong></legend>
+        <div class="oral-fields">
+          <div class="oral-field">
+            <label for="result-{{ item.position }}">Результат</label>
+            <select id="result-{{ item.position }}" name="result-{{ item.position }}" required>
+              <option value="" disabled selected>Выберите результат</option>
+              {% for value, label in result_choices %}
+              <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="oral-field">
+            <label for="pronunciation-{{ item.position }}">Произношение</label>
+            <select id="pronunciation-{{ item.position }}" name="pronunciation-{{ item.position }}">
+              {% for value, label in pronunciation_choices %}
+              <option value="{{ value }}"{% if value == "not_checked" %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="oral-field">
+            <label for="spelling-{{ item.position }}">Орфография</label>
+            <select id="spelling-{{ item.position }}" name="spelling-{{ item.position }}">
+              {% for value, label in spelling_choices %}
+              <option value="{{ value }}"{% if value == "not_checked" %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="oral-field">
+            <label for="note-{{ item.position }}">Комментарий</label>
+            <textarea id="note-{{ item.position }}" name="note-{{ item.position }}" rows="2" maxlength="300"></textarea>
+          </div>
+        </div>
+      </fieldset>
+      {% endfor %}
+
+      <div class="oral-actions">
+        <button type="submit" class="btn btn-primary">Сохранить результаты</button>
+      </div>
+    </form>
+  </section>
+  {% elif check and check_finished %}
+  <section class="staff-section" aria-labelledby="oral-result-title">
+    <div class="staff-section-head">
+      <h2 id="oral-result-title" class="sheet-title">Результат проверки</h2>
+      <p class="meta tabular-nums">{{ check_correct }} из {{ check_total }} верно</p>
+    </div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Результаты устной проверки">
+      <table class="staff-table">
+        <thead>
+          <tr>
+            <th scope="col">Слово</th>
+            <th scope="col">Результат</th>
+            <th scope="col">Произношение</th>
+            <th scope="col">Орфография</th>
+            <th scope="col">Комментарий</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in check_items %}
+          <tr>
+            <td class="col-wrap">
+              {{ item.prompt }} — <span lang="en" class="term">{{ item.expected }}</span>
+            </td>
+            <td>
+              {% if item.result_label %}
+              <span class="status-text tone-{{ item.result_tone }}">{{ item.result_label }}</span>
+              {% else %}
+              <span class="tone-muted">—</span>
+              {% endif %}
+            </td>
+            <td>{{ item.pronunciation_label|default:"—" }}</td>
+            <td>{{ item.spelling_label|default:"—" }}</td>
+            <td class="oral-note">{{ item.note|default:"—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if info %}
+  <section class="staff-section" aria-labelledby="oral-history-title">
+    <h2 id="oral-history-title" class="sheet-title">История</h2>
+    {% if checks %}
+    <div class="table-wrap" tabindex="0" role="region" aria-label="История устных проверок">
+      <table class="staff-table">
+        <thead>
+          <tr>
+            <th scope="col">Проверка</th>
+            <th scope="col" class="col-num">Итог</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entry in checks %}
+          <tr>
+            <td>
+              <a href="{{ entry.url }}" class="staff-link tabular-nums"{% if entry.is_current %} aria-current="page"{% endif %}>
+                <time datetime="{{ entry.timestamp_iso }}">{{ entry.timestamp_label }}</time>
+              </a>
+            </td>
+            <td class="col-num">
+              <span class="status-text {% if entry.finished %}tone-ok{% else %}tone-muted{% endif %}">{{ entry.status_text }}</span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="meta">Проверок пока нет.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

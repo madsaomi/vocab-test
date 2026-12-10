@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Настройки повторения — Stanford Vocabulary{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'staff.css' %}">
+<div class="page page-wide">
+  <header class="page-header">
+    <a href="{% url 'today' %}" class="back-link">← Кабинет</a>
+    <div>
+      <p class="meta">Администрирование</p>
+      <h1 class="page-title">Настройки повторения</h1>
+      <p class="meta">Глобальные интервалы интервального повторения и сопоставление уровней курса со шкалой CEFR.</p>
+    </div>
+  </header>
+
+  {% if rate_limited %}
+  <div role="alert" class="notice notice-bad"><p>{{ rate_limited_message }}</p></div>
+  {% elif status_message %}
+  <div role="status" class="notice{% if status == 'saved' or status == 'mapping_saved' %} notice-ok{% else %} notice-bad{% endif %}"><p>{{ status_message }}</p></div>
+  {% endif %}
+
+  {% if not rate_limited %}
+  <dl class="stat-grid" aria-label="Текущая лестница интервалов">
+    {% for step in ladder %}
+    <div class="stat-cell">
+      <dt>{{ step.step }}</dt>
+      <dd class="tabular-nums">{{ step.value }}</dd>
+      <p class="meta">{{ step.hint }}</p>
+    </div>
+    {% endfor %}
+  </dl>
+
+  <section class="staff-section" aria-labelledby="intervals-heading">
+    <h2 id="intervals-heading" class="sheet-title">Интервалы и сессии</h2>
+    <form method="post" class="sheet">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="settings">
+      {% for field in review_fields %}
+      <div class="field-group">
+        <label class="field-label" for="review-{{ field.name }}">{{ field.label }}</label>
+        <input class="text-input" id="review-{{ field.name }}" type="number" name="{{ field.name }}" min="{{ field.min }}" max="{{ field.max }}" step="1" required value="{{ field.value }}">
+        {% if field.error %}<p class="field-error">{{ field.error }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="actions">
+        <button type="submit" class="btn btn-primary">Сохранить настройки</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="staff-section" aria-labelledby="mapping-heading">
+    <h2 id="mapping-heading" class="sheet-title">Соответствие уровней CEFR</h2>
+    <p class="meta">Слова A1–B1 переходят в «Выучено» после месячной проверки. Если у слова нет CEFR, уровень берётся из столбца Level по этому списку. Пока соответствие не задано, такие слова повторяются каждые 60 дней. CEFR, указанный у слова, важнее списка. Чтобы удалить строку, оставьте CEFR пустым.</p>
+    {% if mapping_error %}
+    <div role="alert" class="notice notice-bad"><p>{{ mapping_error }}</p></div>
+    {% endif %}
+    <form method="post" class="sheet">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="mapping">
+      {% for row in mapping_rows %}
+      <div class="field-group">
+        <div class="staff-filters">
+          <div class="filter-field">
+            <label for="mapping-level-{{ forloop.counter }}">Уровень курса</label>
+            <input class="text-input" id="mapping-level-{{ forloop.counter }}" name="level" maxlength="60" value="{{ row.level }}">
+          </div>
+          <div class="filter-field">
+            <label for="mapping-cefr-{{ forloop.counter }}">CEFR</label>
+            <select class="text-input" id="mapping-cefr-{{ forloop.counter }}" name="cefr">
+              <option value="">Не задан</option>
+              {% for cefr in cefr_levels %}
+              <option value="{{ cefr }}"{% if row.cefr == cefr %} selected{% endif %}>{{ cefr }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+      <div class="actions">
+        <button type="submit" class="btn btn-secondary">Сохранить соответствие</button>
+      </div>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
