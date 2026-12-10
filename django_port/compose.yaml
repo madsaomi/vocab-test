@@ -27,6 +27,7 @@ services:
       - ../supabase/migrations:/legacy/migrations:ro
       - ../tests:/legacy/tests:ro
       - ../supabase/seed.sql:/legacy/seed.sql:ro
+      - ../openapi:/legacy/openapi:ro
     command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py sync_app_secrets && uvicorn student_port.asgi:application --host 0.0.0.0 --port 8000"]
     depends_on:
       db:
@@ -45,6 +46,9 @@ services:
       # PRONUNCIATION_PROVIDER=vosk, VOSK_SERVICE_URL and VOSK_SERVICE_TOKEN (32+ chars).
       PRONUNCIATION_PROVIDER: mock
       PRONUNCIATION_SIGNING_SECRET: insecure-local-pronunciation-signing-only
+      # Telegram (stage 6): nothing is sent unless TELEGRAM_NOTIFICATIONS_ENABLED is exactly "true".
+      # Set TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET and CRON_SECRET for a real bot.
+      TELEGRAM_NOTIFICATIONS_ENABLED: "false"
     ports:
       - "127.0.0.1:8010:8000"
 volumes:

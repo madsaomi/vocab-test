@@ -90,6 +90,12 @@ PRONUNCIATION_MIN_CONFIDENCE = os.environ.get("PRONUNCIATION_MIN_CONFIDENCE", "0
 VOSK_SERVICE_URL = os.environ.get("VOSK_SERVICE_URL", "")
 VOSK_SERVICE_TOKEN = os.environ.get("VOSK_SERVICE_TOKEN", "")
 
+# Telegram (stage 6). TELEGRAM_NOTIFICATIONS_ENABLED must be exactly "true" to send anything.
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")
+TELEGRAM_NOTIFICATIONS_ENABLED = os.environ.get("TELEGRAM_NOTIFICATIONS_ENABLED", "")
+CRON_SECRET = os.environ.get("CRON_SECRET", "")
+
 # Outside local development, refuse dev-only pronunciation settings: the mock provider marks any
 # recording correct, and a known signing key lets anyone forge signed results (stage 5 review).
 if not DEBUG:
@@ -101,3 +107,6 @@ if not DEBUG:
         len(PRONUNCIATION_SIGNING_SECRET) < 32 or "insecure" in PRONUNCIATION_SIGNING_SECRET
     ):
         raise ImproperlyConfigured("Set a random PRONUNCIATION_SIGNING_SECRET of 32+ characters")
+
+# API v1 contract, mounted read-only from the repository's openapi/ folder (compose.yaml).
+OPENAPI_PATH = os.environ.get("OPENAPI_PATH", "/legacy/openapi/v1.json")

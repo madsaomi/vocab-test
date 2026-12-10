@@ -40,6 +40,13 @@ docker compose up -d --build web                                     # код к
 Ключ подписи `PRONUNCIATION_SIGNING_SECRET` (32+ символа, случайный) при старте копируется в
 `private.app_secrets` командой `sync_app_secrets`; без DEBUG тестовые ключ и mock не запустятся.
 
+## API v1 и Telegram
+
+API v1 — пути из `../openapi/v1.json` (документ: `/api/v1/openapi.json`), вход — сессия сайта.
+Telegram: вебхук `/api/telegram/webhook`, сводка — `python manage.py send_telegram_digest` по cron в
+10:00 Asia/Tashkent (или GET `/api/internal/telegram-digest` с `Authorization: Bearer $CRON_SECRET`).
+Ничего не отправляется, пока `TELEGRAM_NOTIFICATIONS_ENABLED` не равно `true`.
+
 ## Чистая база
 
 ```sh

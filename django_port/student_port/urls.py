@@ -12,6 +12,8 @@ urlpatterns = [
     path("sw.js", views.service_worker, name="service_worker"),
     path("manifest.webmanifest", views.web_manifest, name="web_manifest"),
     path("api/", include("student_port.api_urls")),
+    path("api/", include("student_port.telegram_urls")),
+    path("api/", include("student_port.api_v1_urls")),
     path("teacher/", teacher_views.groups, name="teacher_groups"),
     path("teacher/groups/<uuid:group_id>/", teacher_views.group, name="teacher_group"),
     path("teacher/groups/<uuid:group_id>/students/<uuid:student_id>/", teacher_views.student, name="teacher_student"),
