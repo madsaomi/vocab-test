@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} — Stanford Vocabulary{% endblock %}
+{% block body_class %}{% if state %}has-dock{% endif %}{% endblock %}
+{% block content %}
+<div class="page page-narrow">
+  {% if rate_limited %}
+  <div role="alert" class="notice notice-bad">
+    <p>{{ rate_limited_message }}</p>
+  </div>
+  {% endif %}
+
+  {% if state %}
+    {% if phase == "result" %}
+    <div class="check-top">
+      <a href="{{ close_url }}" class="icon-close" aria-label="Выйти в кабинет">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </a>
+    </div>
+
+    <section class="sheet">
+      <p class="big-count tabular-nums">{{ result_correct }} из {{ state.total }}</p>
+      <h1 class="result-title {% if state.passed %}tone-ok{% else %}tone-near{% endif %}">
+        {% if state.passed %}Задание выполнено{% else %}Порог не набран — задание остаётся открытым{% endif %}
+      </h1>
+      {% if state.passed %}
+      <p class="meta">Слова переходят в интервальное повторение.</p>
+      {% else %}
+      <p class="meta tabular-nums">Для выполнения нужно {{ state.required }} из {{ state.total }}.</p>
+      {% endif %}
+
+      <dl class="stat-grid">
+        <div class="stat-cell">
+          <dt>Первая проверка</dt>
+          <dd class="tabular-nums">{{ state.first_correct }} из {{ state.total }}</dd>
+        </div>
+        {% if state.attempts > 1 %}
+        <div class="stat-cell">
+          <dt>Последняя проверка</dt>
+          <dd class="tabular-nums">{{ state.correct }} из {{ state.total }}</dd>
+        </div>
+        {% endif %}
+        <div class="stat-cell">
+          <dt>Всего проверок</dt>
+          <dd class="tabular-nums">{{ state.attempts }}</dd>
+        </div>
+      </dl>
+
+      {% if state.pause %}
+      <div role="status" class="notice notice-near">
+        <p><strong>Перерыв после двух попыток</strong></p>
+        <p>Вы прошли два раунда разбора и повторной проверки. Сделайте перерыв — задание остаётся открытым, и продолжить можно в любой момент: по кнопке ниже или позже из кабинета.</p>
+      </div>
+      {% endif %}
+
+      {% if state.passed %}
+      {% include "partials/missed_words.html" with words=state.missed %}
+      {% endif %}
+    </section>
+
+    <div class="check-dock">
+      {% if not state.passed and has_next_round %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="round_number" value="{{ round_number }}">
+        <input type="hidden" name="question" value="0">
+        {% if state.pause %}
+        <button type="submit" name="step" value="resume_after_break" class="btn btn-primary btn-full">Продолжить после перерыва</button>
+        {% else %}
+        <button type="submit" name="step" value="start_correction" class="btn btn-primary btn-full">Разобрать ошибки</button>
+        {% endif %}
+      </form>
+      <a href="{% url 'today' %}" class="btn btn-secondary btn-full">Вернуться позже</a>
+      {% elif state.passed %}
+      <a href="{% url 'today' %}" class="btn btn-primary btn-full">Вернуться в кабинет</a>
+      <a href="{% url 'study' assignment_id %}" class="btn btn-secondary btn-full">Открыть слова</a>
+      {% else %}
+      <a href="{% url 'today' %}" class="btn btn-primary btn-full">Вернуться в кабинет</a>
+      {% endif %}
+    </div>
+
+    {% elif phase == "retake_ready" %}
+    <div class="check-top">
+      <a href="{{ close_url }}" class="icon-close" aria-label="Выйти в кабинет">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </a>
+    </div>
+
+    <section class="sheet">
+      <h1 class="page-title">Повторная проверка</h1>
+      <p class="meta">Вспомните все слова задания по русским переводам.</p>
+    </section>
+
+    <div class="check-dock">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="round_number" value="{{ round_number }}">
+        <input type="hidden" name="question" value="0">
+        <button type="submit" name="step" value="start_retake" class="btn btn-primary btn-full" autofocus>Начать повторную проверку</button>
+      </form>
+      <a href="{% url 'today' %}" class="btn btn-secondary btn-full">Вернуться позже</a>
+    </div>
+
+    {% elif phase == "correction_question" or phase == "correction_feedback" or phase == "question" or phase == "pronunciation" or phase == "feedback" %}
+    {% include "partials/question_header.html" %}
+
+    {% if phase == "correction_question" or phase == "question" %}
+    {% include "partials/written_question.html" %}
+    {% elif phase == "pronunciation" %}
+    {% include "partials/pronunciation_step.html" %}
+    {% elif phase == "correction_feedback" or phase == "feedback" %}
+    {% include "partials/answer_feedback.html" %}
+    {% endif %}
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

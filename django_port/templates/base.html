@@ -17,7 +17,7 @@
       </a>
       {% if student %}
       <div class="header-user">
-        <span class="header-user-name">{{ display_name|default:student.username }}</span>
+        <a href="{% url 'password' %}" class="header-user-name" title="Сменить пароль">{{ display_name|default:student.username }}</a>
         <form method="post" action="{% url 'logout' %}">
           {% csrf_token %}
           <button type="submit" class="btn-ghost">Выйти</button>

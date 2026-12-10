@@ -1,0 +1,37 @@
+<form method="post" class="stack">
+  {% csrf_token %}
+  {% if include_round %}
+  <input type="hidden" name="round_number" value="{{ round_number }}">
+  {% endif %}
+  <input type="hidden" name="question" value="{{ state.question }}">
+
+  <section class="sheet">
+    <div class="prompt-block">
+      <label for="answer" class="prompt-hint">Напишите по-английски</label>
+      <h1 class="prompt-word">{{ state.prompt }}</h1>
+      {% if state.context %}
+      <p class="prompt-context">{{ state.context }}</p>
+      {% endif %}
+    </div>
+    <input
+      id="answer"
+      name="answer"
+      type="text"
+      class="answer-input"
+      lang="en"
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      maxlength="250"
+      required
+      autofocus
+    >
+    <p class="enter-hint">Enter — ответить</p>
+  </section>
+
+  {# Первая submit-кнопка в DOM — «Ответить», чтобы Enter никогда не отправлял «Не знаю». #}
+  <div class="check-dock">
+    <button type="submit" name="step" value="{{ write_step|default:'write' }}" class="btn btn-primary btn-full">Ответить</button>
+    <button type="submit" name="step" value="{{ skip_step|default:'skip' }}" formnovalidate class="btn btn-secondary btn-full">Не знаю</button>
+  </div>
+</form>

@@ -1,0 +1,13 @@
+{% if words %}
+<div class="stack">
+  <h2 class="sheet-label">Слова для разбора</h2>
+  <ul class="ruled-list">
+    {% for word in words %}
+    <li class="missed-row">
+      <span>{{ word.prompt }}</span>
+      <span lang="en" class="missed-expected">{{ word.expected }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}

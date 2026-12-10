@@ -23,7 +23,7 @@ class StateConflict(Exception):
     pass
 
 
-async def rpc(request, name: str, **params) -> Any:
+async def rpc(request, name: str, /, **params) -> Any:
     user = await request.auser()
     session_id = await request.session.aget("auth_session_id")
     if not user.is_authenticated or session_id is None:
@@ -31,7 +31,8 @@ async def rpc(request, name: str, **params) -> Any:
     return await sync_to_async(rpc_sync)(user.id, session_id, name, **params)
 
 
-def rpc_sync(user_id, session_id, name: str, **params) -> Any:
+def rpc_sync(user_id, session_id, name: str, /, **params) -> Any:
+    # Positional-only: SQL parameters such as session_id must not collide with these.
     if not _IDENTIFIER.fullmatch(name):
         raise ValueError("Invalid RPC function name")
 

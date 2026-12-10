@@ -1,0 +1,15 @@
+<div class="check-top">
+  <a href="{{ close_url }}" class="icon-close" aria-label="Выйти в кабинет">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <line x1="18" y1="6" x2="6" y2="18"/>
+      <line x1="6" y1="6" x2="18" y2="18"/>
+    </svg>
+  </a>
+  {% if progress %}
+  <span class="check-counter tabular-nums">{% if counter_prefix %}{{ counter_prefix }} · {% endif %}{{ progress.question }} из {{ progress.total }}</span>
+  {% endif %}
+</div>
+
+{% if progress %}
+<progress class="progress-bar" aria-label="{{ progress_label|default:'Ход проверки' }}" value="{{ progress.done }}" max="{{ progress.total }}"></progress>
+{% endif %}

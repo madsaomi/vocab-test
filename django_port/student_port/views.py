@@ -1,4 +1,5 @@
 from datetime import date, datetime
+import difflib
 import math
 from zoneinfo import ZoneInfo
 
@@ -18,6 +19,19 @@ RATE_LIMITED_NOTICE = "rate_limited"
 RATE_LIMITED_MESSAGE = "Слишком много запросов подряд. Подождите немного и попробуйте снова."
 
 ALLOWED_CHECK_STEPS = frozenset({"start", "write", "skip", "unavailable", "next"})
+ALLOWED_FOLLOWUP_STEPS = frozenset({
+    "start_correction",
+    "resume_after_break",
+    "correction_write",
+    "correction_skip",
+    "correction_next",
+    "start_retake",
+    "write",
+    "skip",
+    "unavailable",
+    "next",
+})
+ALLOWED_REVIEW_STEPS = frozenset({"write", "skip", "unavailable", "next"})
 
 FOLLOWUP_STATUS_LABELS = {
     "correction": "Идёт разбор ошибок",
@@ -43,8 +57,8 @@ INTERVAL_LABELS = {
 
 VERDICT_LABELS = {
     "correct": "Верно",
-    "spelling": "Засчитано с опечаткой",
-    "incorrect": "Ответ не засчитан",
+    "spelling": "Почти: одна буква",
+    "incorrect": "Неверно",
 }
 
 WEEKDAYS_RU = (
@@ -145,6 +159,77 @@ def _format_tashkent_dt(iso_ts: str | None) -> str | None:
     return f"{dt.day} {MONTHS_SHORT_RU[dt.month]} {dt.year} г., {dt:%H:%M}"
 
 
+def _format_tashkent_time(iso_ts: str | datetime | None) -> str | None:
+    if not iso_ts:
+        return None
+    try:
+        if isinstance(iso_ts, datetime):
+            dt = iso_ts
+        elif isinstance(iso_ts, str):
+            normalized = iso_ts[:-1] + "+00:00" if iso_ts.endswith("Z") else iso_ts
+            dt = datetime.fromisoformat(normalized)
+        else:
+            return None
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=TASHKENT_TZ)
+        else:
+            dt = dt.astimezone(TASHKENT_TZ)
+    except (TypeError, ValueError):
+        return None
+    if (dt.hour, dt.minute) == (0, 0):
+        # Deadlines are exclusive local midnights; "до 00:00" reads as the start of the day.
+        return "до конца дня"
+    return f"до {dt:%H:%M}"
+
+
+def _append_diff_part(parts: list[dict], text: str, changed: bool) -> None:
+    if not text:
+        return
+    if parts and parts[-1]["changed"] == changed:
+        parts[-1]["text"] += text
+    else:
+        parts.append({"text": text, "changed": changed})
+
+
+def _diff_spelling(answer: str | None, expected: str | None) -> dict:
+    raw_answer = (answer or "").strip()
+    raw_expected = (expected or "").strip()
+    if not raw_answer or not raw_expected:
+        return {
+            "answer": [{"text": raw_answer, "changed": False}] if raw_answer else [],
+            "expected": [{"text": raw_expected, "changed": False}] if raw_expected else [],
+        }
+
+    cmp_answer = raw_answer.lower()
+    cmp_expected = raw_expected.lower()
+    src_answer = raw_answer if len(cmp_answer) == len(raw_answer) else cmp_answer
+    src_expected = raw_expected if len(cmp_expected) == len(raw_expected) else cmp_expected
+
+    matcher = difflib.SequenceMatcher(None, cmp_answer, cmp_expected, autojunk=False)
+    answer_parts: list[dict] = []
+    expected_parts: list[dict] = []
+
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        changed = tag != "equal"
+        _append_diff_part(answer_parts, src_answer[i1:i2], changed)
+        _append_diff_part(expected_parts, src_expected[j1:j2], changed)
+
+    return {
+        "answer": answer_parts,
+        "expected": expected_parts,
+    }
+
+
+def _spelling_diff_for_state(phase: str | None, state: dict | None) -> dict | None:
+    if (
+        phase in ("feedback", "correction_feedback")
+        and isinstance(state, dict)
+        and state.get("verdict") == "spelling"
+    ):
+        return _diff_spelling(state.get("answer"), state.get("expected"))
+    return None
+
+
 def _format_duration(minutes: int | None) -> str | None:
     if not minutes or minutes <= 0:
         return None
@@ -199,10 +284,17 @@ def _decorate_assignment(item: dict) -> dict:
             "label": "Начать проверку",
         }
 
+    short_date = _format_short_date(item.get("date", ""))
+    deadline_at = item.get("deadline") or item.get("deadline_at")
+    deadline_time = _format_tashkent_time(deadline_at)
+
     return {
         "id": assignment_id,
         "date": item.get("date", ""),
-        "short_date": _format_short_date(item.get("date", "")),
+        "short_date": short_date,
+        "deadline_at": deadline_at,
+        "deadline_time": deadline_time,
+        "deadline_label": deadline_time or short_date,
         "day": item.get("day"),
         "group": item.get("group", ""),
         "word_count": word_total,
@@ -268,6 +360,52 @@ def _decorate_review(data: dict | None) -> dict | None:
     }
 
 
+WEEKDAYS_SHORT = ("пн", "вт", "ср", "чт", "пт", "сб", "вс")
+
+
+def _decorate_progress(data: dict | None) -> dict | None:
+    """Shape public.my_progress_overview() for the dashboard. Real data only (DESIGN.md)."""
+    if not isinstance(data, dict):
+        return None
+    stages = [s for s in data.get("stages") or [] if isinstance(s, dict)]
+    mastered = int(data.get("mastered") or 0)
+    forecast_raw = [f for f in data.get("forecast") or [] if isinstance(f, dict)]
+    peak = max([int(f.get("count") or 0) for f in forecast_raw] + [0])
+    forecast = []
+    for index, item in enumerate(forecast_raw):
+        count = int(item.get("count") or 0)
+        try:
+            weekday = WEEKDAYS_SHORT[date.fromisoformat(item["day"]).weekday()]
+        except (KeyError, ValueError):
+            weekday = ""
+        forecast.append({
+            "day": item.get("day"),
+            "label": "сегодня" if index == 0 else weekday,
+            "count": count,
+            "height": round(100 * count / peak) if peak else 0,
+            "today": index == 0,
+        })
+    activity_raw = [a for a in data.get("activity") or [] if isinstance(a, dict)]
+    active_peak = max([int(a.get("count") or 0) for a in activity_raw] + [0])
+    cells = []
+    for item in activity_raw:
+        count = int(item.get("count") or 0)
+        level = 0 if not count else min(3, 1 + (3 * count - 1) // max(active_peak, 1))
+        cells.append({"day": item.get("day"), "count": count, "level": level})
+    streak = int(data.get("streak") or 0)
+    has_words = mastered > 0 or any(int(s.get("count") or 0) for s in stages)
+    return {
+        "stages": [{"label": s.get("label"), "count": int(s.get("count") or 0)} for s in stages],
+        "mastered": mastered,
+        "has_words": has_words,
+        "forecast": forecast if peak else [],
+        "activity": cells if active_peak else [],
+        "active_days": sum(1 for c in cells if c["count"]),
+        "streak": streak,
+        "streak_label": f"{_plural_ru(streak, 'день', 'дня', 'дней')} подряд" if streak else "",
+    }
+
+
 def _build_progress(question: int, total: int) -> dict:
     done = max(0, question - 1)
     segments = None
@@ -323,6 +461,15 @@ async def today(request):
         except Http404:
             review_raw = None
 
+    progress_raw = None
+    if not not_student and not rate_limited:
+        try:
+            progress_raw = await rpc(request, "my_progress_overview")
+        except RateLimited:
+            rate_limited = True
+        except Http404:
+            progress_raw = None
+
     today_iso = (
         daily_raw.get("today")
         if isinstance(daily_raw, dict) and daily_raw.get("today")
@@ -359,6 +506,7 @@ async def today(request):
         "overdue": overdue,
         "overdue_count_label": _assignment_count(len(overdue)),
         "review": review_data,
+        "progress": _decorate_progress(progress_raw),
         "hero_mode": hero_mode,
     }
     return await sync_to_async(render)(request, "today.html", context)
@@ -485,6 +633,7 @@ async def check(request, assignment_id):
         if phase == "feedback" and isinstance(state, dict)
         else None
     )
+    spelling_diff = _spelling_diff_for_state(phase, state)
     result_ring = None
     if phase == "result" and isinstance(state, dict):
         result_ring = _build_result_ring(
@@ -493,6 +642,11 @@ async def check(request, assignment_id):
             int(state["required"]) if state.get("required") is not None else None,
             bool(state.get("passed")),
         )
+    is_last_question = (
+        isinstance(state, dict)
+        and state.get("question") is not None
+        and state.get("question") == state.get("total")
+    )
 
     context = {
         "student": user,
@@ -503,7 +657,16 @@ async def check(request, assignment_id):
         "state": state,
         "phase": phase,
         "progress": progress,
+        "close_url": reverse("today"),
+        "progress_label": "Ход проверки",
+        "include_round": False,
+        "write_step": "write",
+        "skip_step": "skip",
+        "show_verdict": True,
+        "next_step": "next",
+        "next_label": "Показать результат" if is_last_question else "Следующее слово",
         "verdict_label": VERDICT_LABELS.get(verdict, "") if verdict else "",
+        "spelling_diff": spelling_diff,
         "feedback_audio": feedback_audio,
         "result_ring": result_ring,
     }
@@ -511,24 +674,255 @@ async def check(request, assignment_id):
 
 
 @login_required
-@require_GET
+@require_http_methods(["GET", "POST"])
 async def followup(request, assignment_id):
     user = await request.auser()
-    return await sync_to_async(render)(request, "soon.html", {
+
+    if request.method == "POST":
+        step = request.POST.get("step", "")
+        if step not in ALLOWED_FOLLOWUP_STEPS:
+            return redirect("followup", assignment_id=assignment_id)
+
+        try:
+            round_number = int(request.POST.get("round_number", "0"))
+            question = int(request.POST.get("question", "0"))
+        except (TypeError, ValueError):
+            return redirect("followup", assignment_id=assignment_id)
+
+        if step == "skip":
+            rpc_step = "write"
+            written = ""
+        elif step == "correction_skip":
+            rpc_step = "correction_write"
+            written = ""
+        else:
+            rpc_step = step
+            written = request.POST.get("answer") if "answer" in request.POST else None
+
+        try:
+            await rpc(
+                request,
+                "advance_assignment_followup",
+                target=str(assignment_id),
+                round_number=round_number,
+                question=question,
+                step=rpc_step,
+                written=written,
+            )
+        except RateLimited:
+            return redirect(f"{reverse('followup', args=[assignment_id])}?notice={RATE_LIMITED_NOTICE}")
+        except StateConflict:
+            return redirect("followup", assignment_id=assignment_id)
+
+        return redirect("followup", assignment_id=assignment_id)
+
+    rate_limited = request.GET.get("notice") == RATE_LIMITED_NOTICE
+    state = None
+    try:
+        state = await rpc(request, "read_assignment_followup", target=str(assignment_id))
+    except StateConflict:
+        return redirect("check", assignment_id=assignment_id)
+    except RateLimited:
+        rate_limited = True
+
+    if not rate_limited and not state:
+        raise Http404("Assignment followup not found")
+
+    phase = state.get("phase") if isinstance(state, dict) else None
+    is_correction = phase in ("correction_question", "correction_feedback")
+    if phase == "result":
+        page_title = "Результат проверки"
+    elif is_correction:
+        page_title = "Разбор ошибок"
+    else:
+        page_title = "Повторная проверка"
+
+    if isinstance(state, dict):
+        if phase == "result":
+            round_number = int(state["next_round"]) if state.get("next_round") is not None else 0
+        else:
+            round_number = int(state.get("round") or 0)
+    else:
+        round_number = 0
+
+    progress = None
+    if isinstance(state, dict) and "question" in state and "total" in state:
+        progress = _build_progress(int(state["question"]), int(state["total"]))
+
+    verdict = state.get("verdict") if isinstance(state, dict) else None
+    feedback_audio = (
+        _safe_https_url(state.get("audio"))
+        if phase in ("feedback", "correction_feedback") and isinstance(state, dict)
+        else None
+    )
+    spelling_diff = _spelling_diff_for_state(phase, state)
+
+    is_last_question = (
+        isinstance(state, dict)
+        and state.get("question") is not None
+        and state.get("question") == state.get("total")
+    )
+    if phase == "correction_feedback":
+        next_step = "correction_next"
+        next_label = "Завершить разбор" if is_last_question else "Следующее слово"
+    else:
+        next_step = "next"
+        next_label = "Показать результат" if is_last_question else "Следующее слово"
+
+    result_correct = 0
+    has_next_round = False
+    if phase == "result" and isinstance(state, dict):
+        attempts = int(state.get("attempts") or 1)
+        result_correct = (
+            int(state.get("correct") or 0)
+            if attempts > 1
+            else int(state.get("first_correct") or 0)
+        )
+        has_next_round = state.get("next_round") is not None
+
+    context = {
         "student": user,
         "display_name": _display_name(user),
-        "page_title": "Разбор ошибок и повторная проверка",
-        "description": "Этот раздел переносится и скоро появится здесь. Текущий прогресс по заданию сохранён.",
-    })
+        "assignment_id": assignment_id,
+        "page_title": page_title,
+        "rate_limited": rate_limited,
+        "rate_limited_message": RATE_LIMITED_MESSAGE,
+        "state": state,
+        "phase": phase,
+        "round_number": round_number,
+        "include_round": True,
+        "progress": progress,
+        "close_url": reverse("today"),
+        "counter_prefix": "Разбор ошибок" if is_correction else "Повторная проверка",
+        "progress_label": "Ход разбора" if is_correction else "Ход повторной проверки",
+        "write_step": "correction_write" if phase == "correction_question" else "write",
+        "skip_step": "correction_skip" if phase == "correction_question" else "skip",
+        "show_verdict": phase == "feedback",
+        "next_step": next_step,
+        "next_label": next_label,
+        "verdict_label": VERDICT_LABELS.get(verdict, "") if verdict else "",
+        "spelling_diff": spelling_diff,
+        "feedback_audio": feedback_audio,
+        "result_correct": result_correct,
+        "has_next_round": has_next_round,
+    }
+    return await sync_to_async(render)(request, "followup.html", context)
 
 
 @login_required
-@require_GET
-async def review(request, session_id=None):
+@require_http_methods(["GET", "POST"])
+async def review_start(request):
+    if request.method == "POST":
+        try:
+            session_id = await rpc(request, "start_review_session")
+        except RateLimited:
+            return redirect(f"{reverse('today')}?notice={RATE_LIMITED_NOTICE}")
+        except StateConflict:
+            return redirect(f"{reverse('today')}#review")
+
+        if session_id:
+            return redirect("review_session", session_id=session_id)
+        return redirect(f"{reverse('today')}#review")
+
+    try:
+        overview = await rpc(request, "review_overview")
+    except RateLimited:
+        return redirect(f"{reverse('today')}?notice={RATE_LIMITED_NOTICE}")
+    except Http404:
+        return redirect("today")
+
+    active_session_id = overview.get("active_session_id") if isinstance(overview, dict) else None
+    if active_session_id:
+        return redirect("review_session", session_id=active_session_id)
+    return redirect(f"{reverse('today')}#review")
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+async def review_session(request, session_id):
     user = await request.auser()
-    return await sync_to_async(render)(request, "soon.html", {
+
+    if request.method == "POST":
+        step = request.POST.get("step", "")
+        if step not in ALLOWED_REVIEW_STEPS:
+            return redirect("review_session", session_id=session_id)
+
+        try:
+            question = int(request.POST.get("question", "0"))
+        except (TypeError, ValueError):
+            return redirect("review_session", session_id=session_id)
+
+        rpc_step = "write" if step == "skip" else step
+        if step == "skip":
+            written = ""
+        elif "answer" in request.POST:
+            written = request.POST.get("answer")
+        else:
+            written = None
+
+        try:
+            await rpc(
+                request,
+                "advance_review_session",
+                target=str(session_id),
+                question=question,
+                step=rpc_step,
+                written=written,
+            )
+        except RateLimited:
+            return redirect(f"{reverse('review_session', args=[session_id])}?notice={RATE_LIMITED_NOTICE}")
+        except StateConflict:
+            return redirect("review_session", session_id=session_id)
+
+        return redirect("review_session", session_id=session_id)
+
+    rate_limited = request.GET.get("notice") == RATE_LIMITED_NOTICE
+    state = None
+    try:
+        state = await rpc(request, "read_review_session", target=str(session_id))
+    except RateLimited:
+        rate_limited = True
+
+    if not rate_limited and not state:
+        raise Http404("Review session not found")
+
+    phase = state.get("phase") if isinstance(state, dict) else None
+    progress = None
+    if isinstance(state, dict) and "question" in state and "total" in state:
+        progress = _build_progress(int(state["question"]), int(state["total"]))
+
+    verdict = state.get("verdict") if isinstance(state, dict) else None
+    feedback_audio = (
+        _safe_https_url(state.get("audio"))
+        if phase == "feedback" and isinstance(state, dict)
+        else None
+    )
+    spelling_diff = _spelling_diff_for_state(phase, state)
+    is_last_question = (
+        isinstance(state, dict)
+        and state.get("question") is not None
+        and state.get("question") == state.get("total")
+    )
+
+    context = {
         "student": user,
         "display_name": _display_name(user),
-        "page_title": "Интервальное повторение",
-        "description": "Раздел повторения переносится и скоро появится здесь. Ваша очередь и сроки повторения сохраняются.",
-    })
+        "session_id": session_id,
+        "rate_limited": rate_limited,
+        "rate_limited_message": RATE_LIMITED_MESSAGE,
+        "state": state,
+        "phase": phase,
+        "progress": progress,
+        "close_url": f"{reverse('today')}#review",
+        "progress_label": "Ход повторения",
+        "include_round": False,
+        "write_step": "write",
+        "skip_step": "skip",
+        "show_verdict": True,
+        "next_step": "next",
+        "next_label": "Показать результат" if is_last_question else "Следующее слово",
+        "verdict_label": VERDICT_LABELS.get(verdict, "") if verdict else "",
+        "spelling_diff": spelling_diff,
+        "feedback_audio": feedback_audio,
+    }
+    return await sync_to_async(render)(request, "review.html", context)

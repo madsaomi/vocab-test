@@ -1,0 +1,23 @@
+<section class="sheet">
+  <div class="prompt-block">
+    <p class="prompt-hint">Произношение</p>
+    <h1 class="prompt-word">{{ state.prompt }}</h1>
+    {% if state.context %}
+    <p class="prompt-context">{{ state.context }}</p>
+    {% endif %}
+  </div>
+  <p class="meta">Автоматическая оценка произношения пока недоступна.</p>
+</section>
+
+<div class="check-dock">
+  <form method="post">
+    {% csrf_token %}
+    {% if include_round %}
+    <input type="hidden" name="round_number" value="{{ round_number }}">
+    {% endif %}
+    <input type="hidden" name="question" value="{{ state.question }}">
+    <button type="submit" name="step" value="unavailable" class="btn btn-primary btn-full" autofocus>
+      Продолжить без оценки произношения
+    </button>
+  </form>
+</div>

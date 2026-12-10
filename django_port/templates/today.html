@@ -38,7 +38,7 @@
               <span class="meta {% if item.status_tone == 'warning' %}tone-near{% endif %}">{{ item.status_label }}</span>
             </div>
             <p class="big-count tabular-nums">{{ item.word_count_label }}</p>
-            <p class="meta tabular-nums">Срок сдачи: {{ item.short_date }}</p>
+            <p class="meta tabular-nums">Срок сдачи: {% if item.deadline_time %}<time datetime="{{ item.deadline_at }}">{{ item.deadline_time }}</time>{% else %}{{ item.short_date }}{% endif %}</p>
             <ol class="step-chain" aria-label="Этапы задания">
               <li class="{% if item.assessment_started or item.assessment_finished %}is-done{% else %}is-current{% endif %}">Изучить</li>
               <li class="{% if item.assessment_finished %}is-done{% elif item.assessment_started %}is-current{% endif %}">Проверить</li>
@@ -66,9 +66,14 @@
         </p>
         <p class="meta">Новых слов на сегодня нет — можно повторить уже пройденные.</p>
         <div class="actions">
-          <a href="{% url 'review' %}" class="btn btn-primary">
-            {% if review.active_session_id %}Продолжить повторение{% else %}Начать повторение{% endif %}
-          </a>
+          {% if review.active_session_id %}
+          <a href="{% url 'review_session' review.active_session_id %}" class="btn btn-primary">Продолжить повторение</a>
+          {% else %}
+          <form method="post" action="{% url 'review' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary">Начать повторение</button>
+          </form>
+          {% endif %}
         </div>
       </section>
 
@@ -156,27 +161,62 @@
           {% endif %}
         </p>
         {% if review.due_active and hero_mode != "review" %}
-        <a href="{% url 'review' %}" class="btn btn-secondary btn-full">
-          {% if review.active_session_id %}Продолжить повторение{% else %}Повторить{% endif %}
-        </a>
+          {% if review.active_session_id %}
+          <a href="{% url 'review_session' review.active_session_id %}" class="btn btn-secondary btn-full">Продолжить повторение</a>
+          {% else %}
+          <form method="post" action="{% url 'review' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-secondary btn-full">Начать повторение</button>
+          </form>
+          {% endif %}
         {% endif %}
       </section>
 
-      {% if review.has_any_results or review.mastered_count %}
+      {% if progress.forecast %}
+      <section aria-labelledby="forecast-title" class="sheet">
+        <h2 id="forecast-title" class="sheet-label">Прогноз повторений</h2>
+        <ol class="forecast">
+          {% for day in progress.forecast %}
+          <li class="forecast-day{% if day.today %} forecast-today{% endif %}">
+            <span class="forecast-count tabular-nums">{{ day.count }}</span>
+            <span class="forecast-bar"><span class="forecast-fill" style="height: {{ day.height }}%"></span></span>
+            <time class="forecast-label" datetime="{{ day.day }}">{{ day.label }}</time>
+          </li>
+          {% endfor %}
+        </ol>
+      </section>
+      {% endif %}
+
+      {% if progress.has_words %}
       <section aria-labelledby="ladder-title" class="sheet">
         <h2 id="ladder-title" class="sheet-label">Лестница интервалов</h2>
         <ol class="ladder">
-          {% for iv in review.intervals %}
+          {% for step in progress.stages %}
           <li class="ladder-step">
-            <span class="ladder-dur tabular-nums">{{ iv.duration_label|default:iv.label }}</span>
-            <span class="ladder-val tabular-nums">{% if iv.total %}{{ iv.correct }}/{{ iv.total }}{% else %}0{% endif %}</span>
+            <span class="ladder-dur tabular-nums">{{ step.label }}</span>
+            <span class="ladder-val tabular-nums">{{ step.count }}</span>
           </li>
           {% endfor %}
           <li class="ladder-step ladder-mastered">
             <span class="ladder-dur">Выучено</span>
-            <span class="ladder-val tabular-nums">{{ review.mastered_count }}</span>
+            <span class="ladder-val tabular-nums">{{ progress.mastered }}</span>
           </li>
         </ol>
+        <p class="meta">Число слов на каждой ступени. Верный ответ поднимает слово на ступень выше.</p>
+      </section>
+      {% endif %}
+
+      {% if progress.activity %}
+      <section aria-labelledby="heat-title" class="sheet">
+        <h2 id="heat-title" class="sheet-label">Практика за 12 недель</h2>
+        <ol class="heat" aria-describedby="heat-summary">
+          {% for cell in progress.activity %}
+          <li class="heat-cell heat-{{ cell.level }}" title="{{ cell.day }}: {{ cell.count }}"></li>
+          {% endfor %}
+        </ol>
+        <p id="heat-summary" class="meta tabular-nums">
+          {% if progress.streak_label %}{{ progress.streak_label }}. {% endif %}Дней с практикой: {{ progress.active_days }}.
+        </p>
       </section>
       {% endif %}
     </aside>

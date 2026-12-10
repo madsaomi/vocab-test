@@ -14,6 +14,11 @@ PG_CRON_GUARD = (
 )
 
 COMPAT_DIR = Path(settings.BASE_DIR) / "compat"
+# Project SQL lives in django_port/sql (functions, applied before the tests so they
+# exist when the tests run) and django_port/sql_tests (project test files, run after
+# the legacy tests/*.sql files).
+PROJECT_SQL_DIR = Path(settings.BASE_DIR) / "sql"
+PROJECT_SQL_TESTS_DIR = Path(settings.BASE_DIR) / "sql_tests"
 
 # Synthetic fixtures the SQL tests assume exist (mirrors supabase/seed.sql): the five
 # accounts and the DEV-ONLY pronunciation signing secret. Passwords are empty — the
@@ -73,8 +78,9 @@ def _first_line(exc: BaseException) -> str:
 
 class Command(BaseCommand):
     help = (
-        "Apply compat + legacy migrations to a throwaway database and run every "
-        "tests/*.sql file against it. Exits 1 if any test fails."
+        "Apply compat + legacy migrations + django_port/sql to a throwaway database "
+        "and run every tests/*.sql file followed by django_port/sql_tests/*.sql against "
+        "it. Exits 1 if any test fails."
     )
 
     def add_arguments(self, parser):
@@ -101,6 +107,8 @@ class Command(BaseCommand):
         compat_files = sorted(COMPAT_DIR.glob("*.sql"))
         legacy_files = sorted(legacy_dir.glob("*.sql"))
         test_files = sorted(tests_dir.glob("*.sql"))
+        project_sql_files = sorted(PROJECT_SQL_DIR.glob("*.sql"))
+        project_test_files = sorted(PROJECT_SQL_TESTS_DIR.glob("*.sql"))
         if not compat_files and not legacy_files:
             raise CommandError("No compat/*.sql or legacy migration files found.")
         if not test_files:
@@ -119,16 +127,21 @@ class Command(BaseCommand):
                         temp.execute(path.read_text(encoding="utf-8-sig"))
                     for path in legacy_files:
                         temp.execute(_prepare(path.read_text(encoding="utf-8-sig")))
+                    for path in project_sql_files:
+                        temp.execute(path.read_text(encoding="utf-8-sig"))
                     temp.execute(FIXTURES)
             except Exception:
                 self._drop(admin, temp_name)
                 raise
             self.stdout.write(
-                f"Applied {len(compat_files)} compat + {len(legacy_files)} migration files + fixtures"
+                f"Applied {len(compat_files)} compat + {len(legacy_files)} migration files"
+                f" + {len(project_sql_files)} project SQL files + fixtures"
             )
 
             failed = 0
+            total = 0
             for path in test_files:
+                total += 1
                 try:
                     with psycopg.connect(dbname=temp_name, autocommit=True, **base) as conn:
                         conn.execute(path.read_text(encoding="utf-8-sig"))
@@ -140,7 +153,20 @@ class Command(BaseCommand):
                 else:
                     self.stdout.write(f"PASS {path.name}")
 
-            self.stdout.write(f"{len(test_files) - failed} passed, {failed} failed")
+            for path in project_test_files:
+                total += 1
+                try:
+                    with psycopg.connect(dbname=temp_name, autocommit=True, **base) as conn:
+                        conn.execute(path.read_text(encoding="utf-8-sig"))
+                except Exception as exc:
+                    failed += 1
+                    self.stdout.write(
+                        self.style.ERROR(f"FAIL {path.name}: {_first_line(exc)}")
+                    )
+                else:
+                    self.stdout.write(f"PASS {path.name}")
+
+            self.stdout.write(f"{total - failed} passed, {failed} failed")
             if options["keep"]:
                 self.stdout.write(f"Kept temporary database: {temp_name}")
             else:

@@ -75,7 +75,7 @@ a { color: inherit; text-decoration: none; }
 .tone-bad { color: var(--bad); }
 
 .brand-main, .page-title, .sheet-title, .big-count, .side-count,
-.empty-title, .result-title, .ladder-val, .word-entry-term,
+.empty-title, .result-title, .ladder-val, .stat-cell dd, .word-entry-term,
 .prompt-word, .verdict-title {
   font-family: var(--font-display);
   font-weight: 500;
@@ -262,6 +262,9 @@ a { color: inherit; text-decoration: none; }
 
 /* Notices */
 .notice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   padding: 12px 16px;
   border-radius: 12px;
   border: 1px solid var(--rule);
@@ -269,6 +272,13 @@ a { color: inherit; text-decoration: none; }
   background: var(--sheet);
   font-size: 15px;
 }
+.notice-near {
+  background: var(--near-bg);
+  border-color: var(--near-bg);
+  border-left-color: var(--near);
+  color: var(--text);
+}
+.notice-near strong { color: var(--near); }
 .notice-bad {
   background: var(--bad-bg);
   border-color: var(--bad-bg);
@@ -422,6 +432,7 @@ a { color: inherit; text-decoration: none; }
 .prompt-block { gap: 8px; }
 .prompt-hint { font-size: 13px; color: var(--muted); }
 .prompt-word { font-size: 30px; line-height: 1.2; color: var(--ink); }
+.prompt-context { font-size: 15px; font-style: italic; color: var(--muted); }
 
 .answer-input {
   width: 100%;
@@ -444,11 +455,36 @@ a { color: inherit; text-decoration: none; }
 .verdict-correct { background: var(--ok-bg); color: var(--ok); }
 .verdict-spelling { background: var(--near-bg); color: var(--near); }
 .verdict-incorrect { background: var(--bad-bg); color: var(--bad); }
+.verdict-neutral { background: var(--paper); border: 1px solid var(--rule); color: var(--text); }
 .verdict-title { font-size: 17px; }
 .verdict-details { gap: 8px; color: var(--text); }
 .verdict-pair { gap: 4px; }
 .verdict-pair dt { font-size: 12px; color: var(--muted); }
 .verdict-word { font-size: 17px; font-weight: 500; color: var(--ink); }
+
+.near-mark {
+  background: var(--near-mark);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+.stat-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.stat-cell dt { font-size: 12px; color: var(--muted); }
+.stat-cell dd { font-size: 17px; color: var(--ink); }
 
 .missed-row {
   display: flex;
@@ -522,3 +558,42 @@ a { color: inherit; text-decoration: none; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Review forecast: today in ink, the rest grey (DESIGN.md) */
+.forecast {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  align-items: end;
+}
+.forecast-day { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.forecast-count { font-size: 12px; color: var(--muted); }
+.forecast-bar {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 56px;
+  border-bottom: 1px solid var(--rule);
+}
+.forecast-fill { display: block; width: 100%; background: var(--heat-0); border-radius: 2px 2px 0 0; }
+.forecast-today .forecast-fill { background: var(--ink); }
+.forecast-today .forecast-count, .forecast-today .forecast-label { color: var(--ink); font-weight: 600; }
+.forecast-label { font-size: 12px; color: var(--muted); }
+
+/* Practice calendar: 12 weeks, columns are weeks */
+.heat {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  margin-bottom: 8px;
+}
+.heat-cell { aspect-ratio: 1; border-radius: 2px; background: var(--heat-0); }
+.heat-1 { background: var(--heat-1); }
+.heat-2 { background: var(--heat-2); }
+.heat-3 { background: var(--heat-3); }

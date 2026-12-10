@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{% if phase == "result" %}Результат повторения{% else %}Повторение слов{% endif %} — Stanford Vocabulary{% endblock %}
+{% block body_class %}{% if state %}has-dock{% endif %}{% endblock %}
+{% block content %}
+<div class="page page-narrow">
+  {% if rate_limited %}
+  <div role="alert" class="notice notice-bad">
+    <p>{{ rate_limited_message }}</p>
+  </div>
+  {% endif %}
+
+  {% if state %}
+    {% if phase == "question" or phase == "pronunciation" or phase == "feedback" %}
+    {% include "partials/question_header.html" %}
+
+    {% if phase == "question" %}
+    {% include "partials/written_question.html" %}
+    {% elif phase == "pronunciation" %}
+    {% include "partials/pronunciation_step.html" %}
+    {% elif phase == "feedback" %}
+    {% include "partials/answer_feedback.html" %}
+    {% endif %}
+
+    {% elif phase == "result" %}
+    <div class="check-top">
+      <a href="{{ close_url }}" class="icon-close" aria-label="Выйти в кабинет">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </a>
+    </div>
+
+    <section class="sheet">
+      <p class="big-count tabular-nums">{{ state.correct }} из {{ state.total }}</p>
+      <h1 class="result-title {% if state.correct == state.total %}tone-ok{% endif %}">Повторение завершено</h1>
+      <p class="meta">Верных ответов</p>
+
+      {% include "partials/missed_words.html" with words=state.missed %}
+    </section>
+
+    <div class="check-dock">
+      <a href="{{ close_url }}" class="btn btn-primary btn-full">Вернуться к очереди повторения</a>
+    </div>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

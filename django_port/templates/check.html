@@ -12,7 +12,7 @@
   {% if state %}
     {% if phase == "ready" %}
     <div class="check-top">
-      <a href="{% url 'today' %}" class="icon-close" aria-label="Выйти в кабинет">
+      <a href="{{ close_url }}" class="icon-close" aria-label="Выйти в кабинет">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18"/>
           <line x1="6" y1="6" x2="18" y2="18"/>
@@ -35,134 +35,19 @@
     </div>
 
     {% elif phase == "question" or phase == "pronunciation" or phase == "feedback" %}
-    <div class="check-top">
-      <a href="{% url 'today' %}" class="icon-close" aria-label="Выйти в кабинет">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="18" y1="6" x2="6" y2="18"/>
-          <line x1="6" y1="6" x2="18" y2="18"/>
-        </svg>
-      </a>
-      {% if progress %}
-      <span class="check-counter tabular-nums">{{ progress.question }} из {{ progress.total }}</span>
-      {% endif %}
-    </div>
-
-    {% if progress %}
-    <progress class="progress-bar" aria-label="Ход проверки" value="{{ progress.done }}" max="{{ progress.total }}"></progress>
-    {% endif %}
+    {% include "partials/question_header.html" %}
 
     {% if phase == "question" %}
-    <form method="post" class="stack">
-      {% csrf_token %}
-      <input type="hidden" name="question" value="{{ state.question }}">
-
-      <section class="sheet">
-        <div class="prompt-block">
-          <label for="answer" class="prompt-hint">Напишите по-английски</label>
-          <h1 class="prompt-word">{{ state.prompt }}</h1>
-        </div>
-        <input
-          id="answer"
-          name="answer"
-          type="text"
-          class="answer-input"
-          lang="en"
-          autocomplete="off"
-          autocapitalize="none"
-          spellcheck="false"
-          maxlength="250"
-          required
-          autofocus
-        >
-        <p class="enter-hint">Enter — ответить</p>
-      </section>
-
-      {# Первая submit-кнопка в DOM — «Ответить», чтобы Enter никогда не отправлял «Не знаю». #}
-      <div class="check-dock">
-        <button type="submit" name="step" value="write" class="btn btn-primary btn-full">Ответить</button>
-        <button type="submit" name="step" value="skip" formnovalidate class="btn btn-secondary btn-full">Не знаю</button>
-      </div>
-    </form>
-
+    {% include "partials/written_question.html" %}
     {% elif phase == "pronunciation" %}
-    <section class="sheet">
-      <div class="prompt-block">
-        <p class="prompt-hint">Произношение</p>
-        <h1 class="prompt-word">{{ state.prompt }}</h1>
-      </div>
-      <p class="meta">Автоматическая оценка произношения пока недоступна.</p>
-    </section>
-
-    <div class="check-dock">
-      <form method="post">
-        {% csrf_token %}
-        <input type="hidden" name="question" value="{{ state.question }}">
-        <button type="submit" name="step" value="unavailable" class="btn btn-primary btn-full" autofocus>
-          Продолжить без оценки произношения
-        </button>
-      </form>
-    </div>
-
+    {% include "partials/pronunciation_step.html" %}
     {% elif phase == "feedback" %}
-    <section class="sheet">
-      <div class="prompt-block">
-        <p class="prompt-hint">Напишите по-английски</p>
-        <h1 class="prompt-word">{{ state.prompt }}</h1>
-      </div>
-
-      {% if state.verdict %}
-      <div class="verdict verdict-{{ state.verdict }}" role="status">
-        <h2 class="verdict-title">
-          {% if state.verdict == "correct" %}Верно{% elif state.verdict == "spelling" %}Почти: одна буква{% else %}Неверно{% endif %}
-        </h2>
-        <dl class="verdict-details">
-          {% if state.verdict == "correct" %}
-          <div class="verdict-pair">
-            <dt>Ответ</dt>
-            <dd lang="en" class="verdict-word">{{ state.expected }}</dd>
-          </div>
-          {% elif state.verdict == "spelling" %}
-          <div class="verdict-pair">
-            <dt>Ваш ответ</dt>
-            <dd lang="en">{{ state.answer }}</dd>
-          </div>
-          <div class="verdict-pair">
-            <dt>Правильное написание</dt>
-            <dd lang="en" class="verdict-word">{{ state.expected }}</dd>
-          </div>
-          {% else %}
-          <div class="verdict-pair">
-            <dt>Ваш ответ</dt>
-            <dd lang="en">{{ state.answer|default:"Пропущено" }}</dd>
-          </div>
-          <div class="verdict-pair">
-            <dt>Правильный ответ</dt>
-            <dd lang="en" class="verdict-word">{{ state.expected }}</dd>
-          </div>
-          {% endif %}
-        </dl>
-      </div>
-      {% endif %}
-
-      {% if feedback_audio %}
-      <audio controls preload="none" src="{{ feedback_audio }}" aria-label="Эталонное произношение" class="audio-player"></audio>
-      {% endif %}
-    </section>
-
-    <div class="check-dock">
-      <form method="post">
-        {% csrf_token %}
-        <input type="hidden" name="question" value="{{ state.question }}">
-        <button type="submit" name="step" value="next" class="btn btn-primary btn-full" autofocus>
-          {% if state.question == state.total %}Показать результат{% else %}Следующее слово{% endif %}
-        </button>
-      </form>
-    </div>
+    {% include "partials/answer_feedback.html" %}
     {% endif %}
 
     {% elif phase == "result" %}
     <div class="check-top">
-      <a href="{% url 'today' %}" class="icon-close" aria-label="Выйти в кабинет">
+      <a href="{{ close_url }}" class="icon-close" aria-label="Выйти в кабинет">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18"/>
           <line x1="6" y1="6" x2="18" y2="18"/>
@@ -186,19 +71,7 @@
         {% endif %}
       </p>
 
-      {% if state.missed %}
-      <div class="stack">
-        <h2 class="sheet-label">Слова для разбора</h2>
-        <ul class="ruled-list">
-          {% for word in state.missed %}
-          <li class="missed-row">
-            <span>{{ word.prompt }}</span>
-            <span lang="en" class="missed-expected">{{ word.expected }}</span>
-          </li>
-          {% endfor %}
-        </ul>
-      </div>
-      {% endif %}
+      {% include "partials/missed_words.html" with words=state.missed %}
     </section>
 
     <div class="check-dock">
