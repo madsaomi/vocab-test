@@ -3,14 +3,6 @@
 {% block title %}Должники — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<a href="{% url 'manager_overview' %}">Менеджер</a><span class="crumb-sep">/</span><span>Должники</span>{% endblock %}
 {% block page_title %}Должники{% endblock %}
-{% block topbar_actions %}
-{% if report and students %}
-<nav class="seg" aria-label="Кого показывать">
-  <a href="{% url 'manager' %}?from={{ report.closed_from }}&amp;to={{ report.closed_to }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if mode != "all" %} aria-current="true"{% endif %}>С долгами ({{ debt_count }})</a>
-  <a href="{% url 'manager' %}?all=1&amp;from={{ report.closed_from }}&amp;to={{ report.closed_to }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if mode == "all" %} aria-current="true"{% endif %}>Показать всех ({{ students|length }})</a>
-</nav>
-{% endif %}
-{% endblock %}
 
 {% block content %}
 <div class="page">
@@ -33,13 +25,11 @@
   {% if students %}
   {% include "staff/_kpis.html" %}
 
-  <form method="get" action="{% url 'manager' %}" aria-label="Фильтры отчёта" class="panel panel-pad stack-sm">
-    {% if mode == "all" %}<input type="hidden" name="all" value="1">{% endif %}
+  <form method="get" action="{% url 'manager' %}" aria-label="Период отчёта" class="panel panel-pad stack-sm">
+    {% if sort_key %}<input type="hidden" name="sort" value="{{ sort_key }}"><input type="hidden" name="dir" value="{{ sort_dir }}">{% endif %}
+    {% if list_ui.query %}<input type="hidden" name="q" value="{{ list_ui.query }}">{% endif %}
+    {% if list_ui.show %}<input type="hidden" name="show" value="{{ list_ui.show }}">{% endif %}
     <div class="toolbar">
-      <div class="field-group">
-        <label class="field-label" for="manager-query">Поиск по имени</label>
-        <input class="text-input" id="manager-query" name="q" type="search" maxlength="100" autocomplete="off" inputmode="search" enterkeyhint="search" value="{{ query }}">
-      </div>
       <div class="field-group">
         <label class="field-label" for="manager-from">Период с</label>
         <input class="text-input" id="manager-from" name="from" type="date" min="2020-01-01" max="2100-12-31" value="{{ report.closed_from }}" aria-describedby="manager-period-hint" required>
@@ -49,14 +39,18 @@
         <input class="text-input" id="manager-to" name="to" type="date" min="2020-01-01" max="2100-12-31" value="{{ report.closed_to }}" aria-describedby="manager-period-hint" required>
       </div>
       <div class="toolbar-end">
-        <button type="submit" class="btn btn-secondary">Найти</button>
+        <button type="submit" class="btn btn-secondary">Применить</button>
       </div>
     </div>
-    <p id="manager-period-hint" class="field-hint">Период применяется к закрытым заданиям ученика. Нажмите «Найти», чтобы применить.</p>
+    <p id="manager-period-hint" class="field-hint">Период применяется к закрытым заданиям ученика.</p>
   </form>
   {% endif %}
 
   <section id="students" aria-label="Ученики" class="section">
+    {% if students %}
+    {% include "staff/_list_toolbar.html" %}
+    {% include "staff/_list_empty.html" %}
+    {% endif %}
     {% if visible_students %}
     <div class="panel table-wrap">
       <table class="table">
@@ -79,7 +73,7 @@
             <td class="wrap">
               <span class="term">{{ learner.name }}</span>
               {% if learner.guardian %}
-              <span class="cell-sub">Родитель: {{ learner.guardian.name }}{% if learner.guardian.phone %} · {{ learner.guardian.phone }}{% endif %}</span>
+              <span class="cell-sub">Родитель: {{ learner.guardian.name }}{% if learner.guardian.phone %} · <span class="nowrap">{{ learner.guardian.phone }}</span>{% endif %}</span>
               {% endif %}
             </td>
             <td data-label="Группа">{{ learner.groups_label|default:"—" }}</td>
@@ -147,15 +141,8 @@
         </tbody>
       </table>
     </div>
-    {% elif students %}
-    <div class="empty">
-      <p class="empty-title tone-ok">{% if query %}Никого не найдено{% else %}Долгов нет{% endif %}</p>
-      <p class="meta">{% if query %}По запросу «{{ query }}» ничего нет среди {% if mode == "all" %}всех учеников{% else %}учеников с долгами{% endif %}.{% else %}Ни у одного ученика нет просроченных заданий.{% endif %}</p>
-      {% if mode != "all" %}
-      <a href="{% url 'manager' %}?all=1&amp;from={{ report.closed_from }}&amp;to={{ report.closed_to }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}" class="btn btn-secondary btn-sm">Показать всех</a>
-      {% endif %}
-    </div>
-    {% else %}
+    {% include "staff/_pager.html" %}
+    {% elif not students %}
     <div class="empty">
       <p class="empty-title">Закреплённых учеников пока нет</p>
     </div>

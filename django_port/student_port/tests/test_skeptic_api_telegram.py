@@ -166,7 +166,7 @@ class ApiRealSqlTests(TestCase):
         self.assertEqual(set(body["roster"][0]), {"id", "name"})
         for student in body["students"]:
             self.assertEqual(student["id"], str(self.student.pk))
-            self.assertEqual(len(student), 22, student)
+            self.assertEqual(len(student), 23, student)
 
     def test_teacher_report_learner_from_another_group_does_not_leak(self):
         self.login(self.teacher)
@@ -585,6 +585,9 @@ class DigestBase(TestCase):
                 )
         return guardian_id
 
+    def today(self):
+        return db_one("select to_char((now() at time zone 'Asia/Tashkent')::date, 'DD.MM.YYYY')")[0]
+
     def notifications_for(self, guardian_id):
         return db_all(
             "select status, message_text, attempt_count, next_attempt_at, last_error, report_date, dedup_key "
@@ -623,9 +626,10 @@ class DigestSkepticTests(DigestBase):
         self.assertEqual(len(sent), 1)
         text = sent[0]["text"]
         self.assertEqual(sent[0]["chat_id"], 7700001)
-        self.assertEqual(text.count("Алиса Котова не завершил задание"), 1)
-        self.assertEqual(text.count("Борис Котов не завершил задание"), 1)
-        self.assertEqual(text.count("По вопросам"), 1)
+        self.assertEqual(text.count("👤 Алиса Котова"), 1)
+        self.assertEqual(text.count("👤 Борис Котов"), 1)
+        self.assertEqual(text.count("⛔ Задание за"), 2)
+        self.assertEqual(text.count("📞 Вопросы"), 1)
         self.assertIn("+998 90 111 22 33", text)
         self.assertEqual(len(self.notifications_for(guardian)), 1)
 
@@ -641,12 +645,156 @@ class DigestSkepticTests(DigestBase):
         )[0]
         self.assertEqual(
             sent[0]["text"],
-            f"Stanford: Алиса Котова не завершил задание по Vocabulary за {day}. "
-            "Выполнено: 0 из 0 слов. Статус: не закрыто.\nПо вопросам: +998 90 111 22 33",
+            f"📚 Stanford Vocabulary · {self.today()}\n\n"
+            "👤 Алиса Котова\n"
+            f"⛔ Задание за {day} не выполнено: 0 из 0 слов\n\n"
+            "📞 Вопросы: +998 90 111 22 33",
         )
         self.assertIs(sent[0]["disable_web_page_preview"], True)
         self.assertEqual(set(sent[0]), {"chat_id", "text", "disable_web_page_preview"})
         self.assertTrue(self.notifications_for(guardian))
+
+    def digest_text(self, guardian):
+        (row,) = self.notifications_for(guardian)
+        return row[1]
+
+    def test_two_children_with_the_same_phone_share_one_footer_line(self):
+        a = self.student("Алиса Котова", manager=self.manager)
+        b = self.student("Борис Котов", manager=self.manager)
+        a_assignment = self.overdue(a, days_ago=2)
+        b_assignment = self.overdue(b, days_ago=1)
+        guardian = self.guardian([a, b], 7700021)
+        with self.telegram():
+            notifications.run_telegram_digest()
+        day_a = db_one("select to_char(assigned_on, 'DD.MM.YYYY') from public.assignments where id = %s", [a_assignment])[0]
+        day_b = db_one("select to_char(assigned_on, 'DD.MM.YYYY') from public.assignments where id = %s", [b_assignment])[0]
+        self.assertEqual(
+            self.digest_text(guardian),
+            f"📚 Stanford Vocabulary · {self.today()}\n\n"
+            "👤 Алиса Котова\n"
+            f"⛔ Задание за {day_a} не выполнено: 0 из 0 слов\n\n"
+            "👤 Борис Котов\n"
+            f"⛔ Задание за {day_b} не выполнено: 0 из 0 слов\n\n"
+            "📞 Вопросы: +998 90 111 22 33",
+        )
+
+    def test_two_children_with_different_phones_get_a_footer_line_each(self):
+        a = self.student("Алиса Котова", manager=self.manager)
+        b = self.student("Борис Котов", manager=self.second_manager)
+        self.overdue(a)
+        self.overdue(b)
+        guardian = self.guardian([a, b], 7700022)
+        with self.telegram():
+            notifications.run_telegram_digest()
+        text = self.digest_text(guardian)
+        self.assertTrue(text.endswith(
+            "\n\n📞 Вопросы:\n"
+            "Алиса Котова — +998 90 111 22 33\n"
+            "Борис Котов — +998 91 444 55 66"
+        ))
+        self.assertNotIn("Вопросы: +998", text)
+        self.assertEqual(text.count("📞"), 1)
+
+    def test_review_debt_line_and_plurals(self):
+        a = self.student("Алиса Котова", manager=self.manager)
+        self.overdue(a)
+        guardian = self.guardian([a], 7700023)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "insert into public.vocabulary_imports (owner_id, file_hash, rows, committed_at) "
+                "values (%s, md5(random()::text) || md5(random()::text), '[]', now()) returning id",
+                [self.manager.pk],
+            )
+            (import_id,) = cursor.fetchone()
+            senses = []
+            versions = []
+            for number in range(2):
+                cursor.execute(
+                    "insert into public.word_senses (word_key, sense_key) values (%s, 'fixture') returning id",
+                    [f"digest-{uuid4()}"],
+                )
+                senses.append(cursor.fetchone()[0])
+                cursor.execute(
+                    "insert into public.word_versions (sense_id, version, import_id, content) "
+                    "values (%s, 1, %s, '{\"word\": \"w\"}'::jsonb) returning id",
+                    [senses[-1], import_id],
+                )
+                versions.append(cursor.fetchone()[0])
+            cursor.execute(
+                "select id from public.assignments where student_id = %s", [a.pk],
+            )
+            (assignment_id,) = cursor.fetchone()
+            for position, (sense, version) in enumerate(zip(senses, versions), 1):
+                cursor.execute(
+                    "insert into public.assignment_items (assignment_id, position, word_version_id) "
+                    "values (%s, %s, %s)",
+                    [assignment_id, position, version],
+                )
+                cursor.execute(
+                    "insert into public.learner_word_state "
+                    "(student_id, sense_id, word_version_id, next_due_at, next_interval) "
+                    "values (%s, %s, %s, now() - interval '3 days', '2d')",
+                    [a.pk, sense, version],
+                )
+        with self.telegram():
+            notifications.run_telegram_digest()
+        text = self.digest_text(guardian)
+        self.assertIn("не выполнено: 0 из 2 слов\n🔁 Повторение: 2 слова ждут повторения", text)
+
+    def test_long_digest_is_cut_by_whole_lines_with_plural_and_stays_within_telegram_limit(self):
+        a = self.student("Алиса Котова", manager=self.manager)
+        for days_ago in range(1, 141):
+            self.overdue(a, days_ago=days_ago)
+        guardian = self.guardian([a], 7700024)
+        with self.telegram() as sent:
+            notifications.run_telegram_digest()
+        text = self.digest_text(guardian)
+        self.assertEqual(sent[0]["text"], text)
+        self.assertLessEqual(len(text), 4096)
+        lines = text.split("\n")
+        self.assertTrue(lines[0].startswith("📚 Stanford Vocabulary · "))
+        self.assertEqual(lines[2], "👤 Алиса Котова")
+        task_lines = [line for line in lines if line.startswith("⛔ Задание за ")]
+        for line in task_lines:
+            self.assertRegex(line, r"^⛔ Задание за \d\d\.\d\d\.\d{4} не выполнено: 0 из 0 слов$")
+        dropped = 140 - len(task_lines)
+        self.assertGreater(dropped, 0)
+        more = [line for line in lines if line.startswith("И ещё ")]
+        self.assertEqual(len(more), 1)
+        match = re.fullmatch(r"И ещё (\d+) (уведомление|уведомления|уведомлений) — подробности у менеджера", more[0])
+        self.assertIsNotNone(match, more[0])
+        self.assertEqual(int(match.group(1)), dropped)
+        number = dropped
+        if number % 10 == 1 and number % 100 != 11:
+            word = "уведомление"
+        elif 2 <= number % 10 <= 4 and not 12 <= number % 100 <= 14:
+            word = "уведомления"
+        else:
+            word = "уведомлений"
+        self.assertEqual(match.group(2), word)
+        self.assertTrue(text.endswith("\n\nИ ещё " + f"{dropped} {word} — подробности у менеджера\n\n📞 Вопросы: +998 90 111 22 33"))
+
+    def test_many_children_with_distinct_long_phones_stay_within_limit_and_footer_matches_body(self):
+        children = []
+        for number in range(40):
+            manager = make_account("manager", f"Менеджер {number}", phone=f"+998 90 {number:03d} " + "7" * 80)
+            child = self.student(f"Ученик Очень-Длинное-Имя-{number:02d}", manager=manager)
+            self.overdue(child)
+            children.append(child)
+        guardian = self.guardian(children, 7700090)
+        with self.telegram():
+            notifications.run_telegram_digest()
+        text = self.digest_text(guardian)
+        self.assertLessEqual(len(text), 4096)
+        body, _, footer = text.partition("\n\n📞 Вопросы:")
+        kept = [line[2:] for line in body.split("\n") if line.startswith("👤 ")]
+        self.assertTrue(kept)
+        footer_names = [line.split(" — ")[0] for line in footer.split("\n") if " — " in line]
+        # Only children whose block is in the body are listed in the footer.
+        self.assertTrue(set(footer_names) <= set(kept))
+        self.assertTrue(footer_names)
+        for line in footer.split("\n")[1:]:
+            self.assertRegex(line, r"^Ученик Очень-Длинное-Имя-\d\d — \+998 90 \d{3} 7{80}$")
 
     def test_children_with_different_managers_get_a_contact_each(self):
         a = self.student("Алиса Котова", manager=self.manager)
@@ -669,7 +817,7 @@ class DigestSkepticTests(DigestBase):
         default = db_one("select default_manager_phone from public.notification_settings")[0]
         with self.telegram() as sent:
             notifications.run_telegram_digest()
-        self.assertTrue(sent[0]["text"].endswith(f"По вопросам: {default}"))
+        self.assertTrue(sent[0]["text"].endswith(f"\n\n📞 Вопросы: {default}"))
 
     def test_rerun_command_and_endpoint_do_not_duplicate(self):
         a = self.student("Алиса Котова", manager=self.manager)
@@ -772,8 +920,9 @@ class DigestSkepticTests(DigestBase):
         with self.telegram() as sent:
             notifications.run_telegram_digest()
         self.assertEqual(len(sent), 1)
-        self.assertIn("с опозданием. Статус: закрыто.", sent[0]["text"])
-        self.assertNotIn("не закрыто", sent[0]["text"])
+        self.assertIn("⏰ Задание за", sent[0]["text"])
+        self.assertIn("сдано с опозданием", sent[0]["text"])
+        self.assertNotIn("не выполнено", sent[0]["text"])
         self.assertTrue(self.notifications_for(guardian))
 
     def test_more_than_twenty_parents_are_all_served_by_one_scheduled_run(self):

@@ -45,6 +45,9 @@
       <h2 id="students-heading" class="section-title">Ученики группы</h2>
       <p class="meta">Сначала те, кому нужно внимание. Нажмите на заголовок столбца, чтобы отсортировать.</p>
     </div>
+    {% include "staff/_list_toolbar.html" %}
+    {% include "staff/_list_empty.html" %}
+    {% if rows %}
     <div class="panel table-wrap">
       <table class="table table-wide">
         <thead>
@@ -58,11 +61,12 @@
             {% sort_th "active" "Активное время" num=True default_dir="desc" %}
             {% sort_th "interruptions" "Прерывания" num=True default_dir="desc" %}
             {% sort_th "paste" "Вставки" num=True default_dir="desc" %}
+            {% sort_th "pron" "Произношение" num=True default_dir="desc" %}
             {% sort_th "notes" "Заметки" default_dir="desc" %}
           </tr>
         </thead>
         <tbody>
-          {% for row in students %}
+          {% for row in rows %}
           <tr{% if row.needs_attention %} class="is-flagged"{% endif %}>
             <td class="wrap"><a href="{{ row.url }}" class="link-strong">{{ row.name }}</a></td>
             <td class="num" data-label="Выполнено">
@@ -80,6 +84,7 @@
               {% if row.away_label %}<span class="cell-sub">вне окна {{ row.away_label }}</span>{% endif %}
             </td>
             <td class="num" data-label="Вставки"><span class="{% if row.paste_attempts %}tone-bad{% else %}tone-muted{% endif %}">{{ row.paste_attempts }}</span></td>
+            <td class="num" data-label="Произношение">{% include "teacher/_pron_cell.html" %}</td>
             <td data-label="Заметки">
               {% if row.flags %}
               <span class="cell-flags">
@@ -92,6 +97,8 @@
         </tbody>
       </table>
     </div>
+    {% include "staff/_pager.html" %}
+    {% endif %}
   </section>
   {% else %}
   <div class="empty">

@@ -943,3 +943,44 @@ body.auth .site-main { display: flex; align-items: center; }
 }
 .side-brand-text { min-width: 0; }
 .cal-near { background: var(--yellow-soft); border-color: var(--yellow-edge); }
+
+/* ---------- Списки на 100+ строк: поиск, вкладки (DESIGN.md §9) ---------- */
+.list-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.list-search { display: flex; flex: 1 1 18rem; max-width: 30rem; align-items: center; gap: 8px; min-width: 0; }
+.list-search-input { flex: 1 1 auto; min-width: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--gray-300);
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--black);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tab:hover { border-color: var(--black); text-decoration: none; }
+.tab.is-active { background: var(--yellow); border-color: var(--yellow-edge); color: var(--black); font-weight: 600; }
+.tab-count { font-size: 13px; font-weight: 600; color: var(--gray-600); }
+.tab.is-active .tab-count { color: var(--black); }
+.cell-pron { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.cell-pron .share { width: 56px; flex-shrink: 0; }
+
+@media (max-width: 639px) {
+  .list-search { flex-basis: 100%; max-width: none; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding-bottom: 2px; }
+  .tab { min-height: 40px; }
+}
+.section-subtitle { font-size: 15px; font-weight: 600; margin: 4px 0 0; }
+
+@media (max-width: 639px) {
+  /* Ячейки-карточки: статус и подпись переносятся, а не выталкивают страницу вправо */
+  .table td[data-label] { flex-wrap: wrap; min-width: 0; }
+  .table td[data-label] .status { white-space: normal; text-align: left; max-width: 100%; }
+  .table td[data-label] .cell-sub { flex-basis: 100%; }
+  .table td[data-label] .cell-flags { justify-content: flex-end; }
+}
+

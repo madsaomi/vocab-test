@@ -98,11 +98,11 @@ class SaasSkepticTests(StaffPagesTests):
         self.login(self.manager)
         p1 = self.client.get(reverse("manager_parents"), {"q": "a"})
         self.assertEqual(len(p1.context["notifications_page"]), 10)
-        p2 = self.client.get(reverse("manager_parents"), {"page": "2"})
+        p2 = self.client.get(reverse("manager_parents"), {"npage": "2"})
         self.assertEqual(len(p2.context["notifications_page"]), 2)
-        p9 = self.client.get(reverse("manager_parents"), {"page": "999"})
-        self.assertEqual(p9.context["pager"]["page"], 2)
-        self.assertIn("q=a", p1.context["pager"]["next"])
+        p9 = self.client.get(reverse("manager_parents"), {"npage": "999"})
+        self.assertEqual(p9.context["notif_pager"]["page"], 2)
+        self.assertIn("q=a", p1.context["notif_pager"]["next"])
 
     def test_admin_overview_counts_all_imports_not_only_own(self):
         # vocabulary_imports RLS is owner-only: a second admin must still see the dictionary stats.

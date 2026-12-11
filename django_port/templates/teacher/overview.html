@@ -64,7 +64,7 @@
       </table>
     </div>
     {% if attention_total > attention_rows|length %}
-    <p class="meta tabular-nums">Показаны {{ attention_rows|length }} из {{ attention_total }}. Остальные — в отчётах групп.</p>
+    <p class="tabular-nums"><a href="{{ attention_all_url }}" class="text-link">Все {{ attention_total }} →</a></p>
     {% endif %}
     {% endif %}
   </section>

@@ -99,6 +99,43 @@
   </div>
   {% endif %}
 
+  <section class="section" id="pronunciation" aria-labelledby="pron-title">
+    <div class="section-head">
+      <h2 id="pron-title" class="section-title">Произношение</h2>
+      <p class="meta">Итог по каждой попытке: принято или замечание. Число уверенности распознавания не показывается.</p>
+    </div>
+    {% if pron_kpis %}{% include "staff/_kpis.html" with kpis=pron_kpis %}{% endif %}
+    <h3 class="section-subtitle">Слова с трудностями{% if pron_words %} ({{ pron_words|length }}){% endif %}</h3>
+    {% if pron_words %}
+    <div class="panel table-wrap" tabindex="0" role="region" aria-label="Слова с трудностями в произношении">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Слово</th>
+            <th scope="col">Перевод</th>
+            <th scope="col" class="num">Замечаний</th>
+            <th scope="col">Последний результат</th>
+            <th scope="col" class="num">Дата</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for word in pron_words %}
+          <tr>
+            <td class="wrap"><span lang="en" class="term">{{ word.word }}</span></td>
+            <td data-label="Перевод">{{ word.translation }}</td>
+            <td class="num" data-label="Замечаний"><span class="tone-near">{{ word.issues }}</span></td>
+            <td data-label="Последний результат">{% if word.last_label %}<span class="status tone-{{ word.last_tone }}">{{ word.last_label }}</span>{% else %}<span class="tone-muted">—</span>{% endif %}</td>
+            <td class="num" data-label="Дата">{% if word.last_date %}<time datetime="{{ word.last_iso }}">{{ word.last_date }}</time>{% else %}<span class="tone-muted">—</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="meta">Замечаний к произношению нет</p>
+    {% endif %}
+  </section>
+
   <section class="section" aria-labelledby="problems-title">
     <h2 id="problems-title" class="section-title">Проблемные слова{% if problem_words %} ({{ problem_words|length }}){% endif %}</h2>
     {% if problem_words %}

@@ -1,0 +1,17 @@
+<div class="list-toolbar">
+  <form method="get" class="list-search" role="search" aria-label="{{ list_ui.search_label }}">
+    {% for name, value in list_ui.hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    {% if list_ui.show %}<input type="hidden" name="show" value="{{ list_ui.show }}">{% endif %}
+    <label class="sr-only" for="list-q">{{ list_ui.search_label }}</label>
+    <input class="text-input list-search-input" id="list-q" type="search" name="q" value="{{ list_ui.query }}" maxlength="{{ list_ui.search_max }}" placeholder="{{ list_ui.search_label }}" autocomplete="off" inputmode="search" enterkeyhint="search">
+    <button type="submit" class="btn btn-secondary">Найти</button>
+    {% if list_ui.searching %}<a href="{{ list_ui.reset_search_url }}" class="text-link">Сбросить</a>{% endif %}
+  </form>
+  {% if list_ui.tabs %}
+  <nav class="tabs" aria-label="Фильтр списка">
+    {% for tab in list_ui.tabs %}
+    <a class="tab{% if tab.active %} is-active{% endif %}" href="{{ tab.url }}"{% if tab.active %} aria-current="page"{% endif %}>{{ tab.label }}<span class="tab-count tabular-nums">{{ tab.count }}</span></a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+</div>

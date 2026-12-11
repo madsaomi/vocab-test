@@ -166,6 +166,15 @@ class WebhookTests(TestCase):
         self.assertEqual(response.json()["text"], BAD_CODE_TEXT)
 
 
+class CodeHintTextTests(TestCase):
+    def test_hints_describe_hex_codes_and_show_no_valid_example(self):
+        self.assertIn("12 символов: цифры и буквы A–F", BAD_CODE_TEXT)
+        self.assertNotIn("латинских", BAD_CODE_TEXT)
+        self.assertIn("/start КОД", HELP_TEXT)
+        for text in (HELP_TEXT, BAD_CODE_TEXT):
+            self.assertNotRegex(text, r"\b[0-9A-F]{12}\b")
+
+
 class DigestTests(TestCase):
     @classmethod
     def setUpTestData(cls):

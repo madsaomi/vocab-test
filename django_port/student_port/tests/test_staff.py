@@ -183,12 +183,12 @@ class StaffPagesTests(TestCase):
 
     def test_manager_sees_only_assigned_students(self):
         self.login(self.manager)
-        # Debtors view hides students without debts by default; «Показать всех» is ?all=1.
+        # The debtors list shows every assigned student («Все» tab); the «С долгами» tab narrows it.
         page = self.client.get(reverse("manager"))
-        self.assertNotContains(page, self.student.display_name)
-        self.assertNotContains(page, self.other.display_name)
-        page = self.client.get(reverse("manager"), {"all": "1"})
         self.assertContains(page, self.student.display_name)
+        self.assertNotContains(page, self.other.display_name)
+        page = self.client.get(reverse("manager"), {"show": "debts"})
+        self.assertNotContains(page, self.student.display_name)
         self.assertNotContains(page, self.other.display_name)
         parents = self.client.get(reverse("manager_parents"))
         self.assertContains(parents, self.student.display_name)
@@ -282,13 +282,13 @@ class StaffPagesTests(TestCase):
         self.assertRedirects(self.client.get(reverse("today")), reverse("manager_overview"), fetch_redirect_response=False)
         page = self.client.get(reverse("teacher_groups"))
         labels = [item["label"] for item in page.context["staff_nav"]]
-        self.assertEqual(labels, ["Обзор", "Должники", "Родители", "Обзор", "Группы", "Устные проверки"])
+        self.assertEqual(labels, ["Обзор", "Должники", "Родители", "Обзор", "Группы", "Ученики", "Устные проверки"])
         self.assertNotContains(page, "Преподаватель ·")
 
     def test_nav_shows_only_own_role_sections_and_every_role_has_account_menu(self):
         owner = Account.objects.get(username="staff-owner@example.test")
         expected = {
-            self.teacher: ["Обзор", "Группы", "Устные проверки"],
+            self.teacher: ["Обзор", "Группы", "Ученики", "Устные проверки"],
             self.manager: ["Обзор", "Должники", "Родители"],
             owner: ["Обзор", "Группы", "Словарь", "Повторение"],
             self.student: None,

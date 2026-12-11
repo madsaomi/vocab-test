@@ -43,6 +43,7 @@ STAFF_SECTIONS = (
     ("teacher", "Учитель", (
         ("teacher_overview", "Обзор", "overview"),
         ("teacher_groups", "Группы", "groups"),
+        ("teacher_students", "Ученики", "student"),
         ("teacher_oral_list", "Устные проверки", "mic"),
     )),
 )

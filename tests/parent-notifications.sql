@@ -117,10 +117,12 @@ begin
   select n.id, n.message_text into notif_id, notif_text
   from public.notifications n where n.guardian_id = target_guardian and n.report_date = today;
 
-  if notif_text not like '%не завершил задание по Vocabulary%'
-    or notif_text not like '%завершил задание по Vocabulary%'
-    or notif_text not like '%с опозданием%'
-    or notif_text not like '%+998 90 123 45 67%' then
+  if notif_text not like '📚 Stanford Vocabulary · ' || to_char(today, 'DD.MM.YYYY') || E'\n\n%'
+    or notif_text not like '%👤 %'
+    or notif_text not like '%⛔ Задание за ' || to_char(yesterday, 'DD.MM.YYYY') || ' не выполнено: 0 из 1 слова%'
+    or notif_text not like '%⏰ Задание за ' || to_char(yesterday, 'DD.MM.YYYY') || ' сдано с опозданием%'
+    or notif_text not like '%' || E'\n\n' || '📞 Вопросы: +998 90 123 45 67'
+    or char_length(notif_text) > 4096 then
     raise exception 'Consolidated message missing required lines: %', notif_text;
   end if;
 
@@ -293,19 +295,23 @@ begin
   if notif_text is null
     or position('+998 90 111 00 01' in notif_text) = 0
     or position('+998 91 999 88 77' in notif_text) = 0
-    or position('По вопросам о ' in notif_text) = 0 then
+    or position(E'📞 Вопросы:\n' in notif_text) = 0
+    or position(' — +998 90 111 00 01' in notif_text) = 0
+    or position(' — +998 91 999 88 77' in notif_text) = 0
+    or position('📞 Вопросы: ' in notif_text) > 0 then
     raise exception 'Digest did not include both manager phones per child: %', notif_text;
   end if;
 
-  -- Same phone for both managers -> single footer line 'По вопросам: ...' without 'По вопросам о '.
+  -- Same phone for both managers -> single footer line '📞 Вопросы: ...' without the per-child block.
   delete from public.notifications where guardian_id = g_id;
   update public.profiles set contact_phone = '+998 90 111 00 01' where id = manager2;
   perform public.build_daily_parent_notifications(today);
   select n.message_text into notif_text from public.notifications n
     where n.guardian_id = g_id and n.report_date = today;
   if notif_text is null
-    or position('По вопросам: +998 90 111 00 01' in notif_text) = 0
-    or position('По вопросам о ' in notif_text) > 0 then
+    or position('📞 Вопросы: +998 90 111 00 01' in notif_text) = 0
+    or position(E'📞 Вопросы:\n' in notif_text) > 0
+    or position(' — +998' in notif_text) > 0 then
     raise exception 'Digest with shared manager phone did not collapse footer: %', notif_text;
   end if;
 end $$;

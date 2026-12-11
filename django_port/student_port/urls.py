@@ -18,6 +18,7 @@ urlpatterns = [
     path("api/", include("student_port.api_v1_urls")),
     path("teacher/", teacher_views.overview, name="teacher_overview"),
     path("teacher/groups/", teacher_views.groups, name="teacher_groups"),
+    path("teacher/students/", teacher_views.students, name="teacher_students"),
     path("teacher/oral/", teacher_views.oral_list, name="teacher_oral_list"),
     path("teacher/groups/<uuid:group_id>/", teacher_views.group, name="teacher_group"),
     path("teacher/groups/<uuid:group_id>/students/<uuid:student_id>/", teacher_views.student, name="teacher_student"),

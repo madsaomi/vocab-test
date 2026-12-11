@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load staff_ui %}
+{% block title %}Ученики — Stanford Vocabulary{% endblock %}
+{% block breadcrumbs %}<a href="{% url 'teacher_overview' %}">Учитель</a><span class="crumb-sep">/</span><span>Ученики</span>{% endblock %}
+{% block page_title %}Ученики{% endblock %}
+{% block topbar_actions %}
+<nav class="seg" aria-label="Период отчёта">
+  {% for preset in period_presets %}
+  <a href="{% url 'teacher_students' %}?{{ preset.query }}"{% if preset.active %} aria-current="true"{% endif %}>{{ preset.label }}</a>
+  {% endfor %}
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+  <p class="meta tabular-nums">Период {{ period_label }} по Ташкенту{% if has_groups %} · все ученики всех ваших групп{% endif %}</p>
+
+  {% if rate_limited %}
+  <div role="alert" class="notice notice-bad"><p>{{ rate_limited_message }}</p></div>
+  {% endif %}
+  {% if invalid_period %}
+  <div role="alert" class="notice notice-bad"><p>Проверьте даты. Показан отчёт за последние 30 дней.</p></div>
+  {% endif %}
+
+  {% if has_groups and list_ui.total %}
+  {% include "staff/_kpis.html" %}
+
+  <section class="section" aria-labelledby="students-heading">
+    <div class="section-head">
+      <h2 id="students-heading" class="section-title">Все ученики</h2>
+      <p class="meta">Сначала те, кому нужно внимание. Нажмите на заголовок столбца, чтобы отсортировать.</p>
+    </div>
+    {% include "staff/_list_toolbar.html" %}
+    {% include "staff/_list_empty.html" %}
+    {% if rows %}
+    <div class="panel table-wrap">
+      <table class="table table-wide">
+        <thead>
+          <tr>
+            {% sort_th "name" "Ученик" %}
+            {% sort_th "group" "Группа" %}
+            {% sort_th "completed" "Выполнено" num=True default_dir="desc" %}
+            {% sort_th "overdue" "Долги" num=True default_dir="desc" %}
+            {% sort_th "first" "Точность 1-я" num=True default_dir="desc" %}
+            {% sort_th "review" "Повторение" num=True default_dir="desc" %}
+            {% sort_th "pron" "Произношение" num=True default_dir="desc" %}
+            {% sort_th "notes" "Заметки" default_dir="desc" %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr{% if row.needs_attention %} class="is-flagged"{% endif %}>
+            <td class="wrap"><a href="{{ row.url }}" class="link-strong">{{ row.name }}</a></td>
+            <td data-label="Группа">{{ row.group_name }}</td>
+            <td class="num" data-label="Выполнено">
+              <span class="cell-bar"><span>{{ row.completed }} / {{ row.assigned }}</span>{% if row.assigned %}{% share_bar row.completed_share "ok" %}{% endif %}</span>
+            </td>
+            <td class="num" data-label="Долги"><span class="{% if row.overdue > 0 %}tone-bad{% else %}tone-muted{% endif %}">{{ row.overdue }}</span></td>
+            <td class="num" data-label="Точность 1-я">
+              {% if row.first_pct is not None %}<span class="cell-bar"><span class="tone-{{ row.first_tone }}">{{ row.first_pct_label }}</span>{% share_bar row.first_pct row.first_tone %}</span>{% else %}<span class="tone-muted">—</span>{% endif %}
+            </td>
+            <td class="num" data-label="Повторение"><span class="tone-{{ row.review_tone }}">{{ row.review_pct_label }}</span></td>
+            <td class="num" data-label="Произношение">{% include "teacher/_pron_cell.html" %}</td>
+            <td data-label="Заметки">
+              {% if row.flags %}
+              <span class="cell-flags">{% for flag in row.flags %}<span class="status tone-{{ flag.tone }}">{{ flag.text }}</span>{% endfor %}</span>
+              {% else %}<span class="tone-muted">—</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "staff/_pager.html" %}
+    {% endif %}
+  </section>
+  {% elif not rate_limited %}
+  <div class="empty">
+    <p class="empty-title">{% if has_groups %}В ваших группах пока нет учеников{% else %}Группы пока не назначены{% endif %}</p>
+    <p class="meta">Когда появятся ученики, они будут здесь.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -670,7 +670,7 @@ class StaffInputTests(TestCase):
         self.login(self.manager)
         debtors = self.client.get(reverse("manager")).content.decode()
         parents = self.client.get(reverse("manager_parents")).content.decode()
-        for attribute in ('min="2020-01-01"', 'max="2100-12-31"', 'maxlength="100"', 'inputmode="search"'):
+        for attribute in ('min="2020-01-01"', 'max="2100-12-31"', 'maxlength="80"', 'inputmode="search"'):
             with self.subTest(page="debtors", attribute=attribute):
                 self.assertIn(attribute, debtors)
         for attribute in ('maxlength="80"', 'inputmode="tel"', 'autocomplete="tel"', 'maxlength="20"',

@@ -1,6 +1,6 @@
 {% if pager.show %}
 <nav class="pager" aria-label="Страницы">
-  <p class="meta tabular-nums">{{ pager.first }}–{{ pager.last }} из {{ pager.total }}</p>
+  <p class="meta tabular-nums">Показано {{ pager.first }}–{{ pager.last }} из {{ pager.total }}</p>
   <ul class="pager-list">
     {% if pager.prev %}<li><a class="pager-link" href="{{ pager.prev }}" rel="prev">← Назад</a></li>{% endif %}
     {% for link in pager.links %}

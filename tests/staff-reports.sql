@@ -68,13 +68,14 @@ begin
       insert into public.assignment_check_questions(
         assignment_id,question,item_position,raw_answer,normalized_answer,verdict,answered_at,
         pronunciation_status,pronunciation_recorded_at
-      ) values (completed,i,i,'first input','first input',first_verdict,checked,'unavailable',checked);
+      ) values (completed,i,i,'first input','first input',first_verdict,checked,
+        case when i <= 2 then 'correct' when i = 9 then 'issue' else 'unavailable' end,checked);
       insert into public.assignment_followup_questions(
         assignment_id,round_number,kind,question,item_position,raw_answer,normalized_answer,verdict,answered_at,
         pronunciation_status,pronunciation_recorded_at
       ) values (completed,1,'retake',i,i,'retake input','retake input',retake_verdict,checked,'unavailable',checked);
       perform private.apply_review_outcome(bob,version_id,'initial',completed || ':' || i,checked,
-        first_verdict,'unavailable',null);
+        first_verdict,case when i <= 2 then 'correct' when i = 9 then 'issue' else 'unavailable' end,null);
       perform private.apply_review_outcome(bob,version_id,'retake',completed || ':1:' || i,checked + interval '1 hour',
         retake_verdict,'unavailable',null);
     elsif i <= 14 then
@@ -97,7 +98,10 @@ begin
     or row_data->>'final_correct' is distinct from '8' or row_data->>'final_total' is distinct from '10'
     or row_data->>'review_correct' is distinct from '1' or row_data->>'review_total' is distinct from '1'
     or row_data->>'assigned' is distinct from '3' or row_data->>'due' is distinct from '2'
-    or row_data->>'completed_due' is distinct from '1' or row_data->>'overdue' is distinct from '1' then
+    or row_data->>'completed_due' is distinct from '1' or row_data->>'overdue' is distinct from '1'
+    -- Exact pronunciation: 2 accepted + 1 issue are graded; 10 retakes and 1 review plus 7 first answers are not.
+    or row_data->>'pronunciation_correct' is distinct from '2' or row_data->>'pronunciation_issues' is distinct from '1'
+    or row_data->>'pronunciation_unavailable' is distinct from '18' then
     raise exception 'Incorrect or unscoped teacher aggregation: %', report;
   end if;
   original_metrics := row_data;
@@ -110,6 +114,7 @@ begin
   report := public.teacher_student_report(group_id,bob,today-7,today);
   if jsonb_array_length(report->'assignments') <> 3 or jsonb_array_length(report->'problem_words') <> 3
     or jsonb_array_length(report->'attempts') <> 21
+    or report->'pronunciation_summary' is distinct from '{"correct":2,"issues":1,"unavailable":18}'::jsonb
     or not exists(select 1 from jsonb_array_elements(report->'attempts') a where a->>'answer' = 'first input') then
     raise exception 'Missing or unscoped detail: %', report;
   end if;

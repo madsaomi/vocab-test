@@ -1,0 +1,11 @@
+{% if list_ui.empty and list_ui.total %}
+<div class="empty">
+  {% if list_ui.searching %}
+  <p class="empty-title">Никого не нашли по запросу «{{ list_ui.query }}»</p>
+  <a href="{{ list_ui.reset_search_url }}" class="btn btn-secondary btn-sm">Сбросить поиск</a>
+  {% else %}
+  <p class="empty-title">В этой вкладке никого нет</p>
+  <a href="{{ list_ui.reset_all_url }}" class="btn btn-secondary btn-sm">Показать всех</a>
+  {% endif %}
+</div>
+{% endif %}

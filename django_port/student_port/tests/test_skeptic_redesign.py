@@ -278,7 +278,7 @@ class SkepticBase(TestCase):
             "teacher_student": reverse("teacher_student", args=[gid, sid]),
             "teacher_oral": reverse("teacher_oral", args=[gid, sid]),
             "manager": reverse("manager"),
-            "manager_all": reverse("manager") + "?all=1",
+            "manager_all": reverse("manager") + "?show=all",
             "manager_parents": reverse("manager_parents"),
             "admin_groups": reverse("admin_groups"),
             "admin_calendar": reverse("admin_group_calendar", args=[gid]),
@@ -430,7 +430,7 @@ class RoleAccessTests(SkepticBase):
         self.login(self.mgr_teacher)
         resp = self.client.get(reverse("teacher_oral_list"))
         nav = resp.context["staff_nav"]
-        self.assertEqual([i["label"] for i in nav], ["Обзор", "Должники", "Родители", "Обзор", "Группы", "Устные проверки"])
+        self.assertEqual([i["label"] for i in nav], ["Обзор", "Должники", "Родители", "Обзор", "Группы", "Ученики", "Устные проверки"])
         self.assertEqual([i["label"] for i in nav if i["active"]], ["Устные проверки"])
         resp = self.client.get(reverse("teacher_oral", args=[self.ga, self.s_lesson.pk]))
         self.assertEqual([i["label"] for i in resp.context["staff_nav"] if i["active"]], ["Устные проверки"])
@@ -438,7 +438,7 @@ class RoleAccessTests(SkepticBase):
         self.assertEqual([i["label"] for i in resp.context["staff_nav"] if i["active"]], ["Группы"])
         resp = self.client.get(reverse("manager_parents"))
         self.assertEqual([i["label"] for i in resp.context["staff_nav"] if i["active"]], ["Родители"])
-        resp = self.client.get(reverse("manager") + "?all=1")
+        resp = self.client.get(reverse("manager") + "?show=debts")
         self.assertEqual([i["label"] for i in resp.context["staff_nav"] if i["active"]], ["Должники"])
 
     def test_admin_nav_marks_calendar_as_groups(self):
@@ -934,35 +934,34 @@ class JsHookTests(SkepticBase):
 
 # --------------------------------------------------------------------------- 6. manager / teacher lists
 class ManagerTests(SkepticBase):
-    def test_default_hides_non_debtors_and_all_shows_everyone(self):
+    def test_default_shows_everyone_and_debts_tab_hides_non_debtors(self):
         self.login(self.manager)
         page = self.client.get(reverse("manager"))
         self.assertContains(page, self.s_debt.display_name)
-        self.assertNotContains(page, self.s_lesson.display_name)
-        self.assertEqual([s["name"] for s in page.context["visible_students"]], [self.s_debt.display_name])
-        all_page = self.client.get(reverse("manager") + "?all=1")
-        self.assertContains(all_page, self.s_debt.display_name)
-        self.assertContains(all_page, self.s_lesson.display_name)
-        self.assertNotContains(all_page, self.s_other.display_name)
+        self.assertContains(page, self.s_lesson.display_name)
+        self.assertNotContains(page, self.s_other.display_name)
+        debts = self.client.get(reverse("manager") + "?show=debts")
+        self.assertContains(debts, self.s_debt.display_name)
+        self.assertNotContains(debts, self.s_lesson.display_name)
+        self.assertEqual([s["name"] for s in debts.context["visible_students"]], [self.s_debt.display_name])
 
-    def test_all_toggle_links_present_and_keep_state(self):
+    def test_tab_links_present_and_keep_state(self):
         self.login(self.manager)
-        d = html_of(self.client.get(reverse("manager")))
-        self.assertTrue(any("all=1" in h for h in d.hrefs), "«Показать всех» link missing")
-        d = html_of(self.client.get(reverse("manager") + "?all=1"))
-        self.assertTrue(any(h.startswith("/manager/debtors/?") and "all=1" not in h for h in d.hrefs),
-                        "link back to debtors-only missing")
+        d = html_of(self.client.get(reverse("manager") + "?from=2026-01-01&to=2026-02-01"))
+        self.assertTrue(any(h.startswith("?") and "show=debts" in h and "from=2026-01-01" in h
+                            for h in d.hrefs), "«С долгами» tab link must keep the period")
 
-    def test_search_form_keeps_all_flag(self):
+    def test_search_form_keeps_tab(self):
         self.login(self.manager)
-        page = self.client.get(reverse("manager") + "?all=1&q=Аня")
-        self.assertContains(page, 'name="all" value="1"')
+        page = self.client.get(reverse("manager") + "?show=no_parent&q=Аня")
+        self.assertContains(page, 'name="show" value="no_parent"')
         self.assertEqual([s["name"] for s in page.context["visible_students"]], [self.s_lesson.display_name])
 
-    def test_unknown_all_value_means_debtors_only(self):
+    def test_legacy_all_param_is_harmless(self):
         self.login(self.manager)
         page = self.client.get(reverse("manager") + "?all=yes&filter=all")
-        self.assertNotContains(page, self.s_lesson.display_name)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, self.s_lesson.display_name)
 
     def test_old_filter_param_still_not_500(self):
         self.login(self.manager)
@@ -991,16 +990,17 @@ class ManagerTests(SkepticBase):
         with connection.cursor() as c:
             c.execute("update public.assignments set completed_at = now() where student_id = %s", [self.s_debt.pk])
         self.login(self.manager)
-        page = self.client.get(reverse("manager"))
-        self.assertContains(page, "Долгов нет")
+        page = self.client.get(reverse("manager") + "?show=debts")
+        self.assertContains(page, "В этой вкладке никого нет")
         self.assertContains(page, "Показать всех")
+        self.assertEqual(page.context["list_ui"]["tabs"][1]["count"], 0)
 
     def test_manager_without_any_students(self):
         other_mgr = None
         with connection.cursor() as c:
             other_mgr = self._acct(c, "mgr-empty", "Пустой Менеджер", ["manager"])
         self.login(other_mgr)
-        for url in (reverse("manager"), reverse("manager") + "?all=1", reverse("manager_parents")):
+        for url in (reverse("manager"), reverse("manager") + "?show=debts", reverse("manager_parents")):
             self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_parents_page_unlinked_first_and_has_link_form(self):
@@ -1042,7 +1042,7 @@ class ManagerTests(SkepticBase):
         self.login(self.manager)
         page = self.client.get(reverse("manager") + "?from=2026-01-01&to=2026-02-01")
         d = html_of(page)
-        self.assertTrue(any("from=2026-01-01" in h and "all=1" in h for h in d.hrefs))
+        self.assertTrue(any("from=2026-01-01" in h and "show=debts" in h for h in d.hrefs))
 
 
 class TeacherTests(SkepticBase):

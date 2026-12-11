@@ -1596,6 +1596,7 @@
           "review_total",
           "spelling_errors",
           "pronunciation_issues",
+          "pronunciation_correct",
           "pronunciation_unavailable",
           "active_seconds",
           "away_seconds",
@@ -1664,6 +1665,10 @@
             "minimum": 0
           },
           "pronunciation_issues": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pronunciation_correct": {
             "type": "integer",
             "minimum": 0
           },

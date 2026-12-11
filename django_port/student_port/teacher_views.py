@@ -18,7 +18,7 @@ from psycopg import Error as PsycopgError
 from .legacy import InvalidInput, RateLimited, StateConflict, rpc
 from .validation import NOTE_MAX, UNIT_MAX, InputError, clean_date, clean_text
 from .roles import role_required
-from .staff_ui import kpi, paginate, pct, pct_label, plural, sort_rows
+from .staff_ui import kpi, paginate, pct, pct_label, plural, search_rows, sort_rows, list_search, staff_list
 from .views import RATE_LIMITED_MESSAGE, RATE_LIMITED_NOTICE
 
 TASHKENT_TZ = ZoneInfo("Asia/Tashkent")
@@ -270,6 +270,8 @@ ROW_SORT_KEYS = {
     "interruptions": lambda r: r["interruptions"],
     "paste": lambda r: r["paste_attempts"],
     "notes": lambda r: r["flag_count"],
+    "pron": lambda r: r["pron_pct"],
+    "group": lambda r: r.get("group_name", ""),
 }
 
 
@@ -278,9 +280,13 @@ def _aggregate(rows):
     def total(key):
         return sum(row[key] for row in rows)
 
+    def distinct(flag):
+        # A student in two groups of the teacher has a row per group but is one person.
+        return len({row["id"] for row in rows if flag(row)})
+
     assigned, completed = total("assigned"), total("completed")
     return {
-        "students": len(rows),
+        "students": distinct(lambda row: True),
         "assigned": assigned,
         "completed": completed,
         "completed_pct": pct(completed, assigned),
@@ -289,14 +295,15 @@ def _aggregate(rows):
         "first_ratio": _ratio_parts(total("first_correct"), total("first_total"))[0],
         "final_pct": pct(total("final_correct"), total("final_total")),
         "review_pct": pct(total("review_correct"), total("review_total")),
-        "attention": sum(1 for row in rows if row["needs_attention"]),
-        "oral": sum(1 for row in rows if row["suggest_oral_check"]),
+        "attention": distinct(lambda row: row["needs_attention"]),
+        "oral": distinct(lambda row: row["suggest_oral_check"]),
         "interruptions": total("interruptions"),
         "paste": total("paste_attempts"),
         "active_seconds": total("active_seconds"),
         "away_seconds": total("away_seconds"),
         "spelling": total("spelling_errors"),
         "pronunciation": total("pronunciation_issues"),
+        "pron_students": distinct(lambda row: row["pronunciation_issues"]),
     }
 
 
@@ -370,6 +377,16 @@ async def _load_all_groups(request, filters, row_link_query):
     return loaded
 
 
+ATTENTION_PREVIEW = 10
+
+
+def _students_url(request, show=None):
+    """Link to the «Ученики» list, keeping an explicitly chosen report period."""
+    params = [("show", show)] if show else []
+    params += [(key, request.GET[key]) for key in ("from", "to") if key in request.GET]
+    return reverse("teacher_students") + (f"?{urlencode(params)}" if params else "")
+
+
 GROUP_SORT_KEYS = {
     "name": lambda g: g["name"],
     "level": lambda g: g["level"],
@@ -407,7 +424,8 @@ async def _groups_page(request, template, *, page_kind):
         "groups_count_label": _plural_ru(len(loaded), "группа", "группы", "групп"),
         "kpis": _agg_kpis(agg, lead=lead) if loaded else [],
         "agg": agg,
-        "attention_rows": attention_rows[:12],
+        "attention_rows": attention_rows[:ATTENTION_PREVIEW],
+        "attention_all_url": _students_url(request, "attention"),
         "attention_total": len(attention_rows),
         "sort_key": sort_key,
         "sort_dir": sort_dir,
@@ -434,8 +452,81 @@ async def groups(request):
     return await _groups_page(request, "teacher/groups.html", page_kind="groups")
 
 
+STUDENT_TABS = (
+    ("all", "Все", None),
+    ("attention", "Требуют внимания", lambda row: row["needs_attention"]),
+    ("debts", "Долги", lambda row: row["overdue"] > 0),
+    ("pron", "Произношение", lambda row: row["pronunciation_issues"] > 0),
+)
+
+
+@role_required("teacher")
+@require_GET
+async def students(request):
+    """«Ученики»: every student of every group of the teacher, with search, tabs and pagination."""
+    user = await request.auser()
+    filters = _report_filters(request.GET)
+    rate_limited = request.GET.get("notice") == RATE_LIMITED_NOTICE
+    loaded = []
+    try:
+        loaded = await _load_all_groups(request, filters, _report_search(filters))
+    except RateLimited:
+        rate_limited = True
+
+    rows = [row for group_data in loaded for row in group_data["rows"]]
+    rows.sort(key=lambda row: (_attention_key(row), row["group_name"].casefold()))
+    agg = _aggregate(rows)
+    rows, sort_key, sort_dir = sort_rows(rows, request, ROW_SORT_KEYS)
+    page_rows, list_ui, pager = staff_list(rows, request, text=lambda row: row["name"], tabs=STUDENT_TABS)
+    context = {
+        "student": user,
+        "display_name": _display_name(user),
+        "rows": page_rows,
+        "list_ui": list_ui,
+        "pager": pager,
+        "has_groups": bool(loaded),
+        "kpis": [
+            kpi("Ученики", agg["students"], f"в группах: {len(loaded)}"),
+            kpi("Требуют внимания", agg["attention"], "долги, низкая точность, вставки, прерывания",
+                "near" if agg["attention"] else ""),
+            kpi("Долги", agg["overdue"], "просроченных заданий", "bad" if agg["overdue"] else ""),
+            kpi("Произношение", agg["pron_students"], "учеников с замечаниями", "near" if agg["pron_students"] else ""),
+        ] if rows else [],
+        "sort_key": sort_key,
+        "sort_dir": sort_dir,
+        "filters": filters,
+        "period_label": f"{_date_label(filters['from'])} — {_date_label(filters['to'])}",
+        "period_presets": _period_presets(filters),
+        "invalid_period": filters["invalid_period"],
+        "rate_limited": rate_limited,
+        "rate_limited_message": RATE_LIMITED_MESSAGE,
+    }
+    return await sync_to_async(render)(request, "teacher/students.html", context)
+
+
 def _pct_label(pct):
     return f"{pct}%" if pct is not None else "—"
+
+
+def _pronunciation_numbers(entry):
+    """Pronunciation numbers of one student from what `teacher_group_report` returns (exact counts).
+
+    All three counts are final verdicts per word attempt (never the recognition confidence):
+    attempts with an assessment = accepted + issues; «без оценки» is counted separately."""
+    issues = int(entry.get("pronunciation_issues") or 0)
+    unavailable = int(entry.get("pronunciation_unavailable") or 0)
+    correct = int(entry.get("pronunciation_correct") or 0)
+    graded = correct + issues
+    accepted_pct = pct(correct, graded)
+    return {
+        "pron_graded": graded,
+        "pron_correct": correct,
+        "pron_issues": issues,
+        "pron_unavailable": unavailable,
+        "pron_pct": accepted_pct,
+        "pron_pct_label": pct_label(accepted_pct),
+        "pron_tone": _accuracy_tone(accepted_pct),
+    }
 
 
 def _student_row(entry, group_id, link_query):
@@ -510,6 +601,7 @@ def _student_row(entry, group_id, link_query):
         "late": int(entry.get("late") or 0),
         "spelling_errors": int(entry.get("spelling_errors") or 0),
         "pronunciation_issues": int(entry.get("pronunciation_issues") or 0),
+        **_pronunciation_numbers(entry),
         "flag_count": len(flags),
         "completed_share": pct(completed, assigned) or 0,
     }
@@ -583,6 +675,7 @@ async def group(request, group_id):
     attention_count = sum(1 for row in students if row["needs_attention"])
     agg = _aggregate(students)
     students, sort_key, sort_dir = sort_rows(students, request, ROW_SORT_KEYS)
+    page_rows, list_ui, pager = staff_list(students, request, text=lambda row: row["name"], tabs=STUDENT_TABS)
 
     sum_assigned = sum(row["assigned"] for row in students)
     sum_completed = sum(row["completed"] for row in students)
@@ -617,6 +710,9 @@ async def group(request, group_id):
         "roster": roster,
         "units": units,
         "students": students,
+        "rows": page_rows,
+        "list_ui": list_ui,
+        "pager": pager,
         "attention_count": attention_count,
         "agg": agg,
         "kpis": _agg_kpis(agg) if students else [],
@@ -674,10 +770,14 @@ async def oral_list(request):
         (row for row in all_rows if not row["suggest_oral_check"]),
         key=lambda row: (row["group_name"].casefold(), row["name"].casefold()),
     )
+    recommended_page, rec_ui, rec_pager = staff_list(recommended, request, text=lambda row: row["name"], page_param="rpage")
+    others_page, oth_ui, oth_pager = staff_list(others, request, text=lambda row: row["name"])
+    list_ui = {**oth_ui, "empty": not recommended_page and not others_page, "total": len(all_rows),
+               "matched": rec_ui["matched"] + oth_ui["matched"]}
     context = {
         "student": user,
         "display_name": _display_name(user),
-        "recommended": recommended,
+        "recommended": recommended_page,
         "kpis": [
             kpi("Рекомендованы", len(recommended), "по числу прерываний за 30 дней", "near" if recommended else ""),
             kpi("Всего учеников", len(all_rows), f"в группах: {len(groups_data)}"),
@@ -685,7 +785,12 @@ async def oral_list(request):
             kpi("Вставки", _agg_oral["paste"], "попытки вставить текст", "bad" if _agg_oral["paste"] else ""),
             kpi("Активное время", _duration_label(_agg_oral["active_seconds"]).replace("Нет данных", "—"), "за 30 дней"),
         ],
-        "others": others,
+        "others": others_page,
+        "recommended_total": rec_ui["matched"],
+        "others_total": oth_ui["matched"],
+        "recommended_pager": rec_pager,
+        "others_pager": oth_pager,
+        "list_ui": list_ui,
         "has_groups": bool(groups_data),
         "rate_limited": rate_limited,
         "rate_limited_message": RATE_LIMITED_MESSAGE,
@@ -848,6 +953,8 @@ async def student(request, group_id, student_id):
                 "verdict_label": VERDICT_LABELS.get(verdict, "Нет результата") if verdict else "Нет результата",
                 "verdict_tone": VERDICT_TONES.get(verdict, "muted") if verdict else "muted",
                 "pronunciation_label": PRONUNCIATION_REPORT_LABELS.get(pron) if pron else None,
+                "pronunciation_status": pron or None,
+                "pronunciation_tone": {"correct": "ok", "issue": "bad"}.get(pron, "muted"),
             })
 
     # DESIGN.md §8: everything expanded; long logs are paginated through GET parameters.
@@ -914,6 +1021,46 @@ async def student(request, group_id, student_id):
             kpi("Вставки", focus_summary["paste_attempts"], "попытки вставить текст",
                 "bad" if focus_summary["paste_attempts"] else ""),
         ]
+
+    # DESIGN.md §9: «Произношение» is expanded on the card. Only the final verdict is shown, never the
+    # recognition confidence. Numbers come from the group report row of this student (see
+    # `_pronunciation_numbers`); the last result per word comes from the attempts the report returns.
+    pron_kpis = []
+    summary = report.get("pronunciation_summary") if isinstance(report, dict) else None
+    if stats_row and isinstance(summary, dict):
+        # The student report returns the same exact counts for the same period; they win over the group row.
+        stats_row = {**stats_row, **_pronunciation_numbers({
+            "pronunciation_correct": summary.get("correct"),
+            "pronunciation_issues": summary.get("issues"),
+            "pronunciation_unavailable": summary.get("unavailable"),
+        })}
+    if stats_row:
+        accepted_sub = f"{pct_label(stats_row['pron_pct'])} от попыток с оценкой" if stats_row["pron_graded"] else "оценок пока нет"
+        pron_kpis = [
+            kpi("Попыток с оценкой", stats_row["pron_graded"], "принято или с замечанием"),
+            kpi("Принято", stats_row["pron_correct"], accepted_sub, "ok" if stats_row["pron_correct"] else "",
+                bar=stats_row["pron_pct"] or 0, bar_tone=stats_row["pron_tone"]),
+            kpi("Замечаний", stats_row["pron_issues"], "попыток с замечанием",
+                "near" if stats_row["pron_issues"] else ""),
+            kpi("Без оценки", stats_row["pron_unavailable"], "оценка произношения недоступна"),
+        ]
+    last_pron = {}
+    for attempt in attempts:
+        if attempt["pronunciation_status"] and attempt["word"].casefold() not in last_pron:
+            last_pron[attempt["word"].casefold()] = attempt
+    pron_words = []
+    for word in sorted((w for w in problem_words if w["pronunciation_issues"] > 0),
+                       key=lambda w: (-w["pronunciation_issues"], w["word"].casefold())):
+        last = last_pron.get(word["word"].casefold())
+        pron_words.append({
+            "word": word["word"],
+            "translation": word["translation"],
+            "issues": word["pronunciation_issues"],
+            "last_label": last["pronunciation_label"] if last else None,
+            "last_tone": last["pronunciation_tone"] if last else "muted",
+            "last_date": last["date_label"] if last else None,
+            "last_iso": last["date"] if last else None,
+        })
     attempts_page, attempts_pager = paginate(attempts, request, param="page", per_page=15, fragment="#attempts")
     events_page, events_pager = paginate(focus_events, request, param="epage", per_page=10, fragment="#events")
 
@@ -939,6 +1086,8 @@ async def student(request, group_id, student_id):
         "focus_summary": focus_summary,
         "focus_events": focus_events,
         "attempts": attempts,
+        "pron_kpis": pron_kpis,
+        "pron_words": pron_words,
         "kpis": kpis,
         "attempt_bars": attempt_bars,
         "review_bars": review_bars,

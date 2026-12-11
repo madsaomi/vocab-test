@@ -22,7 +22,7 @@
     <section class="section" aria-labelledby="top-debtors-heading">
       <div class="section-head">
         <h2 id="top-debtors-heading" class="section-title">Больше всего долгов</h2>
-        <a href="{% url 'manager' %}" class="text-link">Все должники →</a>
+        {% if debtors_total > top_debtors|length %}<a href="{{ debtors_url }}" class="text-link tabular-nums">Все {{ debtors_total }} →</a>{% else %}<a href="{{ debtors_url }}" class="text-link">Все должники →</a>{% endif %}
       </div>
       {% if top_debtors %}
       <div class="panel table-wrap">
@@ -71,6 +71,7 @@
         <p class="meta tabular-nums">Привязано {{ linked_count }} из {{ students|length }} учеников</p>
       </div>
       {% if unlinked_students %}
+      <h3 class="meta tabular-nums">Нужен код привязки: {{ unlinked_total }}</h3>
       <ul class="row-list">
         {% for learner in unlinked_students %}
         <li class="row-item">
@@ -79,6 +80,9 @@
         </li>
         {% endfor %}
       </ul>
+      {% if unlinked_total > unlinked_students|length %}
+      <p class="meta tabular-nums">Показаны {{ unlinked_students|length }} из {{ unlinked_total }}. <a href="{{ unlinked_url }}" class="text-link">Все {{ unlinked_total }} →</a></p>
+      {% endif %}
       {% endif %}
     </section>
   </div>
