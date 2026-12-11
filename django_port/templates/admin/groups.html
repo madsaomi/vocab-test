@@ -1,19 +1,19 @@
 {% extends "base.html" %}
+{% load staff_ui %}
 {% block title %}Группы — Stanford Vocabulary{% endblock %}
+{% block breadcrumbs %}<a href="{% url 'admin_overview' %}">Администратор</a><span class="crumb-sep">/</span><span>Группы</span>{% endblock %}
+{% block page_title %}Группы{% endblock %}
+{% block topbar_actions %}<span class="meta tabular-nums">Всего: {{ groups|length }}</span>{% endblock %}
+
 {% block content %}
 <div class="page">
-  <header class="page-head">
-    <div class="page-head-text">
-      <h1 class="page-title">Группы</h1>
-      <p class="meta tabular-nums">Всего: {{ groups|length }}</p>
-    </div>
-  </header>
-
   {% if rate_limited %}
   <div role="alert" class="notice notice-bad"><p>{{ rate_limited_message }}</p></div>
   {% elif status_message %}
   <div role="status" class="notice{% if status == 'saved' %} notice-ok{% else %} notice-bad{% endif %}"><p>{{ status_message }}</p></div>
   {% endif %}
+
+  {% include "staff/_kpis.html" %}
 
   <details class="disclosure" id="group-form"{% if editing or errors or status and status != "saved" %} open{% endif %}>
     <summary>{% if editing %}Редактирование: {{ form.name }}{% else %}Новая группа{% endif %}</summary>
@@ -92,25 +92,36 @@
     <table class="table">
       <thead>
         <tr>
-          <th scope="col">Группа</th>
-          <th scope="col">Уровень</th>
-          <th scope="col" class="num">Старт</th>
-          <th scope="col">Преподаватель</th>
-          <th scope="col">Менеджер</th>
+          {% sort_th "name" "Группа" %}
+          {% sort_th "level" "Уровень" %}
+          {% sort_th "start" "Старт" num=True %}
+          {% sort_th "teacher" "Преподаватель" %}
+          {% sort_th "manager" "Менеджер" %}
+          {% sort_th "students" "Учеников" num=True default_dir="desc" %}
+          {% sort_th "words" "Слов/день" num=True %}
+          <th scope="col">Учебные дни</th>
+          {% sort_th "pauses" "Паузы впереди" num=True %}
           <th scope="col" class="col-action">Действия</th>
         </tr>
       </thead>
       <tbody>
         {% for g in groups %}
-        <tr>
-          <td><span class="term"{% if g.is_current %} aria-current="page"{% endif %}>{{ g.name }}</span></td>
+        <tr{% if g.is_current %} class="is-selected"{% endif %}>
+          <td class="wrap"><span class="term"{% if g.is_current %} aria-current="page"{% endif %}>{{ g.name }}</span>
+            <span class="cell-sub"><span class="status {% if g.started %}tone-ok{% else %}tone-muted{% endif %}">{% if g.started %}Идёт{% else %}До старта{% endif %}</span></span></td>
           <td data-label="Уровень">{{ g.level }}</td>
           <td class="num" data-label="Старт"><time datetime="{{ g.starts_on }}">{{ g.starts_on_label }}</time></td>
-          <td data-label="Преподаватель">{% if g.teacher_label %}{{ g.teacher_label }}{% else %}<span class="tone-muted">не назначен</span>{% endif %}</td>
-          <td data-label="Менеджер">{% if g.manager_label %}{{ g.manager_label }}{% else %}<span class="tone-muted">не назначен</span>{% endif %}</td>
+          <td data-label="Преподаватель">{% if g.teacher_label %}{{ g.teacher_label }}{% else %}<span class="status tone-bad">не назначен</span>{% endif %}</td>
+          <td data-label="Менеджер">{% if g.manager_label %}{{ g.manager_label }}{% else %}<span class="status tone-bad">не назначен</span>{% endif %}</td>
+          <td class="num" data-label="Учеников">
+            <span class="cell-bar"><span>{{ g.students_count }}</span>{% share_bar g.students_share %}<span class="cell-bar-num">{{ g.students_share }}%</span></span>
+          </td>
+          <td class="num" data-label="Слов/день">{{ g.words_per_day }}</td>
+          <td class="nowrap" data-label="Учебные дни">{{ g.weekdays_label }}</td>
+          <td class="num" data-label="Паузы впереди">{{ g.pauses_count }}</td>
           <td class="col-action">
             <a href="{{ g.edit_url }}" class="btn btn-secondary btn-sm">Изменить</a>
-            <a href="{{ g.calendar_url }}" class="btn btn-ghost btn-sm">Календарь</a>
+            <a href="{{ g.calendar_url }}" class="btn btn-secondary btn-sm">Календарь и паузы</a>
           </td>
         </tr>
         {% endfor %}

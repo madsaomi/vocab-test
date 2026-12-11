@@ -1,0 +1,12 @@
+{% if pager.show %}
+<nav class="pager" aria-label="Страницы">
+  <p class="meta tabular-nums">{{ pager.first }}–{{ pager.last }} из {{ pager.total }}</p>
+  <ul class="pager-list">
+    {% if pager.prev %}<li><a class="pager-link" href="{{ pager.prev }}" rel="prev">← Назад</a></li>{% endif %}
+    {% for link in pager.links %}
+    <li><a class="pager-link{% if link.current %} is-current{% endif %}" href="{{ link.url }}"{% if link.current %} aria-current="page"{% endif %}>{{ link.n }}</a></li>
+    {% endfor %}
+    {% if pager.next %}<li><a class="pager-link" href="{{ pager.next }}" rel="next">Дальше →</a></li>{% endif %}
+  </ul>
+</nav>
+{% endif %}

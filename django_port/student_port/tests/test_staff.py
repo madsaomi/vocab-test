@@ -242,11 +242,7 @@ class StaffPagesTests(TestCase):
     def test_groups_navigation_is_only_visible_to_teacher(self):
         self.login(self.teacher)
         page = self.client.get(reverse("teacher_groups"))
-        self.assertContains(
-            page,
-            f'<a href="{reverse("teacher_groups")}" aria-current="page">Группы</a>',
-            html=True,
-        )
+        self.assertContains(page, f'href="{reverse("teacher_groups")}" class="side-link" aria-current="page"')
         self.login(self.student)
         page = self.client.get(reverse("today"))
         self.assertNotContains(page, f'href="{reverse("teacher_groups")}"')
@@ -256,10 +252,10 @@ class StaffPagesTests(TestCase):
     def test_root_opens_each_staff_workspace(self):
         owner = Account.objects.get(username="staff-owner@example.test")
         for account, expected in (
-            (self.manager, reverse("manager")),
-            (owner, reverse("admin_groups")),
-            # One group -> straight to its report, otherwise the list.
-            (self.teacher, reverse("teacher_group", args=[self.group_id])),
+            (self.manager, reverse("manager_overview")),
+            (owner, reverse("admin_overview")),
+            # Every staff role lands on its overview.
+            (self.teacher, reverse("teacher_overview")),
         ):
             with self.subTest(account=account.username):
                 self.login(account)
@@ -274,7 +270,7 @@ class StaffPagesTests(TestCase):
             )
         self.login(self.teacher)
         self.assertRedirects(
-            self.client.get(reverse("today")), reverse("teacher_groups"), fetch_redirect_response=False,
+            self.client.get(reverse("today")), reverse("teacher_overview"), fetch_redirect_response=False,
         )
 
     def test_multi_role_user_lands_on_first_role_and_nav_is_ordered(self):
@@ -283,18 +279,18 @@ class StaffPagesTests(TestCase):
                 "insert into public.user_roles (user_id, role) values (%s, 'manager')", [self.teacher.pk],
             )
         self.login(self.teacher)
-        self.assertRedirects(self.client.get(reverse("today")), reverse("manager"), fetch_redirect_response=False)
+        self.assertRedirects(self.client.get(reverse("today")), reverse("manager_overview"), fetch_redirect_response=False)
         page = self.client.get(reverse("teacher_groups"))
         labels = [item["label"] for item in page.context["staff_nav"]]
-        self.assertEqual(labels, ["Должники", "Родители", "Группы", "Устные проверки"])
+        self.assertEqual(labels, ["Обзор", "Должники", "Родители", "Обзор", "Группы", "Устные проверки"])
         self.assertNotContains(page, "Преподаватель ·")
 
     def test_nav_shows_only_own_role_sections_and_every_role_has_account_menu(self):
         owner = Account.objects.get(username="staff-owner@example.test")
         expected = {
-            self.teacher: ["Группы", "Устные проверки"],
-            self.manager: ["Должники", "Родители"],
-            owner: ["Группы", "Словарь", "Повторение"],
+            self.teacher: ["Обзор", "Группы", "Устные проверки"],
+            self.manager: ["Обзор", "Должники", "Родители"],
+            owner: ["Обзор", "Группы", "Словарь", "Повторение"],
             self.student: None,
         }
         for account, labels in expected.items():

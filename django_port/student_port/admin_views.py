@@ -23,6 +23,7 @@ from .validation import (
     GROUP_TITLE_MAX, LEVEL_MAX, REASON_MAX, InputError, clean_date, clean_text,
 )
 from .roles import role_required
+from .staff_ui import kpi, paginate, pct, plural, sort_rows
 from .views import RATE_LIMITED_MESSAGE, RATE_LIMITED_NOTICE, _bounded_int, _display_name
 from .vocabulary_xlsx import VocabularyValidationError, read_vocabulary, vocabulary_error_message
 
@@ -107,6 +108,15 @@ def _iso(value) -> str:
     return value.isoformat()
 
 
+def _datetime_label(value) -> str:
+    if value is None:
+        return ""
+    local = value.astimezone(TASHKENT) if isinstance(value, datetime) and value.tzinfo else value
+    if isinstance(local, datetime):
+        return local.strftime("%d.%m.%Y, %H:%M")
+    return _date_label(local)
+
+
 def _valid_date(value) -> bool:
     # ASCII YYYY-MM-DD inside the allowed window (2020-01-01 .. 2100-12-31).
     try:
@@ -158,10 +168,24 @@ def _tashkent_today() -> date:
 # --------------------------------------------------------------------------- groups
 
 
+WEEKDAY_SHORT = ("Пн", "Вт", "Ср", "Чт", "Пт")
+
+
 async def _load_groups_data(request):
     raw_groups = await query(
         request,
-        "select id, name, level, starts_on, manager_id from public.groups order by starts_on, name",
+        "select id, name, level, starts_on, manager_id, words_per_day, teaching_days "
+        "from public.groups order by starts_on, name",
+    )
+    enrolled_rows = await query(
+        request,
+        "select group_id, count(*)::int as n from public.enrollments "
+        "where withdrawn_at is null group by group_id",
+    )
+    pause_rows = await query(
+        request,
+        "select group_id, count(*)::int as n from public.group_pauses where last_day >= %s group by group_id",
+        [_tashkent_today().isoformat()],
     )
     raw_profiles = await query(
         request,
@@ -184,23 +208,35 @@ async def _load_groups_data(request):
         "students": with_role("student"),
         "teacher_by_group": {e["group_id"]: e["teacher_id"] for e in raw_teacher_groups},
         "name_by_id": {p["id"]: p["display_name"] for p in raw_profiles},
+        "enrolled_by_group": {e["group_id"]: e["n"] for e in enrolled_rows},
+        "pauses_by_group": {e["group_id"]: e["n"] for e in pause_rows},
     }
 
 
 def _decorate_groups(data, edit_id):
     items = []
+    total_enrolled = sum(data["enrolled_by_group"].values()) or 0
+    today_iso = _tashkent_today().isoformat()
     for group in data["raw_groups"]:
         group_id = group["id"]
         teacher_id = data["teacher_by_group"].get(group_id)
         manager_id = group["manager_id"]
+        students_count = data["enrolled_by_group"].get(group_id, 0)
+        days = sorted(int(d) for d in (group.get("teaching_days") or []))
         items.append({
             "id": group_id,
             "name": group["name"],
             "level": group["level"],
             "starts_on": group["starts_on"],
             "starts_on_label": _date_label(group["starts_on"]),
+            "started": _iso(group["starts_on"]) <= today_iso,
             "teacher_label": data["name_by_id"].get(teacher_id),
             "manager_label": data["name_by_id"].get(manager_id) if manager_id else None,
+            "students_count": students_count,
+            "students_share": pct(students_count, total_enrolled) or 0,
+            "words_per_day": group.get("words_per_day"),
+            "weekdays_label": " ".join(WEEKDAY_SHORT[d - 1] for d in days if 1 <= d <= 5) or "—",
+            "pauses_count": data["pauses_by_group"].get(group_id, 0),
             "calendar_url": reverse("admin_group_calendar", args=[group_id]),
             "edit_url": f"{reverse('admin_groups')}?edit={group_id}",
             "is_current": bool(edit_id) and str(group_id).lower() == edit_id.lower(),
@@ -225,8 +261,40 @@ def _students_choices(students, student_ids):
     ]
 
 
+GROUP_SORT_KEYS = {
+    "name": lambda g: g["name"],
+    "level": lambda g: g["level"],
+    "start": lambda g: g["starts_on"],
+    "teacher": lambda g: g["teacher_label"],
+    "manager": lambda g: g["manager_label"],
+    "students": lambda g: g["students_count"],
+    "words": lambda g: g["words_per_day"],
+    "pauses": lambda g: g["pauses_count"],
+}
+
+
+def _groups_kpis(items, data):
+    started = sum(1 for g in items if g["started"])
+    enrolled = sum(g["students_count"] for g in items)
+    no_teacher = sum(1 for g in items if not g["teacher_label"])
+    no_manager = sum(1 for g in items if not g["manager_label"])
+    pauses = sum(g["pauses_count"] for g in items)
+    words = [g["words_per_day"] for g in items if g["words_per_day"]]
+    return [
+        kpi("Группы", len(items), f"идут: {started} · до старта: {len(items) - started}"),
+        kpi("Учеников в группах", enrolled, f"активных учеников всего: {len(data['students'])}"),
+        kpi("Без преподавателя", no_teacher, "нужно назначить" if no_teacher else "у всех назначен",
+            "bad" if no_teacher else ""),
+        kpi("Без менеджера", no_manager, "нужно назначить" if no_manager else "у всех назначен",
+            "bad" if no_manager else ""),
+        kpi("Паузы впереди", pauses, "праздники и каникулы в группах"),
+        kpi("Слов в день", round(sum(words) / len(words), 1) if words else "—", "в среднем по группам"),
+    ]
+
+
 def _groups_context(request, user, data, form, errors, status="", rate_limited=False):
     edit_id = form["id"] if form.get("mode") == "update" else ""
+    items, sort_key, sort_dir = sort_rows(_decorate_groups(data, edit_id), request, GROUP_SORT_KEYS)
     return {
         "student": user,
         "display_name": _display_name(user),
@@ -235,7 +303,10 @@ def _groups_context(request, user, data, form, errors, status="", rate_limited=F
         "rate_limited": rate_limited,
         "rate_limited_message": RATE_LIMITED_MESSAGE,
         "notice_enabled": bool(data["teachers"]) and bool(data["managers"]),
-        "groups": _decorate_groups(data, edit_id),
+        "groups": items,
+        "kpis": _groups_kpis(items, data),
+        "sort_key": sort_key,
+        "sort_dir": sort_dir,
         "teachers": _profile_choices(data["teachers"]),
         "managers": _profile_choices(data["managers"]),
         "students": _students_choices(data["students"], form.get("student_ids", set())),
@@ -243,6 +314,133 @@ def _groups_context(request, user, data, form, errors, status="", rate_limited=F
         "editing": form.get("mode") == "update",
         "errors": errors,
     }
+
+
+# --------------------------------------------------------------------------- overview
+
+
+async def _own_imports_summary(request):
+    """Committed imports visible to this admin. vocabulary_imports RLS shows each admin only
+    their own rows, so the KPI is labelled «Ваши импорты» rather than claiming a global count."""
+    return await query(
+        request,
+        "select count(*)::int as n, max(committed_at) as last_at from public.vocabulary_imports "
+        "where committed_at is not null",
+    )
+
+
+async def _overview_data(request):
+    today_iso = _tashkent_today().isoformat()
+    groups_data = await _load_groups_data(request)
+    teacher_ids = {tid for tid in groups_data["teacher_by_group"].values()}
+    role_rows = await query(
+        request,
+        "select ur.role::text as role, count(*)::int as n from public.user_roles ur "
+        "join public.profiles p on p.id = ur.user_id where p.active group by ur.role",
+    )
+    enrolled_distinct = await query(
+        request,
+        "select count(distinct student_id)::int as n from public.enrollments where withdrawn_at is null",
+    )
+    words = await query(
+        request,
+        "select content->>'level' as level, content->>'unit' as unit, count(*)::int as words, "
+        "min((content->>'day')::int) as first_day, max((content->>'day')::int) as last_day "
+        "from (select distinct on (sense_id) content from public.word_versions order by sense_id, version desc) v "
+        "group by 1, 2 order by 1, 2",
+    )
+    imports = await _own_imports_summary(request)
+    return {
+        "today_iso": today_iso,
+        "groups_data": groups_data,
+        "teacher_ids": teacher_ids,
+        "role_counts": {row["role"]: row["n"] for row in role_rows},
+        "enrolled_students": enrolled_distinct[0]["n"] if enrolled_distinct else 0,
+        "words": words,
+        "imports": imports[0] if imports else {"n": 0, "last_at": None},
+    }
+
+
+def _vocabulary_stats(words):
+    """Per-level and per-unit tables of the latest word versions."""
+    total = sum(row["words"] for row in words)
+    by_level = {}
+    for row in words:
+        level = by_level.setdefault(row["level"], {"level": row["level"], "words": 0, "units": 0})
+        level["words"] += row["words"]
+        level["units"] += 1
+    levels = [
+        {**level, "share": pct(level["words"], total) or 0}
+        for level in by_level.values()
+    ]
+    units = [
+        {
+            "level": row["level"], "unit": row["unit"], "words": row["words"],
+            "days": (f"{row['first_day']}–{row['last_day']}" if row["first_day"] != row["last_day"] else str(row["first_day"])),
+            "share": pct(row["words"], total) or 0,
+        }
+        for row in words
+    ]
+    return {"total": total, "levels": levels, "units": units}
+
+
+@role_required("admin")
+@require_http_methods(["GET"])
+async def overview(request):
+    user = await request.auser()
+    context = {
+        "student": user,
+        "display_name": _display_name(user),
+        "rate_limited": request.GET.get("notice") == RATE_LIMITED_NOTICE,
+        "rate_limited_message": RATE_LIMITED_MESSAGE,
+    }
+    try:
+        data = await _overview_data(request)
+    except RateLimited:
+        context["rate_limited"] = True
+        context["kpis"] = []
+        return await sync_to_async(render)(request, "admin/overview.html", context)
+
+    groups_data = data["groups_data"]
+    items = _decorate_groups(groups_data, "")
+    items, sort_key, sort_dir = sort_rows(items, request, GROUP_SORT_KEYS)
+    stats = _vocabulary_stats(data["words"])
+    roles = data["role_counts"]
+    teachers_total = roles.get("teacher", 0)
+    idle_teachers = len([t for t in groups_data["teachers"] if t["id"] not in data["teacher_ids"]])
+    started = sum(1 for g in items if g["started"])
+    pauses = sum(g["pauses_count"] for g in items)
+    attention = []
+    for group in items:
+        if not group["teacher_label"]:
+            attention.append({"group": group, "text": "нет преподавателя"})
+        if not group["manager_label"]:
+            attention.append({"group": group, "text": "нет менеджера"})
+        if not group["students_count"]:
+            attention.append({"group": group, "text": "нет учеников"})
+    last_import = data["imports"]["last_at"]
+    context.update({
+        "kpis": [
+            kpi("Группы", len(items), f"идут: {started} · до старта: {len(items) - started}",
+                href=reverse("admin_groups")),
+            kpi("Ученики", roles.get("student", 0), f"в группах: {data['enrolled_students']}"),
+            kpi("Преподаватели", teachers_total, f"без группы: {idle_teachers}"),
+            kpi("Менеджеры", roles.get("manager", 0), "активные профили"),
+            kpi("Слов в словаре", stats["total"],
+                f"уровней: {len(stats['levels'])} · юнитов: {len(stats['units'])}",
+                href=reverse("admin_vocabulary")),
+            kpi("Паузы впереди", pauses, "в расписаниях групп"),
+        ],
+        "groups": items,
+        "sort_key": sort_key,
+        "sort_dir": sort_dir,
+        "attention": attention,
+        "vocabulary": stats,
+        "last_import_label": _datetime_label(last_import),
+        "imports_count": data["imports"]["n"],
+        "today_label": _date_label(data["today_iso"]),
+    })
+    return await sync_to_async(render)(request, "admin/overview.html", context)
 
 
 @role_required("admin")
@@ -444,6 +642,25 @@ async def _calendar_context(request, user, group_id, *, checked_weekdays=None, w
             "cancelable": first_day > today.isoformat(),
         })
 
+    study_days = [d for d in preview_days if d["study_day"]]
+    new_words_total = sum(int(d["new_words"] or 0) for d in study_days)
+    pause_days = sum(1 for d in preview_days if d["status"] == "pause")
+    selected_days = [w for w in weekdays if w["checked"]]
+    kpis = [
+        kpi("Слов в учебный день", group["words_per_day"], "по настройкам группы"),
+        kpi("Учебных дней в неделю", len(selected_days), " ".join(
+            WEEKDAY_SHORT[w["value"] - 1] for w in weekdays if w["checked"]) or "не выбраны"),
+        kpi("Учебных дней в окне", len(study_days), f"из {len(preview_days)} показанных"),
+        kpi("Новых слов в окне", new_words_total, "по ближайшим 14 дням"),
+        kpi("Паузы впереди", len(pauses_list), f"дней паузы в окне: {pause_days}",
+            "near" if pauses_list else ""),
+    ]
+    bars = [
+        {"label": str(d["date_label"])[:5], "value": int(d["new_words"] or 0) if d["study_day"] else 0,
+         "tone": "" if d["study_day"] else "muted"}
+        for d in preview_days
+    ]
+
     return {
         "student": user,
         "display_name": _display_name(user),
@@ -454,6 +671,9 @@ async def _calendar_context(request, user, group_id, *, checked_weekdays=None, w
         "weekdays": weekdays,
         "from_day": resolved_from,
         "preview_days": preview_days,
+        "kpis": kpis,
+        "bars": bars,
+        "today_label": _date_label(today),
         "pauses": pauses_list,
         "status": status,
         "rate_limited": rate_limited,
@@ -610,6 +830,31 @@ async def vocabulary(request):
             await _publish_vocabulary(request, context)
         else:
             await _preview_vocabulary(request, context)
+    try:
+        words = await query(
+            request,
+            "select content->>'level' as level, content->>'unit' as unit, count(*)::int as words, "
+            "min((content->>'day')::int) as first_day, max((content->>'day')::int) as last_day "
+            "from (select distinct on (sense_id) content from public.word_versions order by sense_id, version desc) v "
+            "group by 1, 2 order by 1, 2",
+        )
+        imports = await _own_imports_summary(request)
+    except RateLimited:
+        words, imports = [], []
+    stats = _vocabulary_stats(words)
+    last_at = imports[0]["last_at"] if imports else None
+    context["vocabulary"] = stats
+    context["kpis"] = [
+        kpi("Слов в словаре", stats["total"], "последние версии значений"),
+        kpi("Уровней", len(stats["levels"]), "в словаре"),
+        kpi("Юнитов", len(stats["units"]), "во всех уровнях"),
+        kpi("Ваши импорты", imports[0]["n"] if imports else 0, f"последний: {_datetime_label(last_at) or '—'}"),
+    ]
+    if context["rows"]:
+        context["kpis"].append(kpi("В предпросмотре", len(context["rows"]),
+                                   "строк без ошибок" if not context["errors"] else "есть ошибки"))
+    if context["errors"]:
+        context["kpis"].append(kpi("Ошибок в файле", len(context["errors"]), "исправьте и загрузите снова", "bad"))
 
     return await sync_to_async(render)(request, "admin/vocabulary.html", context)
 
@@ -683,13 +928,26 @@ async def _publish_vocabulary(request, context):
 
 
 def _ladder(settings):
+    """Interval ladder rows; `share` is the interval relative to the longest one (for the bar)."""
+    def days(key, minutes=False):
+        try:
+            value = int(settings[key])
+        except (KeyError, TypeError, ValueError):
+            return 0
+        return value / 1440 if minutes else value
+
+    longest = days("day_extended") or 1
     return (
-        {"step": "Лимит сессии", "value": f"{settings['session_limit']} слов", "hint": "за один подход"},
-        {"step": "Ступень 1", "value": f"{settings['short_minutes']} мин", "hint": "после изучения"},
-        {"step": "Ступень 2", "value": f"{settings['day_two']} дн.", "hint": "короткий закреп"},
-        {"step": "Ступень 3", "value": f"{settings['day_week']} дн.", "hint": "недельный цикл"},
-        {"step": "Ступень 4", "value": f"{settings['day_month']} дн.", "hint": "A1–B1 → выучено"},
-        {"step": "Ступень 5", "value": f"{settings['day_extended']} дн.", "hint": "B2–C2 → повтор"},
+        {"step": "Лимит сессии", "value": f"{settings['session_limit']} слов", "hint": "за один подход", "share": None},
+        {"step": "Ступень 1", "value": f"{settings['short_minutes']} мин", "hint": "после изучения",
+         "share": max(1, round(100 * days("short_minutes", True) / longest))},
+        {"step": "Ступень 2", "value": f"{settings['day_two']} дн.", "hint": "короткий закреп",
+         "share": min(100, round(100 * days("day_two") / longest))},
+        {"step": "Ступень 3", "value": f"{settings['day_week']} дн.", "hint": "недельный цикл",
+         "share": min(100, round(100 * days("day_week") / longest))},
+        {"step": "Ступень 4", "value": f"{settings['day_month']} дн.", "hint": "A1–B1 → выучено",
+         "share": min(100, round(100 * days("day_month") / longest))},
+        {"step": "Ступень 5", "value": f"{settings['day_extended']} дн.", "hint": "B2–C2 → повтор", "share": 100},
     )
 
 
@@ -736,14 +994,34 @@ def _review_render_context(user, settings, mapping_rows, *, errors=None, mapping
         "cefr_levels": CEFR_LEVELS,
     }
     if not rate_limited and settings:
+        saved_mapping = [row for row in mapping_rows if row.get("level") and row.get("cefr")]
+        by_cefr = {}
+        for row in saved_mapping:
+            by_cefr.setdefault(row["cefr"], []).append(row["level"])
+        try:
+            ladder = _ladder(settings)
+        except (KeyError, TypeError, ValueError):
+            ladder = ()
         context.update({
             "settings": settings,
-            "ladder": _ladder(settings),
+            "ladder": ladder,
+            "kpis": [
+                kpi("Лимит сессии", settings.get("session_limit", "—"), "слов за один подход"),
+                kpi("Первая ступень", f"{settings.get('short_minutes', '—')} мин", "после изучения слов"),
+                kpi("Длительное повторение", f"{settings.get('day_extended', '—')} дн.", "самая длинная ступень"),
+                kpi("Уровней сопоставлено", len(saved_mapping), f"CEFR-уровней: {len(by_cefr)} из {len(CEFR_LEVELS)}"),
+            ],
+            "cefr_summary": [
+                {"cefr": cefr, "levels": ", ".join(by_cefr.get(cefr, [])) or "—", "count": len(by_cefr.get(cefr, []))}
+                for cefr in CEFR_LEVELS
+            ],
             "review_fields": _review_fields(settings, errors),
             "mapping_rows": mapping_rows,
         })
     else:
         context.update({
+            "kpis": [],
+            "cefr_summary": [],
             "settings": {},
             "ladder": [],
             "review_fields": _review_fields({}, errors),

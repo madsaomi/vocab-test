@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% load staff_ui %}
+{% block title %}Обзор — Stanford Vocabulary{% endblock %}
+{% block breadcrumbs %}<span>Менеджер</span>{% endblock %}
+{% block page_title %}Обзор{% endblock %}
+{% block topbar_actions %}
+{% if report %}<span class="meta tabular-nums">На <time datetime="{{ report.today }}">{{ today_label }}</time> по Ташкенту</span>{% endif %}
+<a href="{% url 'manager' %}" class="btn btn-primary btn-sm">Открыть должников</a>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+  {% if report_error %}
+  <div role="alert" class="notice notice-bad"><p>{{ report_error }}</p></div>
+  {% endif %}
+
+  {% if report %}
+  {% if students %}
+  {% include "staff/_kpis.html" %}
+
+  <div class="split">
+    <section class="section" aria-labelledby="top-debtors-heading">
+      <div class="section-head">
+        <h2 id="top-debtors-heading" class="section-title">Больше всего долгов</h2>
+        <a href="{% url 'manager' %}" class="text-link">Все должники →</a>
+      </div>
+      {% if top_debtors %}
+      <div class="panel table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Ученик</th>
+              <th scope="col">Группа</th>
+              <th scope="col" class="num">Просрочено</th>
+              <th scope="col" class="num">Повторение</th>
+              <th scope="col">Telegram</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for learner in top_debtors %}
+            <tr class="is-flagged">
+              <td class="wrap"><span class="term">{{ learner.name }}</span></td>
+              <td data-label="Группа">{{ learner.groups_label|default:"—" }}</td>
+              <td class="num" data-label="Просрочено"><span class="{% if learner.overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ learner.overdue }}</span></td>
+              <td class="num" data-label="Повторение"><span class="{% if learner.review_overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ learner.review_overdue }}</span></td>
+              <td data-label="Telegram"><span class="status {{ learner.telegram_tone }}">{{ learner.telegram_label }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if debtors_total > top_debtors|length %}
+      <p class="meta tabular-nums">Показаны {{ top_debtors|length }} из {{ debtors_total }} учеников с долгами.</p>
+      {% endif %}
+      {% else %}
+      <div class="empty">
+        <p class="empty-title tone-ok">Долгов нет</p>
+        <p class="meta">Ни у одного ученика нет просроченных заданий и повторений.</p>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="section" aria-labelledby="telegram-heading">
+      <div class="section-head">
+        <h2 id="telegram-heading" class="section-title">Родители в Telegram</h2>
+        <a href="{% url 'manager_parents' %}" class="text-link">Все привязки →</a>
+      </div>
+      <div class="panel panel-pad stack">
+        <p class="big-number tabular-nums">{{ telegram_share }}%</p>
+        {% share_bar telegram_share "ok" %}
+        <p class="meta tabular-nums">Привязано {{ linked_count }} из {{ students|length }} учеников</p>
+      </div>
+      {% if unlinked_students %}
+      <ul class="row-list">
+        {% for learner in unlinked_students %}
+        <li class="row-item">
+          <div class="row-main"><span class="row-title">{{ learner.name }}</span><span class="meta">{{ learner.telegram_label }}</span></div>
+          <div class="row-actions"><a href="{{ learner.link_url }}" class="btn btn-secondary btn-sm">Создать код</a></div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="section" aria-labelledby="week-heading">
+    <div class="section-head">
+      <h2 id="week-heading" class="section-title">Уведомления родителям за 7 дней</h2>
+      <p class="meta tabular-nums">Всего {{ notification_stats.week_count }} · доставлено {{ notification_stats.week_sent }} · ошибок {{ notification_stats.week_failed }}</p>
+    </div>
+    <div class="panel panel-pad">
+      {% day_bars notification_stats.per_day %}
+      <p class="meta">Зелёные столбики — доставлено, красные — не доставлено или в очереди. Данные по последним 30 записям.</p>
+    </div>
+  </section>
+  {% else %}
+  <div class="empty"><p class="empty-title">Закреплённых учеников пока нет</p></div>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

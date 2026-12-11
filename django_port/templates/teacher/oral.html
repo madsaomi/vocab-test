@@ -1,29 +1,30 @@
 {% extends "base.html" %}
+{% load staff_ui %}
 {% block title %}Устные проверки{% if info %} — {{ info.student_name }}{% endif %} — Stanford Vocabulary{% endblock %}
+{% block breadcrumbs %}<a href="{% url 'teacher_overview' %}">Учитель</a><span class="crumb-sep">/</span><a href="{% url 'teacher_oral_list' %}">Устные проверки</a><span class="crumb-sep">/</span><span>{% if info %}{{ info.student_name }}{% else %}Ученик{% endif %}</span>{% endblock %}
+{% block page_title %}Устные проверки{% endblock %}
+{% block topbar_actions %}
+{% if info %}
+  {% if draft %}
+    {% if show_continue_draft %}
+    <a href="{{ oral_url }}?check={{ draft.id }}" class="btn {% if check and not check_finished %}btn-secondary{% else %}btn-primary{% endif %} btn-sm">Продолжить проверку</a>
+    {% endif %}
+  {% else %}
+  <form method="post" action="{{ oral_url }}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="start">
+    <button type="submit" class="btn {% if check and not check_finished %}btn-secondary{% else %}btn-primary{% endif %} btn-sm">Сформировать набор слов</button>
+  </form>
+  {% endif %}
+{% endif %}
+{% endblock %}
+
 {% block content %}
 <div class="page">
-  <header class="page-head">
-    <div class="page-head-text">
-      <a href="{{ student_url }}" class="back-link">← Карточка ученика</a>
-      <h1 class="page-title">Устные проверки</h1>
-      {% if info %}
-      <p class="meta">{{ info.student_name }} · {{ info.group_name }}</p>
-      {% endif %}
-    </div>
-    {% if info %}
-      {% if draft %}
-        {% if show_continue_draft %}
-        <a href="{{ oral_url }}?check={{ draft.id }}" class="btn {% if check and not check_finished %}btn-secondary{% else %}btn-primary{% endif %}">Продолжить проверку</a>
-        {% endif %}
-      {% else %}
-      <form method="post" action="{{ oral_url }}">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="start">
-        <button type="submit" class="btn {% if check and not check_finished %}btn-secondary{% else %}btn-primary{% endif %}">Сформировать набор слов</button>
-      </form>
-      {% endif %}
-    {% endif %}
-  </header>
+  <a href="{{ student_url }}" class="back-link">← Карточка ученика</a>
+  {% if info %}
+  <p class="meta">{{ info.student_name }} · {{ info.group_name }}</p>
+  {% endif %}
 
   {% if rate_limited %}
   <div role="alert" class="notice notice-bad">
@@ -45,6 +46,7 @@
   </div>
   {% endif %}
 
+  {% if info and kpis %}{% include "staff/_kpis.html" %}{% endif %}
   {% if check and not check_finished %}
   <section class="section" aria-labelledby="oral-active-title">
     <div class="section-head">
@@ -139,39 +141,37 @@
   {% endif %}
 
   {% if info %}
-  <details class="more">
-    <summary id="oral-history-title">История{% if checks %} ({{ checks|length }}){% endif %}</summary>
-    <div class="more-body">
-      {% if checks %}
-      <div class="panel table-wrap" tabindex="0" role="region" aria-label="История устных проверок">
-        <table class="table">
-          <thead>
-            <tr>
-              <th scope="col">Проверка</th>
-              <th scope="col" class="num">Итог</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for entry in checks %}
-            <tr>
-              <td>
-                <a href="{{ entry.url }}" class="link-strong"{% if entry.is_current %} aria-current="page"{% endif %}>
-                  <time datetime="{{ entry.timestamp_iso }}">{{ entry.timestamp_label }}</time>
-                </a>
-              </td>
-              <td class="num" data-label="Итог">
-                <span class="status {% if entry.finished %}tone-ok{% else %}tone-muted{% endif %}">{{ entry.status_text }}</span>
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}
-      <p class="meta">Проверок пока нет.</p>
-      {% endif %}
+  <section class="section" aria-labelledby="oral-history-title">
+    <h2 class="section-title" id="oral-history-title">История{% if checks %} ({{ checks|length }}){% endif %}</h2>
+    {% if checks %}
+    <div class="panel table-wrap" tabindex="0" role="region" aria-label="История устных проверок">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Проверка</th>
+            <th scope="col" class="num">Итог</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entry in checks %}
+          <tr>
+            <td>
+              <a href="{{ entry.url }}" class="link-strong"{% if entry.is_current %} aria-current="page"{% endif %}>
+                <time datetime="{{ entry.timestamp_iso }}">{{ entry.timestamp_label }}</time>
+              </a>
+            </td>
+            <td class="num" data-label="Итог">
+              <span class="status {% if entry.finished %}tone-ok{% else %}tone-muted{% endif %}">{{ entry.status_text }}</span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
-  </details>
+    {% else %}
+    <p class="meta">Проверок пока нет.</p>
+    {% endif %}
+  </section>
   {% endif %}
 </div>
 {% endblock %}

@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import re
 from urllib.parse import urlencode
 from uuid import UUID
@@ -19,6 +19,7 @@ from .validation import (
     SEARCH_MAX, InputError, clean_date, clean_person_name, clean_phone, clean_text,
 )
 from .roles import role_required
+from .staff_ui import kpi, paginate, pct, sort_rows
 from .views import RATE_LIMITED_MESSAGE, _display_name
 
 
@@ -187,6 +188,9 @@ def _dashboard_context(report, query, mode, detail_id, selected_id):
             "open_tasks": student_open,
             "closed_tasks": student_closed,
             "total_tasks": len(student_open) + len(student_closed),
+            "pending": student.get("pending", 0),
+            "late": student.get("late", 0),
+            "debt_total": student["overdue"] + student["review_overdue"],
             "groups_label": ", ".join(group_names),
             "assignment_sections": (
                 ("Открытые задания", student_open, "Открытых заданий нет."),
@@ -231,6 +235,10 @@ def _dashboard_context(report, query, mode, detail_id, selected_id):
         "hidden_count": len(students) - len(visible),
         "debt_count": debt_count,
         "total_overdue": sum(student["overdue"] for student in students),
+        "total_review_overdue": sum(student["review_overdue"] for student in students),
+        "total_pending": sum(student.get("pending", 0) for student in students),
+        "total_late": sum(student.get("late", 0) for student in students),
+        "filters": filters,
         "unlinked_count": unlinked_count,
         "detailed_student": detailed,
         "close_details_url": _dashboard_url(filters, "#students"),
@@ -245,7 +253,100 @@ def _dashboard_context(report, query, mode, detail_id, selected_id):
     }
 
 
-async def _manager_page(request, template, *, mode="debt", with_flash=False):
+MANAGER_SORT_KEYS = {
+    "name": lambda s: s["name"],
+    "group": lambda s: s["groups_label"] or None,
+    "overdue": lambda s: s["overdue"],
+    "pending": lambda s: s["pending"],
+    "late": lambda s: s["late"],
+    "review": lambda s: s["review_overdue"],
+    "tasks": lambda s: s["total_tasks"],
+    "telegram": lambda s: 1 if s["telegram_linked"] else 0,
+}
+
+
+def _recent_days(today_iso, count):
+    today = date.fromisoformat(today_iso)
+    return [today - timedelta(days=offset) for offset in range(count - 1, -1, -1)]
+
+
+def _notification_stats(context, today_iso):
+    notifications = context["notifications"]
+    week = {day.isoformat() for day in _recent_days(today_iso, 7)}
+    in_week = [item for item in notifications if str(item["report_date"]) in week]
+    by_status = defaultdict(int)
+    for item in notifications:
+        by_status[item["status"]] += 1
+    per_day = []
+    for day in _recent_days(today_iso, 7):
+        iso = day.isoformat()
+        rows = [item for item in notifications if str(item["report_date"]) == iso]
+        sent = sum(1 for item in rows if item["status"] == "sent")
+        per_day.append({
+            "label": f"{day.day:02d}.{day.month:02d}",
+            "value": sent,
+            "value2": len(rows) - sent,
+            "tone": "ok",
+        })
+    return {
+        "week_count": len(in_week),
+        "week_sent": sum(1 for item in in_week if item["status"] == "sent"),
+        "week_failed": sum(1 for item in in_week if item["status"].startswith("failed")),
+        "capped": len(notifications) >= 30,
+        "by_status": [
+            {"status": key, "label": NOTIFICATION_STATUSES[key][0], "tone": NOTIFICATION_STATUSES[key][1],
+             "count": by_status[key], "share": pct(by_status[key], len(notifications)) or 0}
+            for key in NOTIFICATION_STATUSES if by_status.get(key)
+        ],
+        "per_day": per_day,
+    }
+
+
+def _page_extras(page, request, context):
+    """KPI rows, sorting and pagination for each manager screen (DESIGN.md §8)."""
+    students = context["students"]
+    total = len(students)
+    linked = total - context["unlinked_count"]
+    stats = _notification_stats(context, context["report"]["today"])
+    context["notification_stats"] = stats
+    telegram_share = pct(linked, total)
+
+    if page == "debtors":
+        rows, sort_key, sort_dir = sort_rows(context["visible_students"], request, MANAGER_SORT_KEYS)
+        context.update({"visible_students": rows, "sort_key": sort_key, "sort_dir": sort_dir})
+        context["kpis"] = [
+            kpi("Учеников с долгами", context["debt_count"], f"из {total} закреплённых",
+                "bad" if context["debt_count"] else "", bar=pct(context["debt_count"], total) or 0, bar_tone="bad"),
+            kpi("Просрочено заданий", context["total_overdue"], "не закрыты после дедлайна",
+                "bad" if context["total_overdue"] else ""),
+            kpi("Долги по повторению", context["total_review_overdue"], "слов ждут повторения",
+                "bad" if context["total_review_overdue"] else ""),
+            kpi("В сроке", context["total_pending"], "открытые, дедлайн впереди"),
+            kpi("Закрыто с опозданием", context["total_late"], "за выбранный период"),
+            kpi("Без Telegram", context["unlinked_count"], f"привязано: {linked} из {total}",
+                "near" if context["unlinked_count"] else ""),
+        ]
+    elif page == "parents":
+        pending = sum(1 for g in context["guardians"] if g["state"] == "pending")
+        guardian_ids = {g["guardian_id"] for g in context["guardians"]}
+        chunk, pager = paginate(context["notifications"], request, per_page=10, fragment="#notifications")
+        context.update({"notifications_page": chunk, "pager": pager})
+        context["kpis"] = [
+            kpi("Учеников", total, "закреплено за вами"),
+            kpi("Telegram привязан", linked, f"{telegram_share if telegram_share is not None else 0}% учеников",
+                "ok" if total and linked == total else "", bar=telegram_share or 0, bar_tone="ok"),
+            kpi("Без привязки", context["unlinked_count"], "нужен код привязки",
+                "bad" if context["unlinked_count"] else ""),
+            kpi("Ждут привязки", pending, "код создан, родитель ещё не ответил", "near" if pending else ""),
+            kpi("Родителей", len(guardian_ids), "в карточках учеников"),
+            kpi("Доставлено", stats["by_status"] and next(
+                (s["count"] for s in stats["by_status"] if s["status"] == "sent"), 0) or 0,
+                f"из {len(context['notifications'])} последних уведомлений"),
+        ]
+    return context
+
+
+async def _manager_page(request, template, *, mode="debt", with_flash=False, page="debtors"):
     user = await request.auser()
     start, end, invalid_period = _period(request.GET)
     try:
@@ -264,6 +365,7 @@ async def _manager_page(request, template, *, mode="debt", with_flash=False):
         context.update(_dashboard_context(
             report, query, mode, request.GET.get("details"), request.GET.get("student"),
         ))
+        _page_extras(page, request, context)
     except RateLimited:
         context["report_error"] = RATE_LIMITED_MESSAGE
     except StateConflict:
@@ -283,10 +385,62 @@ async def _manager_page(request, template, *, mode="debt", with_flash=False):
 @never_cache
 @require_GET
 @role_required("manager")
+async def overview(request):
+    """Обзор: KPI across all students of the manager, top debtors and parent notifications."""
+    user = await request.auser()
+    context = {"student": user, "display_name": _display_name(user), "invalid_period": False}
+    try:
+        report = await rpc(request, "manager_dashboard")
+        context.update(_dashboard_context(report, "", "all", None, None))
+    except RateLimited:
+        context["report_error"] = RATE_LIMITED_MESSAGE
+        return await sync_to_async(render)(request, "manager/overview.html", context)
+    except StateConflict:
+        context["report_error"] = "Не удалось загрузить отчёт. Попробуйте ещё раз."
+        return await sync_to_async(render)(request, "manager/overview.html", context)
+
+    students = context["students"]
+    total = len(students)
+    linked = total - context["unlinked_count"]
+    stats = _notification_stats(context, report["today"])
+    debtors = sorted(
+        (s for s in students if s["has_debt"]),
+        key=lambda s: (-s["debt_total"], s["name"].casefold()),
+    )
+    open_tasks = sum(len(s["open_tasks"]) for s in students)
+    context.update({
+        "notification_stats": stats,
+        "top_debtors": debtors[:8],
+        "unlinked_students": [s for s in students if not s["telegram_linked"]][:8],
+        "debtors_total": len(debtors),
+        "telegram_share": pct(linked, total) or 0,
+        "linked_count": linked,
+        "open_tasks": open_tasks,
+        "kpis": [
+            kpi("Ученики", total, f"заданий открыто: {open_tasks}", href=reverse("manager_parents")),
+            kpi("Должники", context["debt_count"], f"{pct(context['debt_count'], total) or 0}% учеников",
+                "bad" if context["debt_count"] else "", href=reverse("manager"),
+                bar=pct(context["debt_count"], total) or 0, bar_tone="bad"),
+            kpi("Просрочено", context["total_overdue"] + context["total_review_overdue"],
+                f"заданий: {context['total_overdue']} · повторений: {context['total_review_overdue']}",
+                "bad" if context["total_overdue"] or context["total_review_overdue"] else ""),
+            kpi("Родители в Telegram", linked, f"без привязки: {context['unlinked_count']}",
+                bar=pct(linked, total) or 0, bar_tone="ok"),
+            kpi("Уведомлений за 7 дней", stats["week_count"],
+                f"доставлено: {stats['week_sent']} · ошибок: {stats['week_failed']}"
+                + (" · по последним 30" if stats["capped"] else "")),
+        ],
+    })
+    return await sync_to_async(render)(request, "manager/overview.html", context)
+
+
+@never_cache
+@require_GET
+@role_required("manager")
 async def dashboard(request):
     """Должники: only students with debts by default, «Показать всех» via ?all=1."""
     mode = "all" if request.GET.get("all") == "1" else "debt"
-    return await _manager_page(request, "manager/dashboard.html", mode=mode)
+    return await _manager_page(request, "manager/dashboard.html", mode=mode, page="debtors")
 
 
 @never_cache
@@ -294,7 +448,7 @@ async def dashboard(request):
 @role_required("manager")
 async def parents(request):
     """Родители: Telegram linking (unlinked first) and the notification history."""
-    return await _manager_page(request, "manager/parents.html", mode="all", with_flash=True)
+    return await _manager_page(request, "manager/parents.html", mode="all", with_flash=True, page="parents")
 
 
 async def _create_guardian_code(request):

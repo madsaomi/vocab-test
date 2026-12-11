@@ -1,41 +1,42 @@
 {% extends "base.html" %}
+{% load staff_ui %}
 {% block title %}Импорт словаря — Stanford Vocabulary{% endblock %}
+{% block breadcrumbs %}<a href="{% url 'admin_overview' %}">Администратор</a><span class="crumb-sep">/</span><span>Словарь</span>{% endblock %}
+{% block page_title %}Импорт словаря{% endblock %}
+{% block topbar_actions %}<span class="meta">Новые слова и обновления из таблицы XLSX</span>{% endblock %}
+
 {% block content %}
 <div class="page">
-  <header class="page-head">
-    <div class="page-head-text">
-      <h1 class="page-title">Импорт словаря</h1>
-      <p class="meta">Новые слова и обновления из таблицы XLSX. Предыдущие версии сохраняются для выданных заданий.</p>
-    </div>
-  </header>
+  {% if kpis %}{% include "staff/_kpis.html" %}{% endif %}
 
-  <section class="section" aria-labelledby="upload-heading">
-    <h2 id="upload-heading" class="section-title">Загрузка файла</h2>
+  <div class="split">
+    <section class="section" aria-labelledby="upload-heading">
+      <h2 id="upload-heading" class="section-title">Загрузка файла</h2>
 
-    <form method="post" enctype="multipart/form-data" class="toolbar">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="preview">
-      <div class="field-group">
-        <label class="field-label" for="vocab-file">Файл словаря</label>
-        <input class="text-input" id="vocab-file" type="file" name="file" accept=".xlsx" required>
-      </div>
-      <div class="toolbar-end">
-        <button type="submit" class="btn {% if import_id %}btn-secondary{% else %}btn-primary{% endif %}">Предпросмотр</button>
-      </div>
-    </form>
+      <form method="post" enctype="multipart/form-data" class="panel panel-pad stack">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="preview">
+        <div class="field-group">
+          <label class="field-label" for="vocab-file">Файл словаря</label>
+          <input class="text-input" id="vocab-file" type="file" name="file" accept=".xlsx" required>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn {% if import_id %}btn-secondary{% else %}btn-primary{% endif %}">Предпросмотр</button>
+        </div>
+      </form>
+      <p class="meta">Предыдущие версии слов сохраняются для выданных заданий.</p>
+    </section>
 
-    <details class="more">
-      <summary>Правила файла</summary>
-      <div class="more-body">
-        <ul class="stack-sm">
-          <li>Один лист, до 1 000 строк и 2 МБ.</li>
-          <li>Word ID и Sense ID фиксируют значение; повторите их при правке существующего слова.</li>
-          <li>Необязательный столбец CEFR (A1–C2) определяет порог завершения повторений.</li>
-          <li>Формулы и макросы запрещены.</li>
-        </ul>
-      </div>
-    </details>
-  </section>
+    <section class="section" aria-labelledby="rules-heading">
+      <h2 id="rules-heading" class="section-title">Правила файла</h2>
+      <ul class="bullet-list">
+        <li>Один лист, до 1 000 строк и 2 МБ.</li>
+        <li>Word ID и Sense ID фиксируют значение; повторите их при правке существующего слова.</li>
+        <li>Необязательный столбец CEFR (A1–C2) определяет порог завершения повторений.</li>
+        <li>Формулы и макросы запрещены.</li>
+      </ul>
+    </section>
+  </div>
 
   {% if errors %}
   <section class="section" aria-label="Ошибки в файле">
@@ -99,5 +100,40 @@
   {% if committed is not None and not already_published %}
   <div role="status" class="notice notice-ok"><p>Импорт подтверждён. Добавлено версий: {{ committed }}.</p></div>
   {% endif %}
+
+  <section class="section" aria-labelledby="stats-heading">
+    <div class="section-head">
+      <h2 id="stats-heading" class="section-title">Словарь по уровням и юнитам</h2>
+      <p class="meta tabular-nums">Слов всего: {{ vocabulary.total }}</p>
+    </div>
+    {% if vocabulary.units %}
+    <div class="panel table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Уровень</th>
+            <th scope="col">Юнит</th>
+            <th scope="col" class="num">Дни курса</th>
+            <th scope="col" class="num">Слов</th>
+            <th scope="col">Доля словаря</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for unit in vocabulary.units %}
+          <tr>
+            <td>{{ unit.level }}</td>
+            <td data-label="Юнит">{{ unit.unit }}</td>
+            <td class="num" data-label="Дни курса">{{ unit.days }}</td>
+            <td class="num" data-label="Слов">{{ unit.words }}</td>
+            <td data-label="Доля словаря"><span class="cell-bar">{% share_bar unit.share %}<span class="cell-bar-num">{{ unit.share }}%</span></span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty"><p class="empty-title">Словарь пока пуст</p><p class="meta">Загрузите файл XLSX и подтвердите импорт.</p></div>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

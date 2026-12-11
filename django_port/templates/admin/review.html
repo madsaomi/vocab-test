@@ -1,72 +1,128 @@
 {% extends "base.html" %}
+{% load staff_ui %}
 {% block title %}Настройки повторения — Stanford Vocabulary{% endblock %}
-{% block content %}
-<div class="page page-study">
-  <header class="page-head">
-    <div class="page-head-text">
-      <h1 class="page-title">Повторение</h1>
-      <p class="meta">Глобальные интервалы повторения и сопоставление уровней курса со шкалой CEFR.</p>
-    </div>
-  </header>
+{% block breadcrumbs %}<a href="{% url 'admin_overview' %}">Администратор</a><span class="crumb-sep">/</span><span>Повторение</span>{% endblock %}
+{% block page_title %}Повторение{% endblock %}
+{% block topbar_actions %}<span class="meta">Глобальные интервалы и шкала CEFR</span>{% endblock %}
 
+{% block content %}
+<div class="page">
   {% if rate_limited %}
   <div role="alert" class="notice notice-bad"><p>{{ rate_limited_message }}</p></div>
   {% elif status_message %}
   <div role="status" class="notice{% if status == 'saved' or status == 'mapping_saved' %} notice-ok{% else %} notice-bad{% endif %}"><p>{{ status_message }}</p></div>
   {% endif %}
 
-  {% if not rate_limited %}
-  <section class="section" aria-labelledby="intervals-heading">
-    <h2 id="intervals-heading" class="section-title">Интервалы и сессии</h2>
-    <form method="post" class="panel panel-pad stack">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="settings">
-      <div class="form-grid">
-      {% for field in review_fields %}
-      <div class="field-group">
-        <label class="field-label" for="review-{{ field.name }}">{{ field.label }}</label>
-        <input class="text-input" id="review-{{ field.name }}" type="number" name="{{ field.name }}" min="{{ field.min }}" max="{{ field.max }}" step="1" inputmode="numeric" pattern="[0-9]*" required value="{{ field.value }}">
-        {% if field.error %}<p class="field-error">{{ field.error }}</p>{% endif %}
-      </div>
-      {% endfor %}
-      </div>
-      <div class="actions">
-        <button type="submit" class="btn btn-primary">Сохранить настройки</button>
-      </div>
-    </form>
-  </section>
+  {% if kpis %}{% include "staff/_kpis.html" %}{% endif %}
 
-  <section class="section" aria-labelledby="mapping-heading">
-    <h2 id="mapping-heading" class="section-title">Соответствие уровней CEFR</h2>
-    <p class="meta">Слова A1–B1 переходят в «Выучено» после месячной проверки. Если у слова нет CEFR, уровень берётся из столбца Level по этому списку. Пока соответствие не задано, такие слова повторяются каждые 60 дней. CEFR, указанный у слова, важнее списка. Чтобы удалить строку, оставьте CEFR пустым.</p>
-    {% if mapping_error %}
-    <div role="alert" class="notice notice-bad"><p>{{ mapping_error }}</p></div>
-    {% endif %}
-    <form method="post" class="panel panel-pad stack">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="mapping">
-      {% for row in mapping_rows %}
-      <div class="toolbar">
-        <div class="field-group">
-          <label class="field-label" for="mapping-level-{{ forloop.counter }}">Уровень курса</label>
-          <input class="text-input" id="mapping-level-{{ forloop.counter }}" name="level" maxlength="60" autocomplete="off" value="{{ row.level }}">
-        </div>
-        <div class="field-group">
-          <label class="field-label" for="mapping-cefr-{{ forloop.counter }}">CEFR</label>
-          <select class="text-input" id="mapping-cefr-{{ forloop.counter }}" name="cefr">
-            <option value="">Не задан</option>
-            {% for cefr in cefr_levels %}
-            <option value="{{ cefr }}"{% if row.cefr == cefr %} selected{% endif %}>{{ cefr }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-      {% endfor %}
-      <div class="actions">
-        <button type="submit" class="btn btn-secondary">Сохранить соответствие</button>
-      </div>
-    </form>
+  {% if not rate_limited %}
+  {% if ladder %}
+  <section class="section" aria-labelledby="ladder-heading">
+    <h2 id="ladder-heading" class="section-title">Лестница интервалов</h2>
+    <div class="panel table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Ступень</th>
+            <th scope="col" class="num">Значение</th>
+            <th scope="col">Смысл</th>
+            <th scope="col">Относительно самой длинной</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for step in ladder %}
+          <tr>
+            <td>{{ step.step }}</td>
+            <td class="num" data-label="Значение">{{ step.value }}</td>
+            <td data-label="Смысл">{{ step.hint }}</td>
+            <td data-label="Относительно самой длинной">{% if step.share is not None %}<span class="cell-bar">{% share_bar step.share %}<span class="cell-bar-num">{{ step.share }}%</span></span>{% else %}<span class="tone-muted">—</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </section>
+  {% endif %}
+
+  <div class="split">
+    <section class="section" aria-labelledby="intervals-heading">
+      <h2 id="intervals-heading" class="section-title">Интервалы и сессии</h2>
+      <form method="post" class="panel panel-pad stack">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="settings">
+        <div class="form-grid">
+        {% for field in review_fields %}
+        <div class="field-group">
+          <label class="field-label" for="review-{{ field.name }}">{{ field.label }}</label>
+          <input class="text-input" id="review-{{ field.name }}" type="number" name="{{ field.name }}" min="{{ field.min }}" max="{{ field.max }}" step="1" inputmode="numeric" pattern="[0-9]*" required value="{{ field.value }}">
+          {% if field.error %}<p class="field-error">{{ field.error }}</p>{% endif %}
+        </div>
+        {% endfor %}
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn btn-primary">Сохранить настройки</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="section" aria-labelledby="mapping-heading">
+      <h2 id="mapping-heading" class="section-title">Соответствие уровней CEFR</h2>
+      <p class="meta">Слова A1–B1 переходят в «Выучено» после месячной проверки. Если у слова нет CEFR, уровень берётся из столбца Level по этому списку. Пока соответствие не задано, такие слова повторяются каждые 60 дней. CEFR, указанный у слова, важнее списка. Чтобы удалить строку, оставьте CEFR пустым.</p>
+      {% if mapping_error %}
+      <div role="alert" class="notice notice-bad"><p>{{ mapping_error }}</p></div>
+      {% endif %}
+      <form method="post" class="panel panel-pad stack">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="mapping">
+        {% for row in mapping_rows %}
+        <div class="toolbar">
+          <div class="field-group">
+            <label class="field-label" for="mapping-level-{{ forloop.counter }}">Уровень курса</label>
+            <input class="text-input" id="mapping-level-{{ forloop.counter }}" name="level" maxlength="60" autocomplete="off" value="{{ row.level }}">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="mapping-cefr-{{ forloop.counter }}">CEFR</label>
+            <select class="text-input" id="mapping-cefr-{{ forloop.counter }}" name="cefr">
+              <option value="">Не задан</option>
+              {% for cefr in cefr_levels %}
+              <option value="{{ cefr }}"{% if row.cefr == cefr %} selected{% endif %}>{{ cefr }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        {% endfor %}
+        <div class="actions">
+          <button type="submit" class="btn btn-secondary">Сохранить соответствие</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  {% if cefr_summary %}
+  <section class="section" aria-labelledby="cefr-heading">
+    <h2 id="cefr-heading" class="section-title">Сводка по CEFR</h2>
+    <div class="panel table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">CEFR</th>
+            <th scope="col">Уровни курса</th>
+            <th scope="col" class="num">Уровней</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in cefr_summary %}
+          <tr>
+            <td>{{ row.cefr }}</td>
+            <td class="wrap" data-label="Уровни курса">{{ row.levels }}</td>
+            <td class="num" data-label="Уровней">{{ row.count }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
   {% endif %}
 </div>
 {% endblock %}

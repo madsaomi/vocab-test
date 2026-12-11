@@ -1,22 +1,22 @@
 {% extends "base.html" %}
+{% load staff_ui %}
 {% block title %}Должники — Stanford Vocabulary{% endblock %}
+{% block breadcrumbs %}<a href="{% url 'manager_overview' %}">Менеджер</a><span class="crumb-sep">/</span><span>Должники</span>{% endblock %}
+{% block page_title %}Должники{% endblock %}
+{% block topbar_actions %}
+{% if report and students %}
+<nav class="seg" aria-label="Кого показывать">
+  <a href="{% url 'manager' %}?from={{ report.closed_from }}&amp;to={{ report.closed_to }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if mode != "all" %} aria-current="true"{% endif %}>С долгами ({{ debt_count }})</a>
+  <a href="{% url 'manager' %}?all=1&amp;from={{ report.closed_from }}&amp;to={{ report.closed_to }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if mode == "all" %} aria-current="true"{% endif %}>Показать всех ({{ students|length }})</a>
+</nav>
+{% endif %}
+{% endblock %}
 
 {% block content %}
 <div class="page">
-  <header class="page-head">
-    <div class="page-head-text">
-      <h1 class="page-title">Должники</h1>
-      {% if report %}
-      <p class="meta tabular-nums">На <time datetime="{{ report.today }}">{{ today_label }}</time> по Ташкенту</p>
-      {% endif %}
-    </div>
-    {% if report and students %}
-    <nav class="seg" aria-label="Кого показывать">
-      <a href="{% url 'manager' %}?from={{ report.closed_from }}&amp;to={{ report.closed_to }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if mode != "all" %} aria-current="true"{% endif %}>С долгами ({{ debt_count }})</a>
-      <a href="{% url 'manager' %}?all=1&amp;from={{ report.closed_from }}&amp;to={{ report.closed_to }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if mode == "all" %} aria-current="true"{% endif %}>Показать всех ({{ students|length }})</a>
-    </nav>
-    {% endif %}
-  </header>
+  {% if report %}
+  <p class="meta tabular-nums">На <time datetime="{{ report.today }}">{{ today_label }}</time> по Ташкенту. Закрытые задания — с {{ report.closed_from }} по {{ report.closed_to }}.</p>
+  {% endif %}
 
   {% if invalid_period %}
   <div role="alert" class="notice notice-bad">
@@ -31,46 +31,28 @@
 
   {% if report %}
   {% if students %}
-  <dl class="stats" aria-label="Сводка по задолженности">
-    <div class="stat">
-      <dt>Учеников с долгами</dt>
-      <dd class="{% if debt_count %}tone-bad{% else %}tone-muted{% endif %}">{{ debt_count }} <span class="stat-sub">из {{ students|length }}</span></dd>
-    </div>
-    <div class="stat">
-      <dt>Просрочено заданий</dt>
-      <dd class="{% if total_overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ total_overdue }}</dd>
-    </div>
-  </dl>
-  {% endif %}
+  {% include "staff/_kpis.html" %}
 
-  {% if students %}
-  <form method="get" action="{% url 'manager' %}" aria-label="Фильтры отчёта" class="stack-sm">
+  <form method="get" action="{% url 'manager' %}" aria-label="Фильтры отчёта" class="panel panel-pad stack-sm">
     {% if mode == "all" %}<input type="hidden" name="all" value="1">{% endif %}
     <div class="toolbar">
       <div class="field-group">
         <label class="field-label" for="manager-query">Поиск по имени</label>
         <input class="text-input" id="manager-query" name="q" type="search" maxlength="100" autocomplete="off" inputmode="search" enterkeyhint="search" value="{{ query }}">
       </div>
+      <div class="field-group">
+        <label class="field-label" for="manager-from">Период с</label>
+        <input class="text-input" id="manager-from" name="from" type="date" min="2020-01-01" max="2100-12-31" value="{{ report.closed_from }}" aria-describedby="manager-period-hint" required>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="manager-to">По</label>
+        <input class="text-input" id="manager-to" name="to" type="date" min="2020-01-01" max="2100-12-31" value="{{ report.closed_to }}" aria-describedby="manager-period-hint" required>
+      </div>
       <div class="toolbar-end">
         <button type="submit" class="btn btn-secondary">Найти</button>
       </div>
     </div>
-    <details class="more">
-      <summary>Период закрытых заданий</summary>
-      <div class="more-body">
-        <div class="toolbar">
-          <div class="field-group">
-            <label class="field-label" for="manager-from">Период с</label>
-            <input class="text-input" id="manager-from" name="from" type="date" min="2020-01-01" max="2100-12-31" value="{{ report.closed_from }}" aria-describedby="manager-period-hint" required>
-          </div>
-          <div class="field-group">
-            <label class="field-label" for="manager-to">По</label>
-            <input class="text-input" id="manager-to" name="to" type="date" min="2020-01-01" max="2100-12-31" value="{{ report.closed_to }}" aria-describedby="manager-period-hint" required>
-          </div>
-        </div>
-        <p id="manager-period-hint" class="field-hint">Период применяется к закрытым заданиям ученика. Нажмите «Найти», чтобы применить.</p>
-      </div>
-    </details>
+    <p id="manager-period-hint" class="field-hint">Период применяется к закрытым заданиям ученика. Нажмите «Найти», чтобы применить.</p>
   </form>
   {% endif %}
 
@@ -80,11 +62,14 @@
       <table class="table">
         <thead>
           <tr>
-            <th scope="col">Ученик</th>
-            <th scope="col">Группа</th>
-            <th scope="col" class="num">Долги</th>
-            <th scope="col" class="num">Долги по повторению</th>
-            <th scope="col">Telegram</th>
+            {% sort_th "name" "Ученик" %}
+            {% sort_th "group" "Группа" %}
+            {% sort_th "overdue" "Просрочено" num=True default_dir="desc" %}
+            {% sort_th "pending" "В сроке" num=True default_dir="desc" %}
+            {% sort_th "late" "С опозданием" num=True default_dir="desc" %}
+            {% sort_th "review" "Долги по повторению" num=True default_dir="desc" %}
+            {% sort_th "tasks" "Заданий" num=True default_dir="desc" %}
+            {% sort_th "telegram" "Telegram" %}
             <th scope="col" class="col-action">Действие</th>
           </tr>
         </thead>
@@ -98,12 +83,15 @@
               {% endif %}
             </td>
             <td data-label="Группа">{{ learner.groups_label|default:"—" }}</td>
-            <td class="num" data-label="Долги">
+            <td class="num" data-label="Просрочено">
               <span class="{% if learner.overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ learner.overdue }}</span>
             </td>
+            <td class="num" data-label="В сроке">{{ learner.pending }}</td>
+            <td class="num" data-label="С опозданием">{{ learner.late }}</td>
             <td class="num" data-label="Долги по повторению">
               <span class="{% if learner.review_overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ learner.review_overdue }}</span>
             </td>
+            <td class="num" data-label="Заданий">{{ learner.total_tasks }}</td>
             <td data-label="Telegram"><span class="status {{ learner.telegram_tone }}">{{ learner.telegram_label }}</span></td>
             <td class="col-action">
               {% if not learner.telegram_linked %}
@@ -113,48 +101,45 @@
           </tr>
           {% if learner.total_tasks %}
           <tr class="row-detail">
-            <td colspan="6">
-              <details class="more more-sub"{% if learner.is_detailed %} open{% endif %}>
-                <summary class="tabular-nums">Задания ({{ learner.total_tasks }})</summary>
-                <div class="task-cols">
-                  {% for heading, tasks, empty_message in learner.assignment_sections %}
-                  <div class="task-col">
-                    <h3 class="tabular-nums">{{ heading }} ({{ tasks|length }})</h3>
-                    {% if tasks %}
-                    <ul>
-                      {% for task in tasks %}
-                      <li class="task-item">
-                        <div class="task-head">
-                          <span class="term">{{ task.group_name }} · День {{ task.study_day }}</span>
-                          <span class="status {{ task.tone }}">{{ task.status_label }}</span>
-                        </div>
-                        <div class="task-meta tabular-nums">
-                          <span><time datetime="{{ task.date }}">{{ task.date_label }}</time></span>
-                          <span>Дедлайн: <time datetime="{{ task.deadline_at }}">{{ task.deadline_label }}</time></span>
-                          {% if task.completed_at %}
-                          <span>Закрыто: <time datetime="{{ task.completed_at }}">{{ task.completed_label }}</time></span>
+            <td colspan="9">
+              <div class="task-cols">
+                {% for heading, tasks, empty_message in learner.assignment_sections %}
+                <div class="task-col">
+                  <h3 class="tabular-nums">{{ heading }} ({{ tasks|length }})</h3>
+                  {% if tasks %}
+                  <ul>
+                    {% for task in tasks %}
+                    <li class="task-item">
+                      <div class="task-head">
+                        <span class="term">{{ task.group_name }} · День {{ task.study_day }}</span>
+                        <span class="status {{ task.tone }}">{{ task.status_label }}</span>
+                      </div>
+                      <div class="task-meta tabular-nums">
+                        <span><time datetime="{{ task.date }}">{{ task.date_label }}</time></span>
+                        <span>Дедлайн: <time datetime="{{ task.deadline_at }}">{{ task.deadline_label }}</time></span>
+                        {% if task.completed_at %}
+                        <span>Закрыто: <time datetime="{{ task.completed_at }}">{{ task.completed_label }}</time></span>
+                        {% endif %}
+                        {% if task.score %}
+                        <span>Последний результат: {{ task.score }}</span>
+                        {% endif %}
+                        {% if not task.completed_at %}
+                          {% if task.assessment_state == "in_progress" %}
+                          <span>Проверка в процессе</span>
+                          {% elif task.assessment_state == "not_started" %}
+                          <span>Проверка ещё не началась</span>
                           {% endif %}
-                          {% if task.score %}
-                          <span>Последний результат: {{ task.score }}</span>
-                          {% endif %}
-                          {% if not task.completed_at %}
-                            {% if task.assessment_state == "in_progress" %}
-                            <span>Проверка в процессе</span>
-                            {% elif task.assessment_state == "not_started" %}
-                            <span>Проверка ещё не началась</span>
-                            {% endif %}
-                          {% endif %}
-                        </div>
-                      </li>
-                      {% endfor %}
-                    </ul>
-                    {% else %}
-                    <p class="meta">{{ empty_message }}</p>
-                    {% endif %}
-                  </div>
-                  {% endfor %}
+                        {% endif %}
+                      </div>
+                    </li>
+                    {% endfor %}
+                  </ul>
+                  {% else %}
+                  <p class="meta">{{ empty_message }}</p>
+                  {% endif %}
                 </div>
-              </details>
+                {% endfor %}
+              </div>
             </td>
           </tr>
           {% endif %}

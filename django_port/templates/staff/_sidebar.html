@@ -1,0 +1,54 @@
+{% load staff_ui %}
+<aside class="sidebar" aria-label="Боковая панель">
+  <a href="{% url 'today' %}" class="side-brand">
+    <span class="side-logo" aria-hidden="true">SV</span>
+    <span class="side-brand-text">Stanford Vocabulary</span>
+  </a>
+  <nav class="side-nav" aria-label="Разделы">
+    {% for block in staff_blocks %}
+    {% if staff_multi %}<p class="side-caption">{{ block.caption }}</p>{% endif %}
+    <ul class="side-list">
+      {% for item in block.items %}
+      <li><a href="{{ item.url }}" class="side-link"{% if item.active %} aria-current="page"{% endif %}>{% icon item.icon %}<span>{{ item.label }}</span></a></li>
+      {% endfor %}
+    </ul>
+    {% endfor %}
+  </nav>
+  <div class="side-account">
+    <p class="side-user"><span class="side-user-name">{{ display_name|default:request.user.display_name|default:request.user.username }}</span></p>
+    <a href="{% url 'password' %}" class="side-link side-link-small">{% icon "key" 16 %}<span>Сменить пароль</span></a>
+    <form method="post" action="{% url 'logout' %}" data-logout-form>
+      {% csrf_token %}
+      <button type="submit" class="side-link side-link-small">{% icon "logout" 16 %}<span>Выйти</span></button>
+    </form>
+  </div>
+</aside>
+<header class="mobile-bar">
+  <a href="{% url 'today' %}" class="side-brand">
+    <span class="side-logo" aria-hidden="true">SV</span>
+    <span class="side-brand-text">Stanford Vocabulary</span>
+  </a>
+  <details class="mobile-menu">
+    <summary>{% icon "menu" 20 %}<span>Меню</span></summary>
+    <div class="mobile-menu-body">
+      <nav aria-label="Разделы (меню)">
+        {% for block in staff_blocks %}
+        {% if staff_multi %}<p class="side-caption">{{ block.caption }}</p>{% endif %}
+        <ul class="side-list">
+          {% for item in block.items %}
+          <li><a href="{{ item.url }}" class="side-link"{% if item.active %} aria-current="page"{% endif %}>{% icon item.icon %}<span>{{ item.label }}</span></a></li>
+          {% endfor %}
+        </ul>
+        {% endfor %}
+      </nav>
+      <div class="side-account">
+        <p class="side-user"><span class="side-user-name">{{ display_name|default:request.user.display_name|default:request.user.username }}</span></p>
+        <a href="{% url 'password' %}" class="side-link side-link-small">{% icon "key" 16 %}<span>Сменить пароль</span></a>
+        <form method="post" action="{% url 'logout' %}" data-logout-form>
+          {% csrf_token %}
+          <button type="submit" class="side-link side-link-small">{% icon "logout" 16 %}<span>Выйти</span></button>
+        </form>
+      </div>
+    </div>
+  </details>
+</header>

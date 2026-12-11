@@ -4,6 +4,7 @@ from functools import wraps
 from asgiref.sync import sync_to_async
 from django.contrib.auth.views import redirect_to_login
 from django.http import Http404
+from django.shortcuts import redirect
 from django.urls import reverse
 
 
@@ -25,23 +26,33 @@ def role_required(*roles):
     return decorator
 
 
-# Staff sections in display order: admin, manager, teacher (DESIGN.md §2). Students have no navigation.
+# Staff sections in display order: admin, manager, teacher (DESIGN.md §2, §8). Students have no navigation.
+# (role, caption, ((url name, label, icon), ...))
 STAFF_SECTIONS = (
-    ("admin", (
-        ("admin_groups", "Группы"),
-        ("admin_vocabulary", "Словарь"),
-        ("admin_review", "Повторение"),
+    ("admin", "Администратор", (
+        ("admin_overview", "Обзор", "overview"),
+        ("admin_groups", "Группы", "groups"),
+        ("admin_vocabulary", "Словарь", "book"),
+        ("admin_review", "Повторение", "repeat"),
     )),
-    ("manager", (
-        ("manager", "Должники"),
-        ("manager_parents", "Родители"),
+    ("manager", "Менеджер", (
+        ("manager_overview", "Обзор", "overview"),
+        ("manager", "Должники", "debt"),
+        ("manager_parents", "Родители", "parents"),
     )),
-    ("teacher", (
-        ("teacher_groups", "Группы"),
-        ("teacher_oral_list", "Устные проверки"),
+    ("teacher", "Учитель", (
+        ("teacher_overview", "Обзор", "overview"),
+        ("teacher_groups", "Группы", "groups"),
+        ("teacher_oral_list", "Устные проверки", "mic"),
     )),
 )
-STAFF_ROLE_ORDER = tuple(role for role, _ in STAFF_SECTIONS)
+STAFF_ROLE_ORDER = tuple(role for role, _, _ in STAFF_SECTIONS)
+# Where `/` opens for each role: the «Обзор» of its first section.
+STAFF_HOME = {"admin": "admin_overview", "manager": "manager_overview", "teacher": "teacher_overview"}
+# Pages drawn inside the staff sidebar shell (plus the shared password page).
+STAFF_SHELL_PAGES = frozenset(
+    name for _, _, sections in STAFF_SECTIONS for name, _, _ in sections
+) | {"teacher_group", "teacher_student", "teacher_oral", "manager_guardian_link", "admin_group_calendar", "password"}
 
 
 def first_staff_role(held):
@@ -49,18 +60,30 @@ def first_staff_role(held):
     return next((role for role in STAFF_ROLE_ORDER if role in held), None)
 
 
+async def root(request):
+    """`/`: staff go to the «Обзор» of their first role, everybody else gets the student page."""
+    from . import views  # late import: views imports this module
+
+    user = await request.auser()
+    if user.is_authenticated:
+        held = await sync_to_async(user.roles)()
+        role = first_staff_role(held)
+        if role and "student" not in held:
+            return redirect(STAFF_HOME[role])
+    return await views.today(request)
+
+
 def _is_oral_path(path):
     return path.rstrip("/").endswith("/oral")
 
 
 def _is_active(name, path):
+    if name in ("admin_overview", "manager_overview", "teacher_overview"):
+        return path == reverse(name)
     if name == "teacher_groups":
-        return path.startswith("/teacher/") and not _is_oral_path(path) and path != reverse("teacher_oral_list")
+        return path.startswith(reverse("teacher_groups")) and not _is_oral_path(path)
     if name == "teacher_oral_list":
         return _is_oral_path(path) or path == reverse("teacher_oral_list")
-    if name == "manager":
-        return path.startswith(reverse("manager")) and not path.startswith(reverse("manager_parents")) \
-            and not path.startswith(reverse("manager_guardian_link"))
     if name == "manager_parents":
         return path.startswith(reverse("manager_parents")) or path.startswith(reverse("manager_guardian_link"))
     return path.startswith(reverse(name))
@@ -74,9 +97,16 @@ def staff_nav(request):
     held = user.roles()
     path = request.path
     nav = []
-    for role, sections in STAFF_SECTIONS:
+    blocks = []
+    for role, caption, sections in STAFF_SECTIONS:
         if role not in held:
             continue
-        for name, label in sections:
-            nav.append({"url": reverse(name), "label": label, "active": _is_active(name, path)})
-    return {"staff_nav": nav}
+        items = [
+            {"url": reverse(name), "label": label, "icon": icon, "active": _is_active(name, path), "role": role}
+            for name, label, icon in sections
+        ]
+        nav.extend(items)
+        blocks.append({"role": role, "caption": caption, "items": items})
+    match = getattr(request, "resolver_match", None)
+    shell = bool(nav) and match is not None and match.url_name in STAFF_SHELL_PAGES
+    return {"staff_nav": nav, "staff_blocks": blocks, "staff_multi": len(blocks) > 1, "staff_shell": shell}

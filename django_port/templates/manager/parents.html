@@ -1,15 +1,12 @@
 {% extends "base.html" %}
+{% load staff_ui %}
 {% block title %}Родители — Stanford Vocabulary{% endblock %}
+{% block breadcrumbs %}<a href="{% url 'manager_overview' %}">Менеджер</a><span class="crumb-sep">/</span><span>Родители</span>{% endblock %}
+{% block page_title %}Родители{% endblock %}
+{% block topbar_actions %}<span class="meta">Привязка Telegram: сначала ученики без привязанного родителя.</span>{% endblock %}
 
 {% block content %}
 <div class="page">
-  <header class="page-head">
-    <div class="page-head-text">
-      <h1 class="page-title">Родители</h1>
-      <p class="meta">Привязка Telegram: сначала ученики без привязанного родителя.</p>
-    </div>
-  </header>
-
   {% if report_error %}
   <div role="alert" class="notice notice-bad">
     <p>{{ report_error }}</p>
@@ -36,38 +33,44 @@
 
   {% if report %}
   {% if students %}
-  <p class="meta">
-    {% if unlinked_count %}<span class="status tone-bad">Без Telegram: {{ unlinked_count }} из {{ students|length }}</span>{% else %}<span class="status tone-ok">У всех закреплённых учеников привязан родитель в Telegram</span>{% endif %}
-  </p>
+  {% include "staff/_kpis.html" %}
 
-  <div class="panel table-wrap">
-    <table class="table">
-      <thead>
-        <tr>
-          <th scope="col">Ученик</th>
-          <th scope="col">Родитель</th>
-          <th scope="col">Telegram</th>
-          <th scope="col" class="col-action">Действие</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for learner in parent_students %}
-        <tr class="{% if not learner.telegram_linked %}is-flagged{% endif %}">
-          <td class="wrap"><span class="term">{{ learner.name }}</span></td>
-          <td data-label="Родитель">
-            {% if learner.guardian %}{{ learner.guardian.name }}{% if learner.guardian.phone %}<span class="cell-sub">{{ learner.guardian.phone }}</span>{% endif %}{% else %}<span class="tone-muted">—</span>{% endif %}
-          </td>
-          <td data-label="Telegram"><span class="status {{ learner.telegram_tone }}">{{ learner.telegram_label }}</span></td>
-          <td class="col-action">
-            {% if not learner.telegram_linked %}
-            <a href="{{ learner.link_url }}" class="btn btn-secondary btn-sm">Создать код</a>
-            {% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  <section class="section" aria-labelledby="students-heading">
+    <div class="section-head">
+      <h2 id="students-heading" class="section-title">Привязка родителей</h2>
+      <p class="meta">
+        {% if unlinked_count %}<span class="status tone-bad">Без Telegram: {{ unlinked_count }} из {{ students|length }}</span>{% else %}<span class="status tone-ok">У всех закреплённых учеников привязан родитель в Telegram</span>{% endif %}
+      </p>
+    </div>
+    <div class="panel table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Ученик</th>
+            <th scope="col">Родитель</th>
+            <th scope="col">Телефон</th>
+            <th scope="col">Telegram</th>
+            <th scope="col" class="col-action">Действие</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for learner in parent_students %}
+          <tr class="{% if not learner.telegram_linked %}is-flagged{% endif %}">
+            <td class="wrap"><span class="term">{{ learner.name }}</span></td>
+            <td data-label="Родитель">{% if learner.guardian %}{{ learner.guardian.name }}{% else %}<span class="tone-muted">—</span>{% endif %}</td>
+            <td class="nowrap" data-label="Телефон">{% if learner.guardian and learner.guardian.phone %}{{ learner.guardian.phone }}{% else %}<span class="tone-muted">—</span>{% endif %}</td>
+            <td data-label="Telegram"><span class="status {{ learner.telegram_tone }}">{{ learner.telegram_label }}</span></td>
+            <td class="col-action">
+              {% if not learner.telegram_linked %}
+              <a href="{{ learner.link_url }}" class="btn btn-secondary btn-sm">Создать код</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 
   <section class="section" id="guardian-link" aria-labelledby="guardian-heading">
     <h2 id="guardian-heading" class="section-title">Создать код привязки</h2>
@@ -113,78 +116,78 @@
   </div>
   {% endif %}
 
-  <div class="more-list">
-    {% if guardians %}
-    <details class="more">
-      <summary>Родители и коды привязки ({{ guardians|length }})</summary>
-      <div class="more-body">
-        <div class="panel table-wrap" tabindex="0" role="region" aria-label="Статусы привязки родителей">
-          <table class="table">
-            <thead>
-              <tr>
-                <th scope="col">Ученик</th>
-                <th scope="col">Родитель</th>
-                <th scope="col">Telegram</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for guardian in guardians %}
-              <tr>
-                <td><span class="term">{{ guardian.student_name }}</span></td>
-                <td data-label="Родитель">
-                  {{ guardian.name }}
-                  {% if guardian.phone %}<span class="cell-sub">{{ guardian.phone }}</span>{% endif %}
-                </td>
-                <td data-label="Telegram"><span class="status {{ guardian.tone }}">{{ guardian.status_label }}</span></td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </details>
-    {% endif %}
+  {% if guardians %}
+  <section class="section" aria-labelledby="guardians-heading">
+    <h2 id="guardians-heading" class="section-title">Родители и коды привязки ({{ guardians|length }})</h2>
+    <div class="panel table-wrap" tabindex="0" role="region" aria-label="Статусы привязки родителей">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Ученик</th>
+            <th scope="col">Родитель</th>
+            <th scope="col">Телефон</th>
+            <th scope="col">Telegram</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for guardian in guardians %}
+          <tr>
+            <td><span class="term">{{ guardian.student_name }}</span></td>
+            <td data-label="Родитель">{{ guardian.name }}</td>
+            <td class="nowrap" data-label="Телефон">{{ guardian.phone|default:"—" }}</td>
+            <td data-label="Telegram"><span class="status {{ guardian.tone }}">{{ guardian.status_label }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
 
-    <details class="more">
-      <summary>История уведомлений родителям{% if notifications %} ({{ notifications|length }}){% endif %}</summary>
-      <div class="more-body">
-        {% if notifications %}
-        <div class="panel table-wrap" tabindex="0" role="region" aria-label="История уведомлений родителям">
-          <table class="table">
-            <thead>
-              <tr>
-                <th scope="col">Родитель</th>
-                <th scope="col" class="num">Отчёт за</th>
-                <th scope="col" class="num">Попыток</th>
-                <th scope="col" class="num">Отправлено</th>
-                <th scope="col">Статус</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for item in notifications %}
-              <tr>
-                <td>
-                  <span class="term">{{ item.guardian_name }}</span>
-                  {% if item.guardian_phone %}<span class="cell-sub">{{ item.guardian_phone }}</span>{% endif %}
-                </td>
-                <td class="num" data-label="Отчёт за"><time datetime="{{ item.report_date }}">{{ item.date_label }}</time></td>
-                <td class="num" data-label="Попыток">{{ item.attempt_count }}</td>
-                <td class="num" data-label="Отправлено">{% if item.sent_at %}<time datetime="{{ item.sent_at }}">{{ item.sent_label }}</time>{% else %}<span class="tone-muted">—</span>{% endif %}</td>
-                <td data-label="Статус">
-                  <span class="status {{ item.tone }}">{{ item.status_label }}</span>
-                  {% if item.last_error %}<span class="cell-sub tone-bad">Ошибка: {{ item.last_error }}</span>{% endif %}
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        {% else %}
-        <p class="meta">Уведомления родителям ещё не формировались.</p>
-        {% endif %}
-      </div>
-    </details>
-  </div>
+  <section class="section" id="notifications" aria-labelledby="notifications-heading">
+    <div class="section-head">
+      <h2 id="notifications-heading" class="section-title">История уведомлений родителям{% if notifications %} ({{ notifications|length }}){% endif %}</h2>
+      {% if notification_stats.by_status %}
+      <p class="meta-row">
+        {% for item in notification_stats.by_status %}<span class="status {{ item.tone }}">{{ item.label }}: {{ item.count }}</span>{% endfor %}
+      </p>
+      {% endif %}
+    </div>
+    {% if notifications %}
+    <div class="panel table-wrap" tabindex="0" role="region" aria-label="История уведомлений родителям">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Родитель</th>
+            <th scope="col" class="num">Отчёт за</th>
+            <th scope="col" class="num">Попыток</th>
+            <th scope="col" class="num">Отправлено</th>
+            <th scope="col">Статус</th>
+            <th scope="col">Ошибка</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in notifications_page %}
+          <tr>
+            <td>
+              <span class="term">{{ item.guardian_name }}</span>
+              {% if item.guardian_phone %}<span class="cell-sub">{{ item.guardian_phone }}</span>{% endif %}
+            </td>
+            <td class="num" data-label="Отчёт за"><time datetime="{{ item.report_date }}">{{ item.date_label }}</time></td>
+            <td class="num" data-label="Попыток">{{ item.attempt_count }}</td>
+            <td class="num" data-label="Отправлено">{% if item.sent_at %}<time datetime="{{ item.sent_at }}">{{ item.sent_label }}</time>{% else %}<span class="tone-muted">—</span>{% endif %}</td>
+            <td data-label="Статус"><span class="status {{ item.tone }}">{{ item.status_label }}</span></td>
+            <td class="wrap" data-label="Ошибка">{% if item.last_error %}<span class="tone-bad">{{ item.last_error }}</span>{% else %}<span class="tone-muted">—</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "staff/_pager.html" %}
+    {% else %}
+    <p class="meta">Уведомления родителям ещё не формировались.</p>
+    {% endif %}
+  </section>
   {% endif %}
 </div>
 {% endblock %}

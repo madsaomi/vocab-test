@@ -1,14 +1,12 @@
 {% extends "base.html" %}
+{% load staff_ui %}
 {% block title %}Устные проверки — Stanford Vocabulary{% endblock %}
+{% block breadcrumbs %}<a href="{% url 'teacher_overview' %}">Учитель</a><span class="crumb-sep">/</span><span>Устные проверки</span>{% endblock %}
+{% block page_title %}Устные проверки{% endblock %}
+{% block topbar_actions %}<span class="meta">Рекомендации по итогам последних 30 дней</span>{% endblock %}
+
 {% block content %}
 <div class="page">
-  <header class="page-head">
-    <div class="page-head-text">
-      <h1 class="page-title">Устные проверки</h1>
-      <p class="meta">Сначала ученики, которым проверка рекомендована по итогам последних 30 дней.</p>
-    </div>
-  </header>
-
   {% if rate_limited %}
   <div role="alert" class="notice notice-bad">
     <p>{{ rate_limited_message }}</p>
@@ -21,46 +19,77 @@
     <p class="meta">Когда администратор назначит вам группу, её ученики появятся здесь.</p>
   </div>
   {% else %}
+  {% if kpis %}{% include "staff/_kpis.html" %}{% endif %}
+
   <section class="section" aria-labelledby="recommended-title">
-    <h2 id="recommended-title" class="section-title">Рекомендованы</h2>
+    <div class="section-head">
+      <h2 id="recommended-title" class="section-title">Рекомендованы{% if recommended %} ({{ recommended|length }}){% endif %}</h2>
+      <p class="meta">Сначала ученики, которым проверка рекомендована по числу прерываний.</p>
+    </div>
     {% if recommended %}
-    <ul class="row-list">
-      {% for row in recommended %}
-      <li class="row-item">
-        <div class="row-main">
-          <span class="row-title">{{ row.name }}</span>
-          <span class="meta">{{ row.group_name }}{% for flag in row.flags %} · {{ flag.text }}{% endfor %}</span>
-        </div>
-        <div class="row-actions">
-          <a href="{{ row.oral_url }}" class="btn btn-secondary btn-sm">Открыть</a>
-        </div>
-      </li>
-      {% endfor %}
-    </ul>
+    <div class="panel table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Ученик</th>
+            <th scope="col">Группа</th>
+            <th scope="col" class="num">Прерывания</th>
+            <th scope="col" class="num">Вставки</th>
+            <th scope="col" class="num">Активное время</th>
+            <th scope="col">Причины</th>
+            <th scope="col" class="col-action">Действие</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in recommended %}
+          <tr class="is-flagged">
+            <td class="wrap"><span class="term">{{ row.name }}</span></td>
+            <td data-label="Группа">{{ row.group_name }}</td>
+            <td class="num" data-label="Прерывания">{{ row.interruptions }}</td>
+            <td class="num" data-label="Вставки"><span class="{% if row.paste_attempts %}tone-bad{% else %}tone-muted{% endif %}">{{ row.paste_attempts }}</span></td>
+            <td class="num" data-label="Активное время">{{ row.active_label }}</td>
+            <td data-label="Причины"><span class="cell-flags">{% for flag in row.flags %}<span class="status tone-{{ flag.tone }}">{{ flag.text }}</span>{% endfor %}</span></td>
+            <td class="col-action"><a href="{{ row.oral_url }}" class="btn btn-secondary btn-sm">Открыть</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
     {% else %}
     <p class="meta">Сейчас устная проверка не рекомендована никому.</p>
     {% endif %}
   </section>
 
   {% if others %}
-  <details class="more">
-    <summary>Все остальные ученики ({{ others|length }})</summary>
-    <div class="more-body">
-      <ul class="row-list">
-        {% for row in others %}
-        <li class="row-item">
-          <div class="row-main">
-            <span class="row-title">{{ row.name }}</span>
-            <span class="meta">{{ row.group_name }}</span>
-          </div>
-          <div class="row-actions">
-            <a href="{{ row.oral_url }}" class="btn btn-ghost btn-sm">Открыть</a>
-          </div>
-        </li>
-        {% endfor %}
-      </ul>
+  <section class="section" aria-labelledby="others-title">
+    <h2 id="others-title" class="section-title">Все остальные ученики ({{ others|length }})</h2>
+    <div class="panel table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Ученик</th>
+            <th scope="col">Группа</th>
+            <th scope="col" class="num">Долги</th>
+            <th scope="col" class="num">Точность 1-я</th>
+            <th scope="col" class="num">Прерывания</th>
+            <th scope="col" class="col-action">Действие</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in others %}
+          <tr>
+            <td class="wrap"><span class="term">{{ row.name }}</span></td>
+            <td data-label="Группа">{{ row.group_name }}</td>
+            <td class="num" data-label="Долги"><span class="{% if row.overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ row.overdue }}</span></td>
+            <td class="num" data-label="Точность 1-я"><span class="tone-{{ row.first_tone }}">{{ row.first_pct_label }}</span></td>
+            <td class="num" data-label="Прерывания">{{ row.interruptions }}</td>
+            <td class="col-action"><a href="{{ row.oral_url }}" class="btn btn-secondary btn-sm">Открыть</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
-  </details>
+  </section>
   {% endif %}
   {% endif %}
 </div>

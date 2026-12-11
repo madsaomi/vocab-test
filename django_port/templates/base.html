@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#2b59c3">
+  <meta name="theme-color" content="#111111">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Stanford Vocabulary">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -12,12 +12,27 @@
   <link rel="icon" href="{% static 'icon.svg' %}" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="{% static 'apple-icon.png' %}">
   <link rel="stylesheet" href="{% static 'app.css' %}">
+  {% block student_css %}{% endblock %}
   <script src="{% static 'pwa.js' %}" defer></script>
 </head>
-<body class="{% block body_class %}{% endblock %}">
+<body class="{% block body_class %}{% endblock %}{% if staff_shell %} has-shell{% endif %}">
   <a class="skip-link" href="#main-content">Перейти к содержанию</a>
 
+  {% if staff_shell %}
+  <div class="shell">
+    {% include "staff/_sidebar.html" %}
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-text">
+          <nav class="crumbs" aria-label="Путь по разделам">{% block breadcrumbs %}{% endblock %}</nav>
+          <h1 class="page-title">{% block page_title %}{% endblock %}</h1>
+        </div>
+        <div class="topbar-actions">{% block topbar_actions %}{% endblock %}</div>
+      </header>
+  {% endif %}
+
   {% block site_header %}
+  {% if not staff_shell %}
   <header class="site-header">
     <div class="site-header-inner">
       {% if request.user.is_authenticated %}
@@ -46,11 +61,16 @@
       {% endif %}
     </div>
   </header>
+  {% endif %}
   {% endblock %}
 
   <main id="main-content" tabindex="-1" class="site-main">
     {% block content %}{% endblock %}
   </main>
+  {% if staff_shell %}
+    </div>
+  </div>
+  {% endif %}
   {% block student_js %}{% endblock %}
   {% if student and phase != "question" and phase != "correction_question" %}
   <script src="{% static 'drafts.js' %}" defer></script>

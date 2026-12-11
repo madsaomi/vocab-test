@@ -269,6 +269,9 @@ class SkepticBase(TestCase):
     def staff_urls(self):
         gid, sid = self.ga, self.s_lesson.pk
         return {
+            "teacher_overview": reverse("teacher_overview"),
+            "manager_overview": reverse("manager_overview"),
+            "admin_overview": reverse("admin_overview"),
             "teacher_groups": reverse("teacher_groups"),
             "teacher_oral_list": reverse("teacher_oral_list"),
             "teacher_group": reverse("teacher_group", args=[gid]),
@@ -284,6 +287,7 @@ class SkepticBase(TestCase):
         }
 
     ROLE_OF = {
+        "teacher_overview": "teacher", "manager_overview": "manager", "admin_overview": "admin",
         "teacher_groups": "teacher", "teacher_oral_list": "teacher", "teacher_group": "teacher",
         "teacher_student": "teacher", "teacher_oral": "teacher",
         "manager": "manager", "manager_all": "manager", "manager_parents": "manager",
@@ -355,13 +359,13 @@ class RoleAccessTests(SkepticBase):
     def test_root_redirect_per_role(self):
         today = reverse("today")
         expect = {
-            self.admin: reverse("admin_groups"),
-            self.manager: reverse("manager"),
-            self.teacher: reverse("teacher_group", args=[self.ga]),
-            self.teacher2: reverse("teacher_groups"),
-            self.teacher0: reverse("teacher_groups"),
-            self.admin_teacher: reverse("admin_groups"),
-            self.mgr_teacher: reverse("manager"),
+            self.admin: reverse("admin_overview"),
+            self.manager: reverse("manager_overview"),
+            self.teacher: reverse("teacher_overview"),
+            self.teacher2: reverse("teacher_overview"),
+            self.teacher0: reverse("teacher_overview"),
+            self.admin_teacher: reverse("admin_overview"),
+            self.mgr_teacher: reverse("manager_overview"),
         }
         for account, target in expect.items():
             self.login(account)
@@ -426,7 +430,7 @@ class RoleAccessTests(SkepticBase):
         self.login(self.mgr_teacher)
         resp = self.client.get(reverse("teacher_oral_list"))
         nav = resp.context["staff_nav"]
-        self.assertEqual([i["label"] for i in nav], ["Должники", "Родители", "Группы", "Устные проверки"])
+        self.assertEqual([i["label"] for i in nav], ["Обзор", "Должники", "Родители", "Обзор", "Группы", "Устные проверки"])
         self.assertEqual([i["label"] for i in nav if i["active"]], ["Устные проверки"])
         resp = self.client.get(reverse("teacher_oral", args=[self.ga, self.s_lesson.pk]))
         self.assertEqual([i["label"] for i in resp.context["staff_nav"] if i["active"]], ["Устные проверки"])
@@ -444,9 +448,9 @@ class RoleAccessTests(SkepticBase):
 
     def test_exactly_one_nav_item_active_on_each_staff_page(self):
         for account, keys in (
-            (self.teacher, ["teacher_groups", "teacher_oral_list", "teacher_group", "teacher_student", "teacher_oral"]),
-            (self.manager, ["manager", "manager_all", "manager_parents"]),
-            (self.admin, ["admin_groups", "admin_calendar", "admin_vocabulary", "admin_review"]),
+            (self.teacher, ["teacher_overview", "teacher_groups", "teacher_oral_list", "teacher_group", "teacher_student", "teacher_oral"]),
+            (self.manager, ["manager_overview", "manager", "manager_all", "manager_parents"]),
+            (self.admin, ["admin_overview", "admin_groups", "admin_calendar", "admin_vocabulary", "admin_review"]),
         ):
             self.login(account)
             for key in keys:
@@ -740,7 +744,7 @@ class StaticBansTests(SkepticBase):
             self.assertNotIn("manager.css", text, p.name)
 
     def test_css_classes_used_by_templates_are_defined(self):
-        css = (STATIC / "app.css").read_text(encoding="utf-8")
+        css = "\n".join((STATIC / n).read_text(encoding="utf-8") for n in ("app.css", "student.css"))
         defined = set(re.findall(r"\.([a-zA-Z_][\w-]*)", css))
         used = set()
         for p in TEMPLATES.rglob("*.html"):
@@ -946,7 +950,7 @@ class ManagerTests(SkepticBase):
         d = html_of(self.client.get(reverse("manager")))
         self.assertTrue(any("all=1" in h for h in d.hrefs), "«Показать всех» link missing")
         d = html_of(self.client.get(reverse("manager") + "?all=1"))
-        self.assertTrue(any(h.startswith("/manager/?") and "all=1" not in h for h in d.hrefs),
+        self.assertTrue(any(h.startswith("/manager/debtors/?") and "all=1" not in h for h in d.hrefs),
                         "link back to debtors-only missing")
 
     def test_search_form_keeps_all_flag(self):

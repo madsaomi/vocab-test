@@ -1,0 +1,11 @@
+{% load staff_ui %}
+<section class="kpi-row" aria-label="Ключевые показатели">
+  {% for item in kpis %}
+  <article class="kpi {{ item.css }}">
+    <p class="kpi-label">{% if item.href %}<a href="{{ item.href }}">{{ item.label }}</a>{% else %}{{ item.label }}{% endif %}</p>
+    <p class="kpi-value tabular-nums">{{ item.value }}</p>
+    {% if item.bar is not None %}<div class="kpi-bar">{% share_bar item.bar item.bar_tone %}</div>{% endif %}
+    {% if item.sub %}<p class="kpi-sub tabular-nums">{{ item.sub }}</p>{% endif %}
+  </article>
+  {% endfor %}
+</section>

@@ -1,41 +1,27 @@
 {% extends "base.html" %}
+{% load staff_ui %}
 {% block title %}Группы — Stanford Vocabulary{% endblock %}
+{% block breadcrumbs %}<a href="{% url 'teacher_overview' %}">Учитель</a><span class="crumb-sep">/</span><span>Группы</span>{% endblock %}
+{% block page_title %}Группы{% endblock %}
+{% block topbar_actions %}
+{% if groups %}<span class="meta tabular-nums">{{ groups_count_label }}</span>{% endif %}
+<nav class="seg" aria-label="Период отчёта">
+  {% for preset in period_presets %}
+  <a href="{% url 'teacher_groups' %}?{{ preset.query }}"{% if preset.active %} aria-current="true"{% endif %}>{{ preset.label }}</a>
+  {% endfor %}
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="page">
-  <header class="page-head">
-    <h1 class="page-title">Группы</h1>
-    {% if groups %}
-    <p class="meta tabular-nums">{{ groups_count_label }}</p>
-    {% endif %}
-  </header>
-
   {% if rate_limited %}
   <div role="alert" class="notice notice-bad">
     <p>{{ rate_limited_message }}</p>
   </div>
   {% elif groups %}
-  <div class="panel table-wrap">
-    <table class="table">
-      <thead>
-        <tr>
-          <th scope="col">Группа</th>
-          <th scope="col">Уровень</th>
-          <th scope="col" class="num">Старт</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for group in groups %}
-        <tr>
-          <td><a href="{{ group.url }}" class="link-strong">{{ group.name }}</a></td>
-          <td data-label="Уровень">{{ group.level }}</td>
-          <td class="num" data-label="Старт">
-            <time datetime="{{ group.starts_on }}">{{ group.starts_on_label }}</time>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  <p class="meta tabular-nums">Период {{ period_label }} по Ташкенту</p>
+  {% include "staff/_kpis.html" %}
+  {% include "teacher/_groups_table.html" %}
   {% else %}
   <div class="empty">
     <p class="empty-title">Группы пока не назначены</p>

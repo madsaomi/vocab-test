@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Сегодня — Stanford Vocabulary{% endblock %}
+{% block student_css %}<link rel="stylesheet" href="{% static 'student.css' %}">{% endblock %}
 {% block body_class %}{% if not not_student %}student{% endif %}{% endblock %}
 {% block content %}
 <div class="page page-narrow s-today">

@@ -1,25 +1,24 @@
 {% extends "base.html" %}
+{% load staff_ui %}
 {% block title %}{% if report %}{{ report.group.name }} — {% endif %}Отчёт по группе — Stanford Vocabulary{% endblock %}
+{% block breadcrumbs %}<a href="{% url 'teacher_overview' %}">Учитель</a><span class="crumb-sep">/</span><a href="{% url 'teacher_groups' %}">Группы</a><span class="crumb-sep">/</span><span>{% if report %}{{ report.group.name }}{% else %}Отчёт{% endif %}</span>{% endblock %}
+{% block page_title %}{% if report %}{{ report.group.name }}{% else %}Отчёт по группе{% endif %}{% endblock %}
+{% block topbar_actions %}
+{% if report %}
+<nav class="seg" aria-label="Период отчёта">
+  {% for preset in period_presets %}
+  <a href="{% url 'teacher_group' group_id %}?{{ preset.query }}"{% if preset.active %} aria-current="true"{% endif %}>{{ preset.label }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+{% endblock %}
+
 {% block content %}
 <div class="page">
-  <header class="page-head">
-    <div class="page-head-text">
-      <a href="{% url 'teacher_groups' %}" class="back-link">← Группы</a>
-      {% if report %}
-      <h1 class="page-title">{{ report.group.name }}</h1>
-      <p class="meta">{{ report.group.level }} · отчёт за {{ period_label }} по Ташкенту</p>
-      {% else %}
-      <h1 class="page-title">Отчёт по группе</h1>
-      {% endif %}
-    </div>
-    {% if report %}
-    <nav class="seg" aria-label="Период отчёта">
-      {% for preset in period_presets %}
-      <a href="{% url 'teacher_group' group_id %}?{{ preset.query }}"{% if preset.active %} aria-current="true"{% endif %}>{{ preset.label }}</a>
-      {% endfor %}
-    </nav>
-    {% endif %}
-  </header>
+  <a href="{% url 'teacher_groups' %}" class="back-link">← Группы</a>
+  {% if report %}
+  <p class="meta">{{ report.group.level }} · отчёт за {{ period_label }} по Ташкенту</p>
+  {% endif %}
 
   {% if rate_limited %}
   <div role="alert" class="notice notice-bad">
@@ -39,38 +38,61 @@
     {% if attention_count %}<span class="status tone-bad">Внимание: {{ attention_count }} из {{ students|length }}</span>{% else %}<span class="status tone-ok">Всё в порядке</span>{% endif %}
     {% if summary %} · выполнено {{ summary.completed_label }} · точность с первой попытки {{ summary.first_pct_label }}{% endif %}
   </p>
+  {% include "staff/_kpis.html" %}
 
-  <div class="panel table-wrap">
-    <table class="table">
-      <thead>
-        <tr>
-          <th scope="col">Ученик</th>
-          <th scope="col" class="num">Выполнено</th>
-          <th scope="col" class="num">Долги</th>
-          <th scope="col" class="num">Точность: 1-я / итог</th>
-          <th scope="col" class="num">Повторение</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in students %}
-        <tr{% if row.needs_attention %} class="is-flagged"{% endif %}>
-          <td>
-            <a href="{{ row.url }}" class="link-strong">{{ row.name }}</a>
-            {% if row.flags %}
-            <span class="cell-flags">
-              {% for flag in row.flags %}<span class="status tone-{{ flag.tone }}">{{ flag.text }}</span>{% endfor %}
-            </span>
-            {% endif %}
-          </td>
-          <td class="num" data-label="Выполнено">{{ row.completed }} / {{ row.assigned }}</td>
-          <td class="num" data-label="Долги"><span class="{% if row.overdue > 0 %}tone-bad{% else %}tone-muted{% endif %}">{{ row.overdue }}</span></td>
-          <td class="num" data-label="Точность: 1-я / итог"><span><span class="tone-{{ row.first_tone }}">{{ row.first_pct_label }}</span> / <span class="tone-{{ row.final_tone }}">{{ row.final_pct_label }}</span></span></td>
-          <td class="num" data-label="Повторение"><span class="tone-{{ row.review_tone }}">{{ row.review_pct_label }}</span></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  <section class="section" aria-labelledby="students-heading">
+    <div class="section-head">
+      <h2 id="students-heading" class="section-title">Ученики группы</h2>
+      <p class="meta">Сначала те, кому нужно внимание. Нажмите на заголовок столбца, чтобы отсортировать.</p>
+    </div>
+    <div class="panel table-wrap">
+      <table class="table table-wide">
+        <thead>
+          <tr>
+            {% sort_th "name" "Ученик" %}
+            {% sort_th "completed" "Выполнено" num=True default_dir="desc" %}
+            {% sort_th "overdue" "Долги" num=True default_dir="desc" %}
+            {% sort_th "first" "Точность 1-я" num=True default_dir="desc" %}
+            {% sort_th "final" "Итог" num=True default_dir="desc" %}
+            {% sort_th "review" "Повторение" num=True default_dir="desc" %}
+            {% sort_th "active" "Активное время" num=True default_dir="desc" %}
+            {% sort_th "interruptions" "Прерывания" num=True default_dir="desc" %}
+            {% sort_th "paste" "Вставки" num=True default_dir="desc" %}
+            {% sort_th "notes" "Заметки" default_dir="desc" %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in students %}
+          <tr{% if row.needs_attention %} class="is-flagged"{% endif %}>
+            <td class="wrap"><a href="{{ row.url }}" class="link-strong">{{ row.name }}</a></td>
+            <td class="num" data-label="Выполнено">
+              <span class="cell-bar"><span>{{ row.completed }} / {{ row.assigned }}</span>{% if row.assigned %}{% share_bar row.completed_share "ok" %}{% endif %}</span>
+            </td>
+            <td class="num" data-label="Долги"><span class="{% if row.overdue > 0 %}tone-bad{% else %}tone-muted{% endif %}">{{ row.overdue }}</span></td>
+            <td class="num" data-label="Точность 1-я">
+              {% if row.first_pct is not None %}<span class="cell-bar"><span class="tone-{{ row.first_tone }}">{{ row.first_pct_label }}</span>{% share_bar row.first_pct row.first_tone %}</span><span class="cell-sub">{{ row.first_ratio }}</span>{% else %}<span class="tone-muted">—</span>{% endif %}
+            </td>
+            <td class="num" data-label="Итог"><span class="tone-{{ row.final_tone }}">{{ row.final_pct_label }}</span></td>
+            <td class="num" data-label="Повторение"><span class="tone-{{ row.review_tone }}">{{ row.review_pct_label }}</span></td>
+            <td class="num" data-label="Активное время">{{ row.active_label }}</td>
+            <td class="num" data-label="Прерывания">
+              <span class="{% if row.interruptions %}tone-near{% else %}tone-muted{% endif %}">{{ row.interruptions }}</span>
+              {% if row.away_label %}<span class="cell-sub">вне окна {{ row.away_label }}</span>{% endif %}
+            </td>
+            <td class="num" data-label="Вставки"><span class="{% if row.paste_attempts %}tone-bad{% else %}tone-muted{% endif %}">{{ row.paste_attempts }}</span></td>
+            <td data-label="Заметки">
+              {% if row.flags %}
+              <span class="cell-flags">
+                {% for flag in row.flags %}<span class="status tone-{{ flag.tone }}">{{ flag.text }}</span>{% endfor %}
+              </span>
+              {% else %}<span class="tone-muted">—</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
   {% else %}
   <div class="empty">
     <p class="empty-title">За выбранный период данных нет</p>
@@ -80,9 +102,9 @@
   </div>
   {% endif %}
 
-  <details class="more"{% if has_extra_filters or invalid_period %} open{% endif %}>
-    <summary>Свой период и фильтры</summary>
-    <form method="get" action="{% url 'teacher_group' group_id %}" aria-label="Фильтры отчёта" class="more-body">
+  <section class="section" aria-labelledby="filters-heading">
+    <h2 id="filters-heading" class="section-title">Свой период и фильтры</h2>
+    <form method="get" action="{% url 'teacher_group' group_id %}" aria-label="Фильтры отчёта" class="panel panel-pad stack-sm">
       <div class="toolbar">
         <div class="field-group">
           <label class="field-label" for="filter-from">Период с</label>
@@ -125,7 +147,7 @@
       </div>
       <p id="filter-status-hint" class="field-hint">Фильтр статуса применяется к заданиям и их проверкам.</p>
     </form>
-  </details>
+  </section>
   {% endif %}
 </div>
 {% endblock %}

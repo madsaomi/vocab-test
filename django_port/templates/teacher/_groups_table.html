@@ -1,0 +1,37 @@
+{% load staff_ui %}
+<div class="panel table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        {% sort_th "name" "Группа" %}
+        {% sort_th "level" "Уровень" %}
+        {% sort_th "start" "Старт" num=True %}
+        {% sort_th "students" "Учеников" num=True default_dir="desc" %}
+        {% sort_th "completed" "Выполнено" num=True default_dir="desc" %}
+        {% sort_th "overdue" "Долги" num=True default_dir="desc" %}
+        {% sort_th "first" "Точность 1-я" num=True default_dir="desc" %}
+        {% sort_th "final" "Итог" num=True default_dir="desc" %}
+        {% sort_th "review" "Повторение" num=True default_dir="desc" %}
+        {% sort_th "attention" "Внимание" num=True default_dir="desc" %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for group in groups %}
+      <tr{% if group.agg.attention %} class="is-flagged"{% endif %}>
+        <td class="wrap"><a href="{{ group.url }}" class="link-strong">{{ group.name }}</a></td>
+        <td data-label="Уровень">{{ group.level }}</td>
+        <td class="num" data-label="Старт"><time datetime="{{ group.starts_on }}">{{ group.starts_on_label }}</time></td>
+        <td class="num" data-label="Учеников">{{ group.agg.students }}</td>
+        <td class="num" data-label="Выполнено">
+          <span class="cell-bar"><span>{{ group.agg.completed }} / {{ group.agg.assigned }}</span>{% share_bar group.agg.completed_pct "ok" %}</span>
+        </td>
+        <td class="num" data-label="Долги"><span class="{% if group.agg.overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ group.agg.overdue }}</span></td>
+        <td class="num" data-label="Точность 1-я">{% if group.agg.first_pct is not None %}<span class="cell-bar"><span>{{ group.agg.first_pct }}%</span>{% share_bar group.agg.first_pct %}</span>{% else %}<span class="tone-muted">—</span>{% endif %}</td>
+        <td class="num" data-label="Итог">{% if group.agg.final_pct is not None %}{{ group.agg.final_pct }}%{% else %}<span class="tone-muted">—</span>{% endif %}</td>
+        <td class="num" data-label="Повторение">{% if group.agg.review_pct is not None %}{{ group.agg.review_pct }}%{% else %}<span class="tone-muted">—</span>{% endif %}</td>
+        <td class="num" data-label="Внимание">{% if group.agg.attention %}<span class="status tone-bad">{{ group.agg.attention }}</span>{% else %}<span class="status tone-ok">0</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

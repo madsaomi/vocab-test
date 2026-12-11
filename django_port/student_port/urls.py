@@ -2,7 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.urls import include, path
 
-from . import account_views, admin_views, manager_views, teacher_views, views
+from . import account_views, admin_views, manager_views, roles, teacher_views, views
 from .csp import HEALTHCHECK_ROUTE, healthcheck
 from .login_view import RateLimitedLoginView
 
@@ -16,19 +16,22 @@ urlpatterns = [
     path("api/", include("student_port.api_urls")),
     path("api/", include("student_port.telegram_urls")),
     path("api/", include("student_port.api_v1_urls")),
-    path("teacher/", teacher_views.groups, name="teacher_groups"),
+    path("teacher/", teacher_views.overview, name="teacher_overview"),
+    path("teacher/groups/", teacher_views.groups, name="teacher_groups"),
     path("teacher/oral/", teacher_views.oral_list, name="teacher_oral_list"),
     path("teacher/groups/<uuid:group_id>/", teacher_views.group, name="teacher_group"),
     path("teacher/groups/<uuid:group_id>/students/<uuid:student_id>/", teacher_views.student, name="teacher_student"),
     path("teacher/groups/<uuid:group_id>/students/<uuid:student_id>/oral/", teacher_views.oral, name="teacher_oral"),
-    path("manager/", manager_views.dashboard, name="manager"),
+    path("manager/", manager_views.overview, name="manager_overview"),
+    path("manager/debtors/", manager_views.dashboard, name="manager"),
     path("manager/parents/", manager_views.parents, name="manager_parents"),
     path("manager/guardian-link/", manager_views.guardian_link, name="manager_guardian_link"),
+    path("admin/", admin_views.overview, name="admin_overview"),
     path("admin/groups/", admin_views.groups, name="admin_groups"),
     path("admin/groups/<uuid:group_id>/calendar/", admin_views.calendar, name="admin_group_calendar"),
     path("admin/vocabulary/", admin_views.vocabulary, name="admin_vocabulary"),
     path("admin/review/", admin_views.review, name="admin_review"),
-    path("", views.today, name="today"),
+    path("", roles.root, name="today"),
     path("assignments/<uuid:assignment_id>/", views.assignment_redirect, name="assignment"),
     path("assignments/<uuid:assignment_id>/study/", views.study, name="study"),
     path("assignments/<uuid:assignment_id>/check/", views.check, name="check"),
