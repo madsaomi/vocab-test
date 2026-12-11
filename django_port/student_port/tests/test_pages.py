@@ -272,7 +272,7 @@ class StudentPagesTests(TestCase):
         self.assertEqual(len(parser.answer_forms), 1)
         self.assertTrue(parser.answer_forms[0])
         name, value, label = parser.answer_forms[0][0]
-        self.assertEqual((name, value, "".join(label).strip()), ("step", "write", "Ответить"))
+        self.assertEqual((name, value, "".join(label).strip()), ("step", "write", "Проверить"))
 
     def test_correct_written_answer_is_saved_and_shown(self):
         session_id = self.login()

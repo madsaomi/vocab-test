@@ -1,12 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Сегодня — Stanford Vocabulary{% endblock %}
+{% block body_class %}{% if not not_student %}student{% endif %}{% endblock %}
 {% block content %}
-<div class="page page-narrow">
-  <header class="page-head">
-    <h1 class="page-title">Сегодня</h1>
-    <time datetime="{{ today_iso }}" class="today-date cap-first">{{ today_long_date }}</time>
+<div class="page page-narrow s-today">
+  <header class="page-head s-today-head">
+    <div class="page-head-text">
+      <h1 class="page-title">Сегодня</h1>
+      <time datetime="{{ today_iso }}" class="today-date cap-first">{{ today_long_date }}</time>
+    </div>
+    {% if progress and progress.streak_label %}
+    <p class="s-streak tabular-nums">
+      <svg class="s-flame" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.6 2.2c.3 2.6-.7 4.3-2.1 5.9C9 9.8 7 11.6 7 14.6A5.4 5.4 0 0 0 12.4 20a5.4 5.4 0 0 0 5.2-5.5c0-2-.9-3.4-1.7-4.4-.2 1.3-.8 2.1-1.6 2.5.5-3.2-.2-7.4-1.7-10.4Z"/></svg>
+      <span>{{ progress.streak_label }}</span>
+    </p>
+    {% endif %}
   </header>
 
+  {% if review_empty %}
+  <div role="status" class="notice notice-near">
+    <p>Сейчас повторять нечего: слова, которые ждут повторения, входят в задание с незаконченным разбором ошибок. Сначала закончите разбор — потом они вернутся в повторение.</p>
+  </div>
+  {% endif %}
   {% if rate_limited %}
   <div role="alert" class="notice notice-bad">
     <p>{{ rate_limited_message }}</p>
@@ -18,7 +32,7 @@
   {% elif has_dashboard %}
 
   {% if main_task %}
-  <section class="main-task"{% if main_task.kind == "review" %} id="review"{% endif %} aria-labelledby="main-task-title">
+  <section class="main-task" data-kind="{{ main_task.kind }}"{% if main_task.kind == "review" %} id="review"{% endif %} aria-labelledby="main-task-title">
     {% if main_task.kind == "review" %}
     <p class="main-task-label">Повторение</p>
     <h2 id="main-task-title" class="big-count tabular-nums">
@@ -27,11 +41,11 @@
     <p class="meta">Новых слов на сегодня нет — можно повторить уже пройденные.</p>
     <div class="actions">
       {% if review.active_session_id %}
-      <a href="{% url 'review_session' review.active_session_id %}" class="btn btn-primary">Продолжить повторение</a>
+      <a href="{% url 'review_session' review.active_session_id %}" class="btn btn-primary">Продолжить</a>
       {% else %}
       <form method="post" action="{% url 'review' %}">
         {% csrf_token %}
-        <button type="submit" class="btn btn-primary">Начать повторение</button>
+        <button type="submit" class="btn btn-primary">Начать</button>
       </form>
       {% endif %}
     </div>
@@ -53,7 +67,7 @@
       <li class="{% if item.assessment_finished %}is-done{% endif %}">Произношение</li>
     </ol>
     <div class="actions">
-      <a href="{{ item.primary.href }}" class="btn btn-primary">{{ item.primary.label }}</a>
+      <a href="{{ item.primary.href }}" class="btn btn-primary">{% if item.primary.label == "Изучить слова" %}Начать{% else %}{{ item.primary.label }}{% endif %}</a>
       {% if item.secondary %}
       <a href="{{ item.secondary.href }}" class="btn btn-secondary">{{ item.secondary.label }}</a>
       {% endif %}
@@ -62,7 +76,8 @@
     {% endif %}
   </section>
   {% else %}
-  <section class="main-task" aria-labelledby="main-task-title">
+  <section class="main-task main-task-done" data-kind="done" aria-labelledby="main-task-title">
+    <svg class="s-done-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
     <h2 id="main-task-title" class="empty-title tone-ok">На сегодня всё выполнено</h2>
     <p class="meta">
       {% if review and review.next_due_label %}
@@ -125,7 +140,6 @@
     <p class="progress-line tabular-nums">
       <span>выучено <strong>{{ progress.mastered }}</strong></span>
       <span>в работе <strong>{{ progress.in_progress }}</strong></span>
-      {% if progress.streak_label %}<span>{{ progress.streak_label }}</span>{% endif %}
     </p>
     <details class="more">
       <summary>Подробнее о прогрессе</summary>

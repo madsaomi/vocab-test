@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ page_title }} — Stanford Vocabulary{% endblock %}
-{% block body_class %}focus{% if state %} has-dock{% endif %}{% endblock %}
+{% block body_class %}focus student{% if state %} has-dock{% endif %}{% endblock %}
 {% block site_header %}{% endblock %}
+{% block student_js %}{% load static %}<script src="{% static 'student.js' %}" defer></script>{% endblock %}
 {% block content %}
 <div class="page page-narrow">
   {% if rate_limited %}
@@ -14,8 +15,9 @@
     {% if phase == "result" %}
     {% include "partials/focus_exit.html" %}
 
-    <section class="sheet">
-      <p class="big-count tabular-nums">{{ result_correct }} из {{ state.total }}</p>
+    <section class="sheet s-result">
+      <p class="s-result-score big-count tabular-nums">{{ result_correct }} из {{ state.total }}</p>
+      <p class="s-result-phrase">{% if state.passed %}Хорошая работа!{% else %}Нужно повторить пропущенные слова{% endif %}</p>
       <h1 class="result-title {% if state.passed %}tone-ok{% else %}tone-near{% endif %}">
         {% if state.passed %}Задание выполнено{% else %}Порог не набран — задание остаётся открытым{% endif %}
       </h1>
@@ -54,7 +56,8 @@
       {% endif %}
     </section>
 
-    <div class="check-dock">
+    <div class="s-dock">
+      <div class="s-dock-inner">
       {% if not state.passed and has_next_round %}
       <form method="post">
         {% csrf_token %}
@@ -66,13 +69,14 @@
         <button type="submit" name="step" value="start_correction" class="btn btn-primary btn-full">Разобрать ошибки</button>
         {% endif %}
       </form>
-      <a href="{% url 'today' %}" class="btn btn-secondary btn-full">Вернуться позже</a>
+      <a href="{% url 'today' %}" class="btn btn-ghost btn-full">Вернуться позже</a>
       {% elif state.passed %}
       <a href="{% url 'today' %}" class="btn btn-primary btn-full">Вернуться в кабинет</a>
-      <a href="{% url 'study' assignment_id %}" class="btn btn-secondary btn-full">Открыть слова</a>
+      <a href="{% url 'study' assignment_id %}" class="btn btn-ghost btn-full">Открыть слова</a>
       {% else %}
       <a href="{% url 'today' %}" class="btn btn-primary btn-full">Вернуться в кабинет</a>
       {% endif %}
+      </div>
     </div>
 
     {% elif phase == "retake_ready" %}
@@ -83,14 +87,16 @@
       <p class="meta">Вспомните все слова задания по русским переводам.</p>
     </section>
 
-    <div class="check-dock">
+    <div class="s-dock">
+      <div class="s-dock-inner">
       <form method="post">
         {% csrf_token %}
         <input type="hidden" name="round_number" value="{{ round_number }}">
         <input type="hidden" name="question" value="0">
         <button type="submit" name="step" value="start_retake" class="btn btn-primary btn-full" autofocus>Начать повторную проверку</button>
       </form>
-      <a href="{% url 'today' %}" class="btn btn-secondary btn-full">Вернуться позже</a>
+      <a href="{% url 'today' %}" class="btn btn-ghost btn-full">Вернуться позже</a>
+      </div>
     </div>
 
     {% elif phase == "correction_question" or phase == "correction_feedback" or phase == "question" or phase == "pronunciation" or phase == "feedback" %}

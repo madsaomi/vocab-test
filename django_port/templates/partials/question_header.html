@@ -1,17 +1,16 @@
-<div class="focus-head">
-  <div class="focus-top">
-    <a href="{{ close_url }}" class="focus-exit" aria-label="Выйти в кабинет">
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <line x1="18" y1="6" x2="6" y2="18"/>
-        <line x1="6" y1="6" x2="18" y2="18"/>
-      </svg>
-      <span>Выйти</span>
-    </a>
-    {% if progress %}
-    <span class="focus-count tabular-nums">{% if counter_prefix %}{{ counter_prefix }} · {% endif %}{{ progress.question }} / {{ progress.total }}</span>
-    {% endif %}
-  </div>
+<div class="focus-head s-top">
+  <a href="{{ close_url }}" class="focus-exit" aria-label="Выйти в кабинет">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <line x1="18" y1="6" x2="6" y2="18"/>
+      <line x1="6" y1="6" x2="18" y2="18"/>
+    </svg>
+    <span class="sr-only">Выйти</span>
+  </a>
   {% if progress %}
-  <progress class="progress-bar" aria-label="{{ progress_label|default:'Ход проверки' }}" value="{{ progress.done }}" max="{{ progress.total }}"></progress>
+  <progress class="progress-bar s-progress" aria-label="{{ progress_label|default:'Ход проверки' }}" value="{{ progress.done }}" max="{{ progress.total }}"></progress>
+  <span class="focus-count tabular-nums">{{ progress.question }} / {{ progress.total }}</span>
   {% endif %}
 </div>
+{% if progress and counter_prefix %}
+<p class="s-kicker">{{ counter_prefix }}</p>
+{% endif %}

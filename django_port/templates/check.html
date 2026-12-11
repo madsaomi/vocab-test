@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Проверка слов — Stanford Vocabulary{% endblock %}
-{% block body_class %}focus{% if state %} has-dock{% endif %}{% endblock %}
+{% block body_class %}focus student{% if state %} has-dock{% endif %}{% endblock %}
 {% block site_header %}{% endblock %}
+{% block student_js %}{% load static %}<script src="{% static 'student.js' %}" defer></script>{% endblock %}
 {% block content %}
 <div class="page page-narrow">
   {% if rate_limited %}
@@ -19,13 +20,15 @@
       <p class="meta">Вспомните английское слово по русскому переводу и введите его с клавиатуры.</p>
     </section>
 
-    <div class="check-dock">
+    <div class="s-dock">
+      <div class="s-dock-inner">
       <form method="post">
         {% csrf_token %}
         <input type="hidden" name="question" value="0">
         <button type="submit" name="step" value="start" class="btn btn-primary btn-full">Начать проверку</button>
       </form>
-      <a href="{% url 'study' assignment_id %}" class="btn btn-secondary btn-full">Вернуться к изучению</a>
+      <a href="{% url 'study' assignment_id %}" class="btn btn-ghost btn-full">Вернуться к изучению</a>
+      </div>
     </div>
 
     {% elif phase == "question" or phase == "pronunciation" or phase == "feedback" %}
@@ -42,8 +45,9 @@
     {% elif phase == "result" %}
     {% include "partials/focus_exit.html" %}
 
-    <section class="sheet">
-      <p class="big-count tabular-nums">{{ state.correct }} из {{ state.total }}</p>
+    <section class="sheet s-result">
+      <p class="s-result-score big-count tabular-nums">{{ state.correct }} из {{ state.total }}</p>
+      <p class="s-result-phrase">{% if state.passed %}Хорошая работа!{% else %}Нужно повторить пропущенные слова{% endif %}</p>
       <h1 class="result-title {% if state.passed %}tone-ok{% else %}tone-near{% endif %}">
         {% if state.passed %}Задание выполнено{% else %}Порог не набран — задание остаётся открытым{% endif %}
       </h1>
@@ -61,14 +65,16 @@
       {% include "partials/missed_words.html" with words=state.missed %}
     </section>
 
-    <div class="check-dock">
+    <div class="s-dock">
+      <div class="s-dock-inner">
       {% if not state.passed %}
       <a href="{% url 'followup' assignment_id %}" class="btn btn-primary btn-full">Разобрать ошибки</a>
-      <a href="{% url 'study' assignment_id %}" class="btn btn-secondary btn-full">Вернуться к изучению</a>
+      <a href="{% url 'study' assignment_id %}" class="btn btn-ghost btn-full">Вернуться к изучению</a>
       {% else %}
       <a href="{% url 'today' %}" class="btn btn-primary btn-full">Вернуться в кабинет</a>
-      <a href="{% url 'study' assignment_id %}" class="btn btn-secondary btn-full">Открыть слова</a>
+      <a href="{% url 'study' assignment_id %}" class="btn btn-ghost btn-full">Открыть слова</a>
       {% endif %}
+      </div>
     </div>
     {% endif %}
   {% endif %}

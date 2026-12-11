@@ -544,6 +544,9 @@ async def _staff_home(request, role):
     return redirect("teacher_groups")
 
 
+REVIEW_EMPTY_NOTICE = "review_empty"
+
+
 @login_required
 @require_GET
 async def today(request):
@@ -554,6 +557,7 @@ async def today(request):
         return await _staff_home(request, staff_role)
 
     rate_limited = request.GET.get("notice") == RATE_LIMITED_NOTICE
+    review_empty = request.GET.get("notice") == REVIEW_EMPTY_NOTICE
     daily_raw = None
     review_raw = None
     not_student = False
@@ -599,6 +603,7 @@ async def today(request):
         "display_name": _display_name(user),
         "rate_limited": rate_limited,
         "rate_limited_message": RATE_LIMITED_MESSAGE,
+        "review_empty": review_empty,
         "not_student": not_student,
         "has_dashboard": isinstance(daily_raw, dict),
         "today_iso": today_iso,
@@ -930,7 +935,7 @@ async def review_start(request):
 
         if session_id:
             return redirect("review_session", session_id=session_id)
-        return redirect(f"{reverse('today')}#review")
+        return redirect(f"{reverse('today')}?notice={REVIEW_EMPTY_NOTICE}#review")
 
     try:
         overview = await rpc(request, "review_overview")

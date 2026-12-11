@@ -267,7 +267,7 @@
     async function submitAttempt(audioBlob, attemptKey) {
       var key = attemptKey || generateUuid();
       submitting = true;
-      setStatus("Проверяем произношение…", "info");
+      setStatus("Проверяю…", "info");
       syncUi();
 
       try {
@@ -497,7 +497,7 @@
           recordingTimer = window.setTimeout(stopRecording, MAX_RECORDING_MS);
         }
         recording = true;
-        setStatus("Идёт запись… Произнесите слово и нажмите «Остановить и проверить».", "recording");
+        setStatus("Слушаю…", "recording");
         syncUi();
       } catch (_err) {
         stopTracks(stream);

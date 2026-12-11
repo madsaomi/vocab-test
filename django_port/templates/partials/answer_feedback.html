@@ -6,35 +6,38 @@
     <p class="prompt-context">{{ state.context }}</p>
     {% endif %}
   </div>
+</section>
 
+<div class="s-dock s-feedback" data-verdict="{% if show_verdict and state.verdict %}{{ state.verdict }}{% else %}neutral{% endif %}">
+  <div class="s-dock-inner">
   {% if show_verdict and state.verdict %}
   <div class="verdict verdict-{{ state.verdict }}" role="status">
     <h2 class="verdict-title">
-      {% if state.verdict == "correct" %}Верно{% elif state.verdict == "spelling" %}Почти: одна буква{% else %}Неверно{% endif %}
+      {% if state.verdict == "correct" %}Отлично!{% elif state.verdict == "spelling" %}Почти! Опечатка{% else %}Неверно{% endif %}
     </h2>
     <dl class="verdict-details">
       {% if state.verdict == "correct" %}
       <div class="verdict-pair">
-        <dt>Ответ</dt>
+        <dt>Верно</dt>
         <dd lang="en" class="verdict-word">{{ state.expected }}</dd>
       </div>
       {% elif state.verdict == "spelling" %}
       <div class="verdict-pair">
-        <dt>Ваш ответ</dt>
-        <dd lang="en">{% if spelling_diff %}{% for part in spelling_diff.answer %}{% if part.changed %}<mark class="near-mark">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ state.answer }}{% endif %}</dd>
-      </div>
-      <div class="verdict-pair">
         <dt>Правильное написание</dt>
         <dd lang="en" class="verdict-word">{% if spelling_diff %}{% for part in spelling_diff.expected %}{% if part.changed %}<mark class="near-mark">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ state.expected }}{% endif %}</dd>
       </div>
+      <div class="verdict-pair">
+        <dt>Ваш ответ</dt>
+        <dd lang="en">{% if spelling_diff %}{% for part in spelling_diff.answer %}{% if part.changed %}<mark class="near-mark">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ state.answer }}{% endif %}</dd>
+      </div>
       {% else %}
+      <div class="verdict-pair">
+        <dt>Правильный ответ:</dt>
+        <dd lang="en" class="verdict-word">{{ state.expected }}</dd>
+      </div>
       <div class="verdict-pair">
         <dt>Ваш ответ</dt>
         <dd lang="en">{{ state.answer|default:"Пропущено" }}</dd>
-      </div>
-      <div class="verdict-pair">
-        <dt>Правильный ответ</dt>
-        <dd lang="en" class="verdict-word">{{ state.expected }}</dd>
       </div>
       {% endif %}
     </dl>
@@ -43,31 +46,36 @@
   <div class="verdict verdict-neutral" role="status">
     <dl class="verdict-details">
       <div class="verdict-pair">
-        <dt>Ваш ответ</dt>
-        <dd lang="en">{% if spelling_diff %}{% for part in spelling_diff.answer %}{% if part.changed %}<mark class="near-mark">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ state.answer|default:"Пропущено" }}{% endif %}</dd>
-      </div>
-      <div class="verdict-pair">
         <dt>Правильное написание</dt>
         <dd lang="en" class="verdict-word">{% if spelling_diff %}{% for part in spelling_diff.expected %}{% if part.changed %}<mark class="near-mark">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ state.expected }}{% endif %}</dd>
+      </div>
+      <div class="verdict-pair">
+        <dt>Ваш ответ</dt>
+        <dd lang="en">{% if spelling_diff %}{% for part in spelling_diff.answer %}{% if part.changed %}<mark class="near-mark">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ state.answer|default:"Пропущено" }}{% endif %}</dd>
       </div>
     </dl>
   </div>
   {% endif %}
 
   {% if feedback_audio %}
-  <audio controls preload="none" src="{{ feedback_audio }}" aria-label="Эталонное произношение" class="audio-player"></audio>
+  <div class="s-audio">
+    <button type="button" class="s-listen" data-audio-play="feedback-audio">
+      <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+      <span>Послушать</span>
+    </button>
+    <audio id="feedback-audio" controls preload="none" src="{{ feedback_audio }}" aria-label="Эталонное произношение" class="audio-player"></audio>
+  </div>
   {% endif %}
-</section>
 
-<div class="check-dock">
   <form method="post">
     {% csrf_token %}
     {% if include_round %}
     <input type="hidden" name="round_number" value="{{ round_number }}">
     {% endif %}
     <input type="hidden" name="question" value="{{ state.question }}">
-    <button type="submit" name="step" value="{{ next_step|default:'next' }}" class="btn btn-primary btn-full" autofocus>
-      {{ next_label }}
+    <button type="submit" name="step" value="{{ next_step|default:'next' }}" class="btn btn-primary btn-full s-next" autofocus>
+      {% if next_label == "Следующее слово" %}{% if show_verdict and state.verdict and state.verdict != "correct" and state.verdict != "spelling" %}Понятно{% else %}Продолжить{% endif %}{% else %}{{ next_label }}{% endif %}
     </button>
   </form>
+  </div>
 </div>

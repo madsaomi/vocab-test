@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Слова для изучения — Stanford Vocabulary{% endblock %}
-{% block body_class %}focus{% if words %} has-dock{% endif %}{% endblock %}
+{% block body_class %}focus student{% if words %} has-dock{% endif %}{% endblock %}
 {% block site_header %}{% endblock %}
+{% block student_js %}{% load static %}<script src="{% static 'student.js' %}" defer></script>{% endblock %}
 {% block content %}
 <div class="page page-study">
   {% url 'today' as today_url %}
@@ -25,40 +26,22 @@
     <p>Сейчас эти слова проверяются в другом задании или в повторении. Карточки откроются после ответа.</p>
   </div>
   {% elif words %}
-  <section aria-labelledby="word-list-title" class="section">
-    <h2 id="word-list-title" class="section-title">Список слов</h2>
-    <div class="panel table-wrap" tabindex="0" role="region" aria-label="Список слов">
-      <table class="word-table">
-        <thead>
-          <tr>
-            <th scope="col">Слово</th>
-            <th scope="col">Перевод</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for item in words %}
-          <tr>
-            <td lang="en">
-              <a href="#word-{{ item.position }}" class="word-link">{{ item.word }}</a>
-            </td>
-            <td>{{ item.translation }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section aria-labelledby="cards-title" class="section">
+  <section aria-labelledby="cards-title" class="section" data-deck>
     <h2 id="cards-title" class="section-title">Карточки</h2>
-    <div>
+    <div class="s-deck-cards">
     {% for item in words %}
-    <article id="word-{{ item.position }}" class="word-card">
-      <p class="meta tabular-nums">{{ item.position }} / {{ words|length }}</p>
-      <div>
+    <article id="word-{{ item.position }}" class="word-card" data-deck-card>
+      <p class="meta tabular-nums s-card-count">{{ item.position }} / {{ words|length }}</p>
+      <div class="s-card-head">
         <h3 lang="en" class="word-entry-term">
           {{ item.word }}{% if item.part_of_speech %}<span class="word-pos"><span class="sr-only">Часть речи: </span>{{ item.part_of_speech }}</span>{% endif %}
         </h3>
+        {% if item.audio %}
+        <button type="button" class="s-listen" data-audio-play="word-audio-{{ item.position }}">
+          <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          <span>Послушать</span>
+        </button>
+        {% endif %}
         <p class="word-translation">{{ item.translation }}</p>
       </div>
       {% if item.definition %}
@@ -80,15 +63,44 @@
       >
       {% endif %}
       {% if item.audio %}
-      <audio controls preload="none" src="{{ item.audio }}" aria-label="Произношение слова «{{ item.word }}»" class="audio-player"></audio>
+      <audio id="word-audio-{{ item.position }}" controls preload="none" src="{{ item.audio }}" aria-label="Произношение слова «{{ item.word }}»" class="audio-player"></audio>
       {% endif %}
     </article>
     {% endfor %}
     </div>
+    <ol class="s-dots" data-deck-dots aria-hidden="true" hidden></ol>
   </section>
 
-  <div class="check-dock">
-    <a href="{% url 'check' assignment_id %}" class="btn btn-primary btn-full">Перейти к проверке</a>
+  <details class="more s-all-words">
+    <summary>Все слова списком</summary>
+    <div class="panel table-wrap" tabindex="0" role="region" aria-label="Список слов">
+      <table class="word-table">
+        <thead>
+          <tr>
+            <th scope="col">Слово</th>
+            <th scope="col">Перевод</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in words %}
+          <tr>
+            <td lang="en">
+              <a href="#word-{{ item.position }}" class="word-link" data-deck-goto="{{ item.position }}">{{ item.word }}</a>
+            </td>
+            <td>{{ item.translation }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <div class="s-dock">
+    <div class="s-dock-inner">
+      <button type="button" class="btn btn-full s-btn-main" data-deck-next hidden>Дальше</button>
+      <a href="{% url 'check' assignment_id %}" class="btn btn-primary btn-full" data-deck-finish>Перейти к проверке</a>
+      <button type="button" class="btn btn-ghost btn-full" data-deck-prev hidden>Назад</button>
+    </div>
   </div>
   {% else %}
   <div class="empty">

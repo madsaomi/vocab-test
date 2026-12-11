@@ -51,6 +51,7 @@
   <main id="main-content" tabindex="-1" class="site-main">
     {% block content %}{% endblock %}
   </main>
+  {% block student_js %}{% endblock %}
   {% if student and phase != "question" and phase != "correction_question" %}
   <script src="{% static 'drafts.js' %}" defer></script>
   {% endif %}
