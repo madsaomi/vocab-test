@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Родители — Stanford Vocabulary{% endblock %}
+
+{% block content %}
+<div class="page">
+  <header class="page-head">
+    <div class="page-head-text">
+      <h1 class="page-title">Родители</h1>
+      <p class="meta">Привязка Telegram: сначала ученики без привязанного родителя.</p>
+    </div>
+  </header>
+
+  {% if report_error %}
+  <div role="alert" class="notice notice-bad">
+    <p>{{ report_error }}</p>
+  </div>
+  {% endif %}
+
+  {% if guardian_error %}
+  <div class="notice notice-bad" role="alert">
+    <p>{{ guardian_error }}</p>
+  </div>
+  {% endif %}
+  {% if guardian_code %}
+  <div class="notice notice-ok" role="status">
+    <p>Одноразовый код создан. Действует до <time datetime="{{ guardian_expires_at }}">{{ guardian_expires_label }}</time>.</p>
+    <label class="field-group">
+      <span class="field-label">Сообщение для родителя</span>
+      <textarea class="text-input" rows="5" readonly>Здравствуйте! Это учебный центр Stanford.
+Чтобы получать уведомления о заданиях ребёнка в Telegram, откройте наш бот и отправьте ему команду:
+/start {{ guardian_code }}
+Код действует 72 часа с момента создания.</textarea>
+    </label>
+  </div>
+  {% endif %}
+
+  {% if report %}
+  {% if students %}
+  <p class="meta">
+    {% if unlinked_count %}<span class="status tone-bad">Без Telegram: {{ unlinked_count }} из {{ students|length }}</span>{% else %}<span class="status tone-ok">У всех закреплённых учеников привязан родитель в Telegram</span>{% endif %}
+  </p>
+
+  <div class="panel table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">Ученик</th>
+          <th scope="col">Родитель</th>
+          <th scope="col">Telegram</th>
+          <th scope="col" class="col-action">Действие</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for learner in parent_students %}
+        <tr class="{% if not learner.telegram_linked %}is-flagged{% endif %}">
+          <td class="wrap"><span class="term">{{ learner.name }}</span></td>
+          <td data-label="Родитель">
+            {% if learner.guardian %}{{ learner.guardian.name }}{% if learner.guardian.phone %}<span class="cell-sub">{{ learner.guardian.phone }}</span>{% endif %}{% else %}<span class="tone-muted">—</span>{% endif %}
+          </td>
+          <td data-label="Telegram"><span class="status {{ learner.telegram_tone }}">{{ learner.telegram_label }}</span></td>
+          <td class="col-action">
+            {% if not learner.telegram_linked %}
+            <a href="{{ learner.link_url }}" class="btn btn-secondary btn-sm">Создать код</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <section class="section" id="guardian-link" aria-labelledby="guardian-heading">
+    <h2 id="guardian-heading" class="section-title">Создать код привязки</h2>
+    <form class="panel panel-pad stack" method="post" action="{% url 'manager_guardian_link' %}" aria-label="Создать код привязки родителя">
+      {% csrf_token %}
+      <div class="form-grid">
+        <div class="field-group">
+          <label class="field-label" for="guardian-student">Ученик</label>
+          <select class="text-input" id="guardian-student" name="student_id" required>
+            {% for learner in parent_students %}
+            <option value="{{ learner.id }}"{% if learner.id == selected_student_id %} selected{% endif %}>{{ learner.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% if linked_guardians %}
+        <div class="field-group">
+          <label class="field-label" for="guardian-existing">Существующий родитель</label>
+          <select class="text-input" id="guardian-existing" name="existing_guardian">
+            <option value="">Новый родитель</option>
+            {% for guardian in linked_guardians %}
+            <option value="{{ guardian.guardian_id }}">{{ guardian.name }}{% if guardian.phone %} ({{ guardian.phone }}){% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        <div class="field-group">
+          <label class="field-label" for="guardian-name">Имя нового родителя</label>
+          <input class="text-input" id="guardian-name" name="guardian_name" maxlength="80" autocomplete="off"{% if not linked_guardians %} required{% endif %}>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="guardian-phone">Телефон (необязательно)</label>
+          <input class="text-input" id="guardian-phone" name="guardian_phone" type="tel" inputmode="tel" autocomplete="tel" minlength="7" maxlength="20" pattern="\+?[0-9][0-9 \-]{5,18}[0-9]">
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" type="submit">Создать код</button>
+      </div>
+    </form>
+  </section>
+  {% else %}
+  <div class="empty">
+    <p class="empty-title">Закреплённых учеников пока нет</p>
+  </div>
+  {% endif %}
+
+  <div class="more-list">
+    {% if guardians %}
+    <details class="more">
+      <summary>Родители и коды привязки ({{ guardians|length }})</summary>
+      <div class="more-body">
+        <div class="panel table-wrap" tabindex="0" role="region" aria-label="Статусы привязки родителей">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Ученик</th>
+                <th scope="col">Родитель</th>
+                <th scope="col">Telegram</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for guardian in guardians %}
+              <tr>
+                <td><span class="term">{{ guardian.student_name }}</span></td>
+                <td data-label="Родитель">
+                  {{ guardian.name }}
+                  {% if guardian.phone %}<span class="cell-sub">{{ guardian.phone }}</span>{% endif %}
+                </td>
+                <td data-label="Telegram"><span class="status {{ guardian.tone }}">{{ guardian.status_label }}</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+    {% endif %}
+
+    <details class="more">
+      <summary>История уведомлений родителям{% if notifications %} ({{ notifications|length }}){% endif %}</summary>
+      <div class="more-body">
+        {% if notifications %}
+        <div class="panel table-wrap" tabindex="0" role="region" aria-label="История уведомлений родителям">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Родитель</th>
+                <th scope="col" class="num">Отчёт за</th>
+                <th scope="col" class="num">Попыток</th>
+                <th scope="col" class="num">Отправлено</th>
+                <th scope="col">Статус</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in notifications %}
+              <tr>
+                <td>
+                  <span class="term">{{ item.guardian_name }}</span>
+                  {% if item.guardian_phone %}<span class="cell-sub">{{ item.guardian_phone }}</span>{% endif %}
+                </td>
+                <td class="num" data-label="Отчёт за"><time datetime="{{ item.report_date }}">{{ item.date_label }}</time></td>
+                <td class="num" data-label="Попыток">{{ item.attempt_count }}</td>
+                <td class="num" data-label="Отправлено">{% if item.sent_at %}<time datetime="{{ item.sent_at }}">{{ item.sent_label }}</time>{% else %}<span class="tone-muted">—</span>{% endif %}</td>
+                <td data-label="Статус">
+                  <span class="status {{ item.tone }}">{{ item.status_label }}</span>
+                  {% if item.last_error %}<span class="cell-sub tone-bad">Ошибка: {{ item.last_error }}</span>{% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="meta">Уведомления родителям ещё не формировались.</p>
+        {% endif %}
+      </div>
+    </details>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

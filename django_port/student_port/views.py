@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
 from .legacy import RateLimited, StateConflict, rpc
+from .roles import first_staff_role
 from .pronunciation import step_context
 from .validation import InputError, clean_answer, clean_int
 
@@ -429,6 +430,7 @@ def _decorate_progress(data: dict | None) -> dict | None:
     return {
         "stages": [{"label": s.get("label"), "count": int(s.get("count") or 0)} for s in stages],
         "mastered": mastered,
+        "in_progress": sum(int(s.get("count") or 0) for s in stages),
         "has_words": has_words,
         "forecast": forecast if peak else [],
         "activity": cells if active_peak else [],
@@ -492,10 +494,65 @@ def web_manifest(request):
     return _pwa_asset("manifest.webmanifest", "application/manifest+json")
 
 
+def _today_plan(todays: list[dict], overdue: list[dict], review: dict | None) -> tuple[dict | None, list[dict]]:
+    """One main task by priority (DESIGN.md §2) and the remaining rows for «Ещё сегодня».
+
+    Order: unfinished check -> today's lesson -> debts to work through -> review."""
+    open_items = sorted(todays, key=lambda i: i["date"]) + sorted(overdue, key=lambda i: i["date"])
+    started = [i for i in open_items if i["assessment_started"] and not i["assessment_finished"]]
+    fresh_today = [i for i in todays if not i["assessment_started"] and not i["assessment_finished"]]
+    debts = [i for i in open_items if i["assessment_finished"] or i in overdue]
+    review_due = review if review and review["due_active"] else None
+
+    if started:
+        main = {"kind": "check", "item": started[0]}
+    elif fresh_today:
+        main = {"kind": "lesson", "item": fresh_today[0]}
+    elif debts:
+        main = {"kind": "debt", "item": debts[0]}
+    elif review_due:
+        main = {"kind": "review", "item": None}
+    else:
+        return None, []
+
+    main_item = main["item"]
+    rest = []
+    for item in open_items:
+        if item is main_item:
+            continue
+        kind = "debt" if (item in overdue or item["assessment_finished"]) else "lesson"
+        if item["assessment_started"] and not item["assessment_finished"]:
+            kind = "check"
+        rest.append({"kind": kind, "item": item})
+    if review_due and main["kind"] != "review":
+        rest.append({"kind": "review", "item": None})
+    return main, rest
+
+
+async def _staff_home(request, role):
+    """`/` for staff opens their workspace instead of a page of links."""
+    if role == "admin":
+        return redirect("admin_groups")
+    if role == "manager":
+        return redirect("manager")
+    try:
+        groups = await rpc(request, "list_teacher_groups") or []
+    except RateLimited:
+        groups = []
+    if len(groups) == 1:
+        return redirect("teacher_group", group_id=groups[0]["id"])
+    return redirect("teacher_groups")
+
+
 @login_required
 @require_GET
 async def today(request):
     user = await request.auser()
+    held = await sync_to_async(user.roles)()
+    staff_role = first_staff_role(held)
+    if staff_role and "student" not in held:
+        return await _staff_home(request, staff_role)
+
     rate_limited = request.GET.get("notice") == RATE_LIMITED_NOTICE
     daily_raw = None
     review_raw = None
@@ -535,17 +592,7 @@ async def today(request):
     todays = [item for item in assignments if item["date"] == today_iso]
     overdue = [item for item in assignments if item["date"] < today_iso]
     review_data = _decorate_review(review_raw)
-
-    if todays:
-        hero_mode = "today"
-    elif review_data and review_data["due_active"]:
-        hero_mode = "review"
-    elif overdue:
-        hero_mode = "overdue"
-    else:
-        hero_mode = "done"
-
-    today_words_total = sum(item["word_count"] for item in todays)
+    main_task, more_tasks = _today_plan(todays, overdue, review_data)
 
     context = {
         "student": user,
@@ -556,13 +603,11 @@ async def today(request):
         "has_dashboard": isinstance(daily_raw, dict),
         "today_iso": today_iso,
         "today_long_date": _format_long_date(today_iso),
-        "todays": todays,
-        "today_words_label": _word_count(today_words_total),
-        "overdue": overdue,
+        "main_task": main_task,
+        "more_tasks": more_tasks,
         "overdue_count_label": _assignment_count(len(overdue)),
         "review": review_data,
         "progress": _decorate_progress(progress_raw),
-        "hero_mode": hero_mode,
     }
     return await sync_to_async(render)(request, "today.html", context)
 

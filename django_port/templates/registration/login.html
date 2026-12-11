@@ -1,11 +1,14 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Вход в кабинет — Stanford Vocabulary{% endblock %}
+{% block body_class %}auth{% endblock %}
+{% block site_header %}{% endblock %}
 {% block content %}
 <div class="page page-auth">
-  <header class="page-header">
-    <h1 class="page-title">Вход в кабинет</h1>
-    <p class="meta">Слова, проверки и повторение.</p>
-  </header>
+  <h1 class="login-brand">
+    <img src="{% static 'icon.svg' %}" alt="" width="56" height="56">
+    <span>Stanford Vocabulary</span>
+  </h1>
 
   {% if form.non_field_errors %}
   <div role="alert" class="notice notice-bad">
@@ -15,8 +18,8 @@
   </div>
   {% endif %}
 
-  <section class="sheet">
-    <form method="post" class="stack">
+  <section class="panel panel-pad">
+    <form method="post" class="stack" aria-label="Вход в кабинет">
       {% csrf_token %}
       <div class="field-group">
         <label for="id_username" class="field-label">Электронная почта</label>

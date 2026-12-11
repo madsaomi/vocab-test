@@ -1,20 +1,16 @@
 {% extends "base.html" %}
-{% load static %}
 {% block title %}{% if report %}{{ report.student.name }} — {% endif %}Карточка ученика — Stanford Vocabulary{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'staff.css' %}">
-<div class="page page-wide">
-  <header class="page-header">
-    <a href="{{ group_url }}" class="back-link">← {% if report %}{{ report.group.name }}{% else %}Группа{% endif %}</a>
-    <div class="page-header-row">
-      <div class="page-header">
-        <h1 class="page-title">{% if report %}{{ report.student.name }}{% else %}Карточка ученика{% endif %}</h1>
-        <p class="meta tabular-nums">Отчёт за {{ period_label }} по Ташкенту.{% if filters.unit %} Юнит — {{ filters.unit }}.{% endif %}</p>
-      </div>
-      {% if report %}
-      <a href="{{ oral_url }}" class="btn btn-primary btn-sm">Устные проверки</a>
-      {% endif %}
+<div class="page">
+  <header class="page-head">
+    <div class="page-head-text">
+      <a href="{{ group_url }}" class="back-link">← {% if report %}{{ report.group.name }}{% else %}Группа{% endif %}</a>
+      <h1 class="page-title">{% if report %}{{ report.student.name }}{% else %}Карточка ученика{% endif %}</h1>
+      <p class="meta tabular-nums">Отчёт за {{ period_label }} по Ташкенту{% if filters.unit %} · юнит {{ filters.unit }}{% endif %}{% if status_filter_label %} · статус «{{ status_filter_label }}»{% endif %}</p>
     </div>
+    {% if report %}
+    <a href="{{ oral_url }}" class="btn btn-primary">Устные проверки</a>
+    {% endif %}
   </header>
 
   {% if rate_limited %}
@@ -30,86 +26,53 @@
   {% endif %}
 
   {% if report %}
-  <section class="staff-section" aria-labelledby="assignments-title">
-    <div class="staff-section-head">
-      <h2 id="assignments-title" class="sheet-title">Календарь заданий</h2>
-      {% if status_filter_label %}
-      <p class="meta">Статус задания — {{ status_filter_label }}</p>
-      {% endif %}
+  {% if stats_row %}
+  <dl class="stats" aria-label="Сводка по ученику">
+    <div class="stat">
+      <dt>Выполнено</dt>
+      <dd>{{ stats_row.completed }} <span class="stat-sub">из {{ stats_row.assigned }}</span></dd>
     </div>
-    {% if assignments %}
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Календарь заданий">
-      <table class="staff-table">
-        <thead>
-          <tr>
-            <th scope="col">День</th>
-            <th scope="col">Статус</th>
-            <th scope="col" class="col-num">Срок</th>
-            <th scope="col" class="col-num">Выполнено</th>
-            <th scope="col" class="col-num">1-я точность</th>
-            <th scope="col" class="col-num">Итоговая</th>
-            <th scope="col" class="col-num">Проверок</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for item in assignments %}
-          <tr>
-            <td class="col-nowrap">
-              <span class="term">День {{ item.study_day }}</span>
-              <span class="cell-sub tabular-nums"><time datetime="{{ item.date }}">{{ item.date_label }}</time></span>
-            </td>
-            <td>
-              <span class="status-text tone-{{ item.status_tone }}">{{ item.status_label }}</span>
-            </td>
-            <td class="col-num">
-              <time datetime="{{ item.deadline_at }}">{{ item.deadline_label }}</time>
-            </td>
-            <td class="col-num">
-              {% if item.completed_label %}
-              <time datetime="{{ item.completed_at }}">{{ item.completed_label }}</time>
-              {% else %}
-              <span class="tone-muted">—</span>
-              {% endif %}
-            </td>
-            <td class="col-num">
-              <span class="tone-{{ item.first_tone }}">{{ item.first_ratio }}</span>
-            </td>
-            <td class="col-num">
-              <span class="tone-{{ item.final_tone }}">{{ item.final_ratio }}</span>
-            </td>
-            <td class="col-num">{{ item.attempts }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+    <div class="stat">
+      <dt>Долги</dt>
+      <dd class="{% if stats_row.overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ stats_row.overdue }}</dd>
     </div>
-    {% else %}
-    <p class="meta">Заданий по выбранным фильтрам нет.</p>
-    {% endif %}
-  </section>
+    <div class="stat">
+      <dt>Точность: 1-я / итог</dt>
+      <dd><span class="tone-{{ stats_row.first_tone }}">{{ stats_row.first_pct_label }}</span> <span class="stat-sub">/ {{ stats_row.final_pct_label }}</span></dd>
+    </div>
+    <div class="stat">
+      <dt>Повторение</dt>
+      <dd class="tone-{{ stats_row.review_tone }}">{{ stats_row.review_pct_label }}</dd>
+    </div>
+  </dl>
+  {% endif %}
 
-  <section class="staff-section" aria-labelledby="problems-title">
-    <h2 id="problems-title" class="sheet-title">Проблемные слова</h2>
+  {% if focus_summary and focus_summary.suggest_oral_check %}
+  <p class="notice notice-near"><strong>Рекомендуется устная проверка</strong></p>
+  {% endif %}
+
+  <section class="section" aria-labelledby="problems-title">
+    <h2 id="problems-title" class="section-title">Проблемные слова</h2>
     {% if problem_words %}
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Проблемные слова">
-      <table class="staff-table">
+    <div class="panel table-wrap">
+      <table class="table">
         <thead>
           <tr>
             <th scope="col">Слово</th>
-            <th scope="col" class="col-num">Неверных ответов</th>
-            <th scope="col" class="col-num">Ошибок в написании</th>
-            <th scope="col" class="col-num">Замечаний к произношению</th>
+            <th scope="col" class="num">Неверных ответов</th>
+            <th scope="col" class="num">Ошибок в написании</th>
+            <th scope="col" class="num">Замечаний к произношению</th>
           </tr>
         </thead>
         <tbody>
           {% for word in problem_words %}
           <tr>
-            <td class="col-wrap">
+            <td class="wrap">
               <span lang="en" class="term">{{ word.word }}</span> — {{ word.translation }}
             </td>
-            <td class="col-num">{{ word.incorrect }}</td>
-            <td class="col-num">{{ word.spelling }}</td>
-            <td class="col-num">{{ word.pronunciation_issues }}</td>
+            <td class="num" data-label="Неверных ответов">{{ word.incorrect }}</td>
+            <td class="num" data-label="Ошибок в написании">{{ word.spelling }}</td>
+            <td class="num" data-label="Замечаний к произношению">{{ word.pronunciation_issues }}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -120,137 +83,169 @@
     {% endif %}
   </section>
 
-  <section class="staff-section" aria-labelledby="reviews-title">
-    <h2 id="reviews-title" class="sheet-title">Ближайшие повторения</h2>
-    {% if future_reviews %}
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Ближайшие повторения">
-      <table class="staff-table">
-        <thead>
-          <tr>
-            <th scope="col">Слово</th>
-            <th scope="col" class="col-num">Запланировано</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for review in future_reviews %}
-          <tr>
-            <td class="col-wrap">
-              <span lang="en" class="term">{{ review.word }}</span> — {{ review.translation }}
-            </td>
-            <td class="col-num">
-              <time datetime="{{ review.due_at }}">{{ review.due_label }}</time>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <p class="meta">Нет запланированных повторений.</p>
-    {% endif %}
-  </section>
-
-  <section class="staff-section" aria-labelledby="focus-title">
-    <h2 id="focus-title" class="sheet-title">Активность и прерывания</h2>
-    {% if focus_summary %}
-    <dl class="staff-summary">
-      <div class="staff-summary-item">
-        <dt>Активное время</dt>
-        <dd>{{ focus_summary.active_label }}</dd>
-      </div>
-      <div class="staff-summary-item">
-        <dt>Прерывания</dt>
-        <dd>{{ focus_summary.interruptions }}</dd>
-      </div>
-      <div class="staff-summary-item">
-        <dt>Время отсутствия</dt>
-        <dd>{{ focus_summary.away_label }}</dd>
-      </div>
-      <div class="staff-summary-item">
-        <dt>Попытки вставки</dt>
-        <dd class="{% if focus_summary.paste_attempts > 0 %}tone-bad{% endif %}">{{ focus_summary.paste_attempts }}</dd>
-      </div>
-    </dl>
-    {% if focus_summary.suggest_oral_check %}
-    <p class="staff-flag">Рекомендуется устная проверка</p>
-    {% endif %}
-    {% endif %}
-
-    {% if focus_events %}
-    <details class="staff-details">
-      <summary class="tabular-nums">Зафиксированные события ({{ focus_events|length }})</summary>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Зафиксированные события фокуса">
-        <table class="staff-table">
-          <thead>
-            <tr>
-              <th scope="col">Время</th>
-              <th scope="col">Этап</th>
-              <th scope="col">Событие</th>
-              <th scope="col" class="col-num">Слово</th>
-              <th scope="col" class="col-num">Длительность</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for event in focus_events %}
-            <tr>
-              <td class="col-nowrap tabular-nums">
-                <time datetime="{{ event.started_at }}">{{ event.started_label }}</time>
-              </td>
-              <td>{{ event.session_kind_label }}</td>
-              <td>{{ event.signal_label }}</td>
-              <td class="col-num">{{ event.question }}</td>
-              <td class="col-num">{{ event.duration_label|default:"—" }}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+  <div class="more-list">
+    <details class="more" id="assignments">
+      <summary>Календарь заданий{% if assignments %} ({{ assignments|length }}){% endif %}</summary>
+      <div class="more-body">
+        {% if assignments %}
+        <div class="panel table-wrap" tabindex="0" role="region" aria-label="Календарь заданий">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">День</th>
+                <th scope="col">Статус</th>
+                <th scope="col" class="num">Срок</th>
+                <th scope="col" class="num">Выполнено</th>
+                <th scope="col" class="num">1-я точность</th>
+                <th scope="col" class="num">Итоговая</th>
+                <th scope="col" class="num">Проверок</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in assignments %}
+              <tr>
+                <td class="nowrap">
+                  <span class="term">День {{ item.study_day }}</span>
+                  <span class="cell-sub"><time datetime="{{ item.date }}">{{ item.date_label }}</time></span>
+                </td>
+                <td data-label="Статус"><span class="status tone-{{ item.status_tone }}">{{ item.status_label }}</span></td>
+                <td class="num" data-label="Срок"><time datetime="{{ item.deadline_at }}">{{ item.deadline_label }}</time></td>
+                <td class="num" data-label="Выполнено">
+                  {% if item.completed_label %}<time datetime="{{ item.completed_at }}">{{ item.completed_label }}</time>{% else %}<span class="tone-muted">—</span>{% endif %}
+                </td>
+                <td class="num" data-label="1-я точность"><span class="tone-{{ item.first_tone }}">{{ item.first_ratio }}</span></td>
+                <td class="num" data-label="Итоговая"><span class="tone-{{ item.final_tone }}">{{ item.final_ratio }}</span></td>
+                <td class="num" data-label="Проверок">{{ item.attempts }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="meta">Заданий по выбранным фильтрам нет.</p>
+        {% endif %}
       </div>
     </details>
-    {% else %}
-    <p class="meta">За выбранный период прерываний не зафиксировано.</p>
-    {% endif %}
-  </section>
 
-  <section class="staff-section" aria-labelledby="attempts-title">
-    <h2 id="attempts-title" class="sheet-title">История попыток</h2>
-    {% if attempts %}
-    <details class="staff-details">
-      <summary class="tabular-nums">Последние ответы за период ({{ attempts|length }})</summary>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="История попыток">
-        <table class="staff-table">
-          <thead>
-            <tr>
-              <th scope="col">Слово</th>
-              <th scope="col">Ответ ученика</th>
-              <th scope="col">Результат</th>
-              <th scope="col">Источник</th>
-              <th scope="col" class="col-num">Время</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for attempt in attempts %}
-            <tr>
-              <td class="col-wrap">
-                <span lang="en" class="term">{{ attempt.word }}</span> — {{ attempt.translation }}
-              </td>
-              <td><span lang="en">{{ attempt.answer }}</span></td>
-              <td>
-                <span class="status-text tone-{{ attempt.verdict_tone }}">{{ attempt.verdict_label }}</span>{% if attempt.pronunciation_label %}<span class="cell-sub">{{ attempt.pronunciation_label }}</span>{% endif %}
-              </td>
-              <td>{{ attempt.source_label }}</td>
-              <td class="col-num">
-                <time datetime="{{ attempt.date }}">{{ attempt.date_label }}</time>
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+    <details class="more">
+      <summary>Ближайшие повторения{% if future_reviews %} ({{ future_reviews|length }}){% endif %}</summary>
+      <div class="more-body">
+        {% if future_reviews %}
+        <div class="panel table-wrap" tabindex="0" role="region" aria-label="Ближайшие повторения">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Слово</th>
+                <th scope="col" class="num">Запланировано</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for review in future_reviews %}
+              <tr>
+                <td class="wrap"><span lang="en" class="term">{{ review.word }}</span> — {{ review.translation }}</td>
+                <td class="num" data-label="Запланировано"><time datetime="{{ review.due_at }}">{{ review.due_label }}</time></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="meta">Нет запланированных повторений.</p>
+        {% endif %}
       </div>
     </details>
-    {% else %}
-    <p class="meta">За выбранный период ответов нет.</p>
-    {% endif %}
-  </section>
+
+    <details class="more">
+      <summary>Активность и прерывания</summary>
+      <div class="more-body">
+        {% if focus_summary %}
+        <dl class="stats">
+          <div class="stat">
+            <dt>Активное время</dt>
+            <dd>{{ focus_summary.active_label }}</dd>
+          </div>
+          <div class="stat">
+            <dt>Прерывания</dt>
+            <dd>{{ focus_summary.interruptions }}</dd>
+          </div>
+          <div class="stat">
+            <dt>Время отсутствия</dt>
+            <dd>{{ focus_summary.away_label }}</dd>
+          </div>
+          <div class="stat">
+            <dt>Попытки вставки</dt>
+            <dd class="{% if focus_summary.paste_attempts > 0 %}tone-bad{% endif %}">{{ focus_summary.paste_attempts }}</dd>
+          </div>
+        </dl>
+        {% endif %}
+
+        {% if focus_events %}
+        <div class="panel table-wrap" tabindex="0" role="region" aria-label="Зафиксированные события фокуса">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Время</th>
+                <th scope="col">Этап</th>
+                <th scope="col">Событие</th>
+                <th scope="col" class="num">Слово</th>
+                <th scope="col" class="num">Длительность</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for event in focus_events %}
+              <tr>
+                <td class="nowrap"><time datetime="{{ event.started_at }}">{{ event.started_label }}</time></td>
+                <td data-label="Этап">{{ event.session_kind_label }}</td>
+                <td data-label="Событие">{{ event.signal_label }}</td>
+                <td class="num" data-label="Слово">{{ event.question }}</td>
+                <td class="num" data-label="Длительность">{{ event.duration_label|default:"—" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="meta">За выбранный период прерываний не зафиксировано.</p>
+        {% endif %}
+      </div>
+    </details>
+
+    <details class="more">
+      <summary>История попыток{% if attempts %} ({{ attempts|length }}){% endif %}</summary>
+      <div class="more-body">
+        {% if attempts %}
+        <div class="panel table-wrap" tabindex="0" role="region" aria-label="История попыток">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Слово</th>
+                <th scope="col">Ответ ученика</th>
+                <th scope="col">Результат</th>
+                <th scope="col">Источник</th>
+                <th scope="col" class="num">Время</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for attempt in attempts %}
+              <tr>
+                <td class="wrap"><span lang="en" class="term">{{ attempt.word }}</span> — {{ attempt.translation }}</td>
+                <td data-label="Ответ"><span lang="en">{{ attempt.answer }}</span></td>
+                <td data-label="Результат">
+                  <span class="status tone-{{ attempt.verdict_tone }}">{{ attempt.verdict_label }}</span>{% if attempt.pronunciation_label %}<span class="cell-sub">{{ attempt.pronunciation_label }}</span>{% endif %}
+                </td>
+                <td data-label="Источник">{{ attempt.source_label }}</td>
+                <td class="num" data-label="Время"><time datetime="{{ attempt.date }}">{{ attempt.date_label }}</time></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="meta">За выбранный период ответов нет.</p>
+        {% endif %}
+      </div>
+    </details>
+  </div>
   {% endif %}
 </div>
 {% endblock %}

@@ -4,8 +4,7 @@ from functools import wraps
 from asgiref.sync import sync_to_async
 from django.contrib.auth.views import redirect_to_login
 from django.http import Http404
-
-ROLE_LABELS = {"student": "Ученик", "teacher": "Преподаватель", "manager": "Менеджер", "admin": "Администратор"}
+from django.urls import reverse
 
 
 def role_required(*roles):
@@ -26,31 +25,58 @@ def role_required(*roles):
     return decorator
 
 
+# Staff sections in display order: admin, manager, teacher (DESIGN.md §2). Students have no navigation.
+STAFF_SECTIONS = (
+    ("admin", (
+        ("admin_groups", "Группы"),
+        ("admin_vocabulary", "Словарь"),
+        ("admin_review", "Повторение"),
+    )),
+    ("manager", (
+        ("manager", "Должники"),
+        ("manager_parents", "Родители"),
+    )),
+    ("teacher", (
+        ("teacher_groups", "Группы"),
+        ("teacher_oral_list", "Устные проверки"),
+    )),
+)
+STAFF_ROLE_ORDER = tuple(role for role, _ in STAFF_SECTIONS)
+
+
+def first_staff_role(held):
+    """The role whose workspace `/` opens: first by admin -> manager -> teacher."""
+    return next((role for role in STAFF_ROLE_ORDER if role in held), None)
+
+
+def _is_oral_path(path):
+    return path.rstrip("/").endswith("/oral")
+
+
+def _is_active(name, path):
+    if name == "teacher_groups":
+        return path.startswith("/teacher/") and not _is_oral_path(path) and path != reverse("teacher_oral_list")
+    if name == "teacher_oral_list":
+        return _is_oral_path(path) or path == reverse("teacher_oral_list")
+    if name == "manager":
+        return path.startswith(reverse("manager")) and not path.startswith(reverse("manager_parents")) \
+            and not path.startswith(reverse("manager_guardian_link"))
+    if name == "manager_parents":
+        return path.startswith(reverse("manager_parents")) or path.startswith(reverse("manager_guardian_link"))
+    return path.startswith(reverse(name))
+
+
 def staff_nav(request):
-    """Context processor: section links for staff (DESIGN.md «Страницы сотрудников»)."""
+    """Context processor: section links for staff, only for the roles the user holds."""
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated or not hasattr(user, "roles"):
         return {}
     held = user.roles()
-    items = []
-    if held & {"teacher", "manager", "admin"}:
-        items.append(("today", "Кабинет"))
-        if "teacher" in held:
-            items.append(("teacher_groups", "Группы"))
-        if "manager" in held:
-            items.append(("manager", "Задолженность"))
-        if "admin" in held:
-            items.append(("admin_groups", "Админ."))
     path = request.path
-    from django.urls import reverse
     nav = []
-    for name, label in items:
-        url = reverse(name)
-        if name == "today":
-            active = path == url
-        elif name == "admin_groups":
-            active = path.startswith("/admin/")
-        else:
-            active = path.startswith(url)
-        nav.append({"url": url, "label": label, "active": active})
-    return {"staff_nav": nav, "role_summary": " · ".join(ROLE_LABELS[r] for r in ROLE_LABELS if r in held)}
+    for role, sections in STAFF_SECTIONS:
+        if role not in held:
+            continue
+        for name, label in sections:
+            nav.append({"url": reverse(name), "label": label, "active": _is_active(name, path)})
+    return {"staff_nav": nav}

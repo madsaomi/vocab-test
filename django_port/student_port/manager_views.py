@@ -136,8 +136,8 @@ def _decorate_notification(item):
     }
 
 
-def _dashboard_url(params, fragment=""):
-    return f"{reverse('manager')}?{urlencode(params)}{fragment}"
+def _dashboard_url(params, fragment="", route="manager"):
+    return f"{reverse(route)}?{urlencode(params)}{fragment}"
 
 
 def _dashboard_context(report, query, mode, detail_id, selected_id):
@@ -157,7 +157,9 @@ def _dashboard_context(report, query, mode, detail_id, selected_id):
         bucket[task["student_id"]].append(_decorate_assignment(task))
 
     unlinked_ids = {student["id"] for student in report["unlinked_students"]}
-    filters = {"from": report["closed_from"], "to": report["closed_to"], "filter": mode, "q": query}
+    filters = {"from": report["closed_from"], "to": report["closed_to"], "q": query}
+    if mode == "all":
+        filters["all"] = "1"
     students = []
     for student in report["students"]:
         student_id = student["id"]
@@ -174,6 +176,7 @@ def _dashboard_context(report, query, mode, detail_id, selected_id):
             tone = "tone-near"
         student_open = open_by_student[student_id]
         student_closed = closed_by_student[student_id]
+        group_names = sorted({task["group_name"] for task in student_open + student_closed})
         students.append({
             **student,
             "has_debt": student["overdue"] > 0 or student["review_overdue"] > 0,
@@ -184,13 +187,14 @@ def _dashboard_context(report, query, mode, detail_id, selected_id):
             "open_tasks": student_open,
             "closed_tasks": student_closed,
             "total_tasks": len(student_open) + len(student_closed),
+            "groups_label": ", ".join(group_names),
             "assignment_sections": (
                 ("Открытые задания", student_open, "Открытых заданий нет."),
                 ("Закрытые за период", student_closed, "Закрытых заданий за период нет."),
             ),
             "is_detailed": student_id == detail_id,
             "detail_url": _dashboard_url({**filters, "details": student_id}, "#assignments"),
-            "link_url": _dashboard_url({**filters, "student": student_id}, "#guardian-link"),
+            "link_url": _dashboard_url({"student": student_id}, "#guardian-link", route="manager_parents"),
         })
 
     students.sort(key=lambda s: (
@@ -206,9 +210,12 @@ def _dashboard_context(report, query, mode, detail_id, selected_id):
     visible = [
         student for student in students
         if folded_query in student["name"].casefold()
-        and (mode != "debt" or student["has_debt"])
-        and (mode != "unlinked" or not student["telegram_linked"])
+        and (mode == "all" or student["has_debt"])
     ]
+    parent_students = sorted(
+        students,
+        key=lambda s: (s["telegram_linked"], s["name"].casefold().replace("ё", "е"), s["id"]),
+    )
 
     selected = next((student for student in students if student["id"] == selected_id), None)
     detailed = next((student for student in visible if student["id"] == detail_id), None)
@@ -220,11 +227,8 @@ def _dashboard_context(report, query, mode, detail_id, selected_id):
         "today_label": _date_label(report["today"]),
         "students": students,
         "visible_students": visible,
-        "student_filters": (
-            ("all", f"Все ({len(students)})"),
-            ("debt", f"С долгами ({debt_count})"),
-            ("unlinked", f"Без Telegram ({unlinked_count})"),
-        ),
+        "parent_students": parent_students,
+        "hidden_count": len(students) - len(visible),
         "debt_count": debt_count,
         "total_overdue": sum(student["overdue"] for student in students),
         "unlinked_count": unlinked_count,
@@ -241,19 +245,13 @@ def _dashboard_context(report, query, mode, detail_id, selected_id):
     }
 
 
-@never_cache
-@require_GET
-@role_required("manager")
-async def dashboard(request):
+async def _manager_page(request, template, *, mode="debt", with_flash=False):
     user = await request.auser()
     start, end, invalid_period = _period(request.GET)
     try:
         query = clean_text(request.GET.get("q", ""), max_len=SEARCH_MAX, min_len=0)
     except InputError:
         query = ""
-    mode = request.GET.get("filter", "all")
-    if mode not in {"all", "debt", "unlinked"}:
-        mode = "all"
     context = {
         "student": user,
         "display_name": _display_name(user),
@@ -271,14 +269,32 @@ async def dashboard(request):
     except StateConflict:
         context["report_error"] = "Не удалось загрузить отчёт. Попробуйте ещё раз."
 
-    flash = await request.session.apop(GUARDIAN_FLASH, None)
-    if flash:
-        context["guardian_error"] = flash.get("error")
-        if flash.get("code"):
-            context["guardian_code"] = flash["code"]
-            context["guardian_expires_at"] = flash["expires_at"]
-            context["guardian_expires_label"] = _time_label(flash["expires_at"])
-    return await sync_to_async(render)(request, "manager/dashboard.html", context)
+    if with_flash:
+        flash = await request.session.apop(GUARDIAN_FLASH, None)
+        if flash:
+            context["guardian_error"] = flash.get("error")
+            if flash.get("code"):
+                context["guardian_code"] = flash["code"]
+                context["guardian_expires_at"] = flash["expires_at"]
+                context["guardian_expires_label"] = _time_label(flash["expires_at"])
+    return await sync_to_async(render)(request, template, context)
+
+
+@never_cache
+@require_GET
+@role_required("manager")
+async def dashboard(request):
+    """Должники: only students with debts by default, «Показать всех» via ?all=1."""
+    mode = "all" if request.GET.get("all") == "1" else "debt"
+    return await _manager_page(request, "manager/dashboard.html", mode=mode)
+
+
+@never_cache
+@require_GET
+@role_required("manager")
+async def parents(request):
+    """Родители: Telegram linking (unlinked first) and the notification history."""
+    return await _manager_page(request, "manager/parents.html", mode="all", with_flash=True)
 
 
 async def _create_guardian_code(request):
@@ -333,4 +349,4 @@ async def _create_guardian_code(request):
 async def guardian_link(request):
     flash = await _create_guardian_code(request)
     await request.session.aset(GUARDIAN_FLASH, flash)
-    return redirect(f"{reverse('manager')}#guardian-link")
+    return redirect(f"{reverse('manager_parents')}#guardian-link")

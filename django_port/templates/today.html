@@ -1,12 +1,10 @@
 {% extends "base.html" %}
-{% block title %}{% if not_student %}Кабинет{% else %}Кабинет ученика{% endif %} — Stanford Vocabulary{% endblock %}
+{% block title %}Сегодня — Stanford Vocabulary{% endblock %}
 {% block content %}
-<div class="page {% if has_dashboard %}page-wide{% else %}page-narrow{% endif %}">
-  <header class="page-header">
-    <div class="page-header-row">
-      <h1 class="page-title">{{ display_name }}</h1>
-      <time datetime="{{ today_iso }}" class="meta cap-first">{{ today_long_date }}</time>
-    </div>
+<div class="page page-narrow">
+  <header class="page-head">
+    <h1 class="page-title">Сегодня</h1>
+    <time datetime="{{ today_iso }}" class="today-date cap-first">{{ today_long_date }}</time>
   </header>
 
   {% if rate_limited %}
@@ -16,220 +14,170 @@
   {% endif %}
 
   {% if not_student %}
-  <section class="sheet staff-home" aria-labelledby="staff-home-title">
-    <h2 id="staff-home-title" class="sheet-label">{{ role_summary }}</h2>
-    {% if staff_nav|length > 1 %}
-    <ul class="staff-links">
-      {% for item in staff_nav %}{% if not forloop.first %}
-      <li><a href="{{ item.url }}">{{ item.label }}</a></li>
-      {% endif %}{% endfor %}
-    </ul>
+  <p class="meta">Для этого аккаунта пока нет доступных разделов.</p>
+  {% elif has_dashboard %}
+
+  {% if main_task %}
+  <section class="main-task"{% if main_task.kind == "review" %} id="review"{% endif %} aria-labelledby="main-task-title">
+    {% if main_task.kind == "review" %}
+    <p class="main-task-label">Повторение</p>
+    <h2 id="main-task-title" class="big-count tabular-nums">
+      {% if review.due_count == 1 %}{{ review.due_count_label }} ждёт{% else %}{{ review.due_count_label }} ждут{% endif %}
+    </h2>
+    <p class="meta">Новых слов на сегодня нет — можно повторить уже пройденные.</p>
+    <div class="actions">
+      {% if review.active_session_id %}
+      <a href="{% url 'review_session' review.active_session_id %}" class="btn btn-primary">Продолжить повторение</a>
+      {% else %}
+      <form method="post" action="{% url 'review' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary">Начать повторение</button>
+      </form>
+      {% endif %}
+    </div>
     {% else %}
-    <p class="meta">Для этого аккаунта пока нет доступных разделов.</p>
+    {% with item=main_task.item %}
+    <p class="main-task-label">
+      {% if main_task.kind == "check" %}Продолжить проверку{% elif main_task.kind == "lesson" %}Урок на сегодня{% else %}Нужно закрыть{% endif %}
+    </p>
+    <div class="stack-sm">
+      <h2 id="main-task-title" class="main-task-title">День {{ item.day }} · {{ item.group }}</h2>
+      <p class="big-count tabular-nums">{{ item.word_count_label }}</p>
+      <p class="meta tabular-nums">
+        {% if item.date < today_iso %}<span class="tone-bad">Просрочено</span> · {% endif %}{{ item.status_label }} · срок сдачи {% if item.deadline_time %}<time datetime="{{ item.deadline_at }}">{{ item.deadline_time }}</time>{% else %}{{ item.short_date }}{% endif %}
+      </p>
+    </div>
+    <ol class="steps" aria-label="Этапы задания">
+      <li class="{% if item.assessment_started or item.assessment_finished %}is-done{% else %}is-current{% endif %}">Изучить</li>
+      <li class="{% if item.assessment_finished %}is-done{% elif item.assessment_started %}is-current{% endif %}">Проверить</li>
+      <li class="{% if item.assessment_finished %}is-done{% endif %}">Произношение</li>
+    </ol>
+    <div class="actions">
+      <a href="{{ item.primary.href }}" class="btn btn-primary">{{ item.primary.label }}</a>
+      {% if item.secondary %}
+      <a href="{{ item.secondary.href }}" class="btn btn-secondary">{{ item.secondary.label }}</a>
+      {% endif %}
+    </div>
+    {% endwith %}
     {% endif %}
   </section>
-  {% elif has_dashboard %}
-  <div class="dashboard-grid">
-    <div class="dashboard-main">
-
-      {% if hero_mode == "today" %}
-      <section aria-labelledby="today-title" class="sheet sheet-primary">
-        <div class="sheet-head">
-          <h2 id="today-title" class="sheet-label">Сегодня</h2>
-          <time datetime="{{ today_iso }}" class="meta cap-first">{{ today_long_date }}</time>
-        </div>
-        <ul class="today-list">
-          {% for item in todays %}
-          <li class="today-item">
-            <div class="today-meta-row">
-              <span class="meta">{{ item.group }} · день {{ item.day }}</span>
-              <span class="meta {% if item.status_tone == 'warning' %}tone-near{% endif %}">{{ item.status_label }}</span>
-            </div>
-            <p class="big-count tabular-nums">{{ item.word_count_label }}</p>
-            <p class="meta tabular-nums">Срок сдачи: {% if item.deadline_time %}<time datetime="{{ item.deadline_at }}">{{ item.deadline_time }}</time>{% else %}{{ item.short_date }}{% endif %}</p>
-            <ol class="step-chain" aria-label="Этапы задания">
-              <li class="{% if item.assessment_started or item.assessment_finished %}is-done{% else %}is-current{% endif %}">Изучить</li>
-              <li class="{% if item.assessment_finished %}is-done{% elif item.assessment_started %}is-current{% endif %}">Проверить</li>
-              <li class="{% if item.assessment_finished %}is-done{% endif %}">Произношение</li>
-            </ol>
-            <div class="actions">
-              <a href="{{ item.primary.href }}" class="btn {% if forloop.first %}btn-primary{% else %}btn-secondary{% endif %}">{{ item.primary.label }}</a>
-              {% if item.secondary %}
-              <a href="{{ item.secondary.href }}" class="btn btn-secondary">{{ item.secondary.label }}</a>
-              {% endif %}
-            </div>
-          </li>
-          {% endfor %}
-        </ul>
-      </section>
-
-      {% elif hero_mode == "review" %}
-      <section aria-labelledby="today-title" class="sheet sheet-primary">
-        <div class="sheet-head">
-          <h2 id="today-title" class="sheet-label">Сегодня · повторение</h2>
-          <time datetime="{{ today_iso }}" class="meta cap-first">{{ today_long_date }}</time>
-        </div>
-        <p class="big-count tabular-nums">
-          {% if review.due_count == 1 %}{{ review.due_count_label }} ждёт{% else %}{{ review.due_count_label }} ждут{% endif %}
-        </p>
-        <p class="meta">Новых слов на сегодня нет — можно повторить уже пройденные.</p>
-        <div class="actions">
-          {% if review.active_session_id %}
-          <a href="{% url 'review_session' review.active_session_id %}" class="btn btn-primary">Продолжить повторение</a>
-          {% else %}
-          <form method="post" action="{% url 'review' %}">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-primary">Начать повторение</button>
-          </form>
-          {% endif %}
-        </div>
-      </section>
-
-      {% elif hero_mode == "overdue" %}
-      <section aria-labelledby="today-title" class="sheet sheet-primary">
-        <div class="sheet-head">
-          <h2 id="today-title" class="sheet-label">Сегодня</h2>
-          <span class="meta tone-bad">Просрочено</span>
-        </div>
-        <p class="big-count tabular-nums tone-bad">{{ overdue_count_label }}</p>
-        <p class="meta">Новых слов на сегодня нет — закройте прошлые задания.</p>
-        <div class="actions">
-          <a href="#debt" class="btn btn-primary">Перейти к задолженности</a>
-        </div>
-      </section>
-
+  {% else %}
+  <section class="main-task" aria-labelledby="main-task-title">
+    <h2 id="main-task-title" class="empty-title tone-ok">На сегодня всё выполнено</h2>
+    <p class="meta">
+      {% if review and review.next_due_label %}
+        Ближайшее повторение — <time datetime="{{ review.next_due_at }}">{{ review.next_due_label }}</time>.
       {% else %}
-      <section aria-labelledby="today-title" class="sheet sheet-primary empty-state">
-        <div class="sheet-head">
-          <h2 id="today-title" class="sheet-label">Сегодня</h2>
-          <time datetime="{{ today_iso }}" class="meta cap-first">{{ today_long_date }}</time>
-        </div>
-        <p class="empty-title tone-ok">На сегодня всё выполнено</p>
-        <p class="meta">
-          {% if review and review.next_due_label %}
-            Ближайшее повторение — <time datetime="{{ review.next_due_at }}">{{ review.next_due_label }}</time>.
-          {% else %}
-            Новых заданий и задолженности сейчас нет.
-          {% endif %}
-        </p>
-      </section>
+        Новых заданий и задолженности сейчас нет.
       {% endif %}
+    </p>
+  </section>
+  {% endif %}
 
-      {% if overdue %}
-      <section id="debt" aria-labelledby="debt-title" class="sheet">
-        <div class="sheet-head">
-          <h2 id="debt-title" class="sheet-title">Задолженность</h2>
-          <span class="meta tabular-nums tone-bad">{{ overdue_count_label }}</span>
+  {% if more_tasks %}
+  <section class="section" aria-labelledby="more-title">
+    <h2 id="more-title" class="section-label">Ещё сегодня</h2>
+    <ul class="row-list">
+      {% for task in more_tasks %}
+      {% if task.kind == "review" %}
+      <li class="row-item" id="review">
+        <div class="row-main">
+          <span class="row-title tabular-nums">Повторение</span>
+          <span class="meta tabular-nums">{% if review.due_count == 1 %}{{ review.due_count_label }} ждёт{% else %}{{ review.due_count_label }} ждут{% endif %}</span>
         </div>
-        <ul class="ruled-list">
-          {% for item in overdue %}
-          <li class="ruled-row">
-            <div class="debt-body">
-              <span class="debt-title">
-                День {{ item.day }} · {{ item.group }} · <span class="tabular-nums">{{ item.word_count_label }}</span>
-              </span>
-              <span class="debt-meta">
-                <span class="tabular-nums">{{ item.short_date }}</span>
-                <span class="tone-bad">Просрочено</span>
-                <span>{{ item.status_label }}</span>
-              </span>
-            </div>
-            <div class="row-actions">
-              <a href="{{ item.primary.href }}" class="btn btn-secondary btn-sm">{{ item.primary.label }}</a>
-              {% if item.secondary %}
-              <a href="{{ item.secondary.href }}" class="btn btn-ghost btn-sm">{{ item.secondary.label }}</a>
-              {% endif %}
-            </div>
-          </li>
-          {% endfor %}
-        </ul>
-      </section>
-      {% endif %}
-
-    </div>
-
-    {% if review %}
-    <aside class="dashboard-side" aria-label="Повторение и прогресс">
-      <section id="review" aria-labelledby="review-title" class="sheet">
-        <h2 id="review-title" class="sheet-label">Повторение</h2>
-        {% if review.due_active %}
-        <p class="side-count tabular-nums">
-          {% if review.due_count == 1 %}{{ review.due_count_label }} ждёт{% else %}{{ review.due_count_label }} ждут{% endif %}
-        </p>
-        {% else %}
-        <p class="side-count">Очередь пуста</p>
-        {% endif %}
-        <p class="meta">
-          {% if review.next_due_label %}
-            Ближайшее — <time datetime="{{ review.next_due_at }}">{{ review.next_due_label }}</time>.
-          {% elif review.due_active %}
-            Можно повторить прямо сейчас.
-          {% else %}
-            Слова появятся после первой проверки.
-          {% endif %}
-        </p>
-        {% if review.due_active and hero_mode != "review" %}
+        <div class="row-actions">
           {% if review.active_session_id %}
-          <a href="{% url 'review_session' review.active_session_id %}" class="btn btn-secondary btn-full">Продолжить повторение</a>
+          <a href="{% url 'review_session' review.active_session_id %}" class="btn btn-secondary btn-sm">Продолжить</a>
           {% else %}
           <form method="post" action="{% url 'review' %}">
             {% csrf_token %}
-            <button type="submit" class="btn btn-secondary btn-full">Начать повторение</button>
+            <button type="submit" class="btn btn-secondary btn-sm">Начать</button>
           </form>
           {% endif %}
+        </div>
+      </li>
+      {% else %}
+      {% with item=task.item %}
+      <li class="row-item">
+        <div class="row-main">
+          <span class="row-title tabular-nums">День {{ item.day }} · {{ item.group }} · {{ item.word_count_label }}</span>
+          <span class="meta tabular-nums">
+            {% if item.date < today_iso %}<span class="tone-bad">Просрочено</span> · <span>{{ item.short_date }}</span>{% else %}Сегодня{% endif %} · {{ item.status_label }}
+          </span>
+        </div>
+        <div class="row-actions">
+          <a href="{{ item.primary.href }}" class="btn btn-secondary btn-sm">{{ item.primary.label }}</a>
+          {% if item.secondary %}
+          <a href="{{ item.secondary.href }}" class="btn btn-ghost btn-sm">{{ item.secondary.label }}</a>
+          {% endif %}
+        </div>
+      </li>
+      {% endwith %}
+      {% endif %}
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if progress and progress.has_words %}
+  <section class="section" aria-labelledby="progress-title">
+    <h2 id="progress-title" class="section-label">Прогресс</h2>
+    <p class="progress-line tabular-nums">
+      <span>выучено <strong>{{ progress.mastered }}</strong></span>
+      <span>в работе <strong>{{ progress.in_progress }}</strong></span>
+      {% if progress.streak_label %}<span>{{ progress.streak_label }}</span>{% endif %}
+    </p>
+    <details class="more">
+      <summary>Подробнее о прогрессе</summary>
+      <div class="more-body">
+        <div class="stack-sm">
+          <h3 class="section-label">Лестница интервалов</h3>
+          <ol class="ladder">
+            {% for step in progress.stages %}
+            <li class="ladder-step">
+              <span class="ladder-dur tabular-nums">{{ step.label }}</span>
+              <span class="ladder-val tabular-nums">{{ step.count }}</span>
+            </li>
+            {% endfor %}
+            <li class="ladder-step ladder-mastered">
+              <span class="ladder-dur">Выучено</span>
+              <span class="ladder-val tabular-nums">{{ progress.mastered }}</span>
+            </li>
+          </ol>
+          <p class="meta">Число слов на каждой ступени. Верный ответ поднимает слово на ступень выше.</p>
+        </div>
+
+        {% if progress.forecast %}
+        <div class="stack-sm">
+          <h3 class="section-label">Прогноз повторений</h3>
+          <ol class="forecast">
+            {% for day in progress.forecast %}
+            <li class="forecast-day{% if day.today %} forecast-today{% endif %}">
+              <span class="forecast-count tabular-nums">{{ day.count }}</span>
+              <span class="forecast-bar"><span class="forecast-fill h-{% widthratio day.height 10 1 %}"></span></span>
+              <time class="forecast-label" datetime="{{ day.day }}">{{ day.label }}</time>
+            </li>
+            {% endfor %}
+          </ol>
+        </div>
         {% endif %}
-      </section>
 
-      {% if progress.forecast %}
-      <section aria-labelledby="forecast-title" class="sheet">
-        <h2 id="forecast-title" class="sheet-label">Прогноз повторений</h2>
-        <ol class="forecast">
-          {% for day in progress.forecast %}
-          <li class="forecast-day{% if day.today %} forecast-today{% endif %}">
-            <span class="forecast-count tabular-nums">{{ day.count }}</span>
-            <span class="forecast-bar"><span class="forecast-fill h-{% widthratio day.height 10 1 %}"></span></span>
-            <time class="forecast-label" datetime="{{ day.day }}">{{ day.label }}</time>
-          </li>
-          {% endfor %}
-        </ol>
-      </section>
-      {% endif %}
+        {% if progress.activity %}
+        <div class="stack-sm">
+          <h3 class="section-label">Практика за 12 недель</h3>
+          <ol class="heat" aria-describedby="heat-summary">
+            {% for cell in progress.activity %}
+            <li class="heat-cell heat-{{ cell.level }}" title="{{ cell.day }}: {{ cell.count }}"><span class="sr-only">{{ cell.day }}: {{ cell.count }}</span></li>
+            {% endfor %}
+          </ol>
+          <p id="heat-summary" class="meta tabular-nums">Дней с практикой: {{ progress.active_days }}.</p>
+        </div>
+        {% endif %}
+      </div>
+    </details>
+  </section>
+  {% endif %}
 
-      {% if progress.has_words %}
-      <section aria-labelledby="ladder-title" class="sheet">
-        <h2 id="ladder-title" class="sheet-label">Лестница интервалов</h2>
-        <ol class="ladder">
-          {% for step in progress.stages %}
-          <li class="ladder-step">
-            <span class="ladder-dur tabular-nums">{{ step.label }}</span>
-            <span class="ladder-val tabular-nums">{{ step.count }}</span>
-          </li>
-          {% endfor %}
-          <li class="ladder-step ladder-mastered">
-            <span class="ladder-dur">Выучено</span>
-            <span class="ladder-val tabular-nums">{{ progress.mastered }}</span>
-          </li>
-        </ol>
-        <p class="meta">Число слов на каждой ступени. Верный ответ поднимает слово на ступень выше.</p>
-      </section>
-      {% endif %}
-
-      {% if progress.activity %}
-      <section aria-labelledby="heat-title" class="sheet">
-        <h2 id="heat-title" class="sheet-label">Практика за 12 недель</h2>
-        <ol class="heat" aria-describedby="heat-summary">
-          {% for cell in progress.activity %}
-          <li class="heat-cell heat-{{ cell.level }}" title="{{ cell.day }}: {{ cell.count }}"><span class="sr-only">{{ cell.day }}: {{ cell.count }}</span></li>
-          {% endfor %}
-        </ol>
-        <p id="heat-summary" class="meta tabular-nums">
-          {% if progress.streak_label %}{{ progress.streak_label }}. {% endif %}Дней с практикой: {{ progress.active_days }}.
-        </p>
-      </section>
-      {% endif %}
-    </aside>
-    {% endif %}
-  </div>
   {% endif %}
 </div>
 {% endblock %}

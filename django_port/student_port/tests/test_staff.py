@@ -183,14 +183,21 @@ class StaffPagesTests(TestCase):
 
     def test_manager_sees_only_assigned_students(self):
         self.login(self.manager)
+        # Debtors view hides students without debts by default; «Показать всех» is ?all=1.
         page = self.client.get(reverse("manager"))
+        self.assertNotContains(page, self.student.display_name)
+        self.assertNotContains(page, self.other.display_name)
+        page = self.client.get(reverse("manager"), {"all": "1"})
         self.assertContains(page, self.student.display_name)
         self.assertNotContains(page, self.other.display_name)
+        parents = self.client.get(reverse("manager_parents"))
+        self.assertContains(parents, self.student.display_name)
+        self.assertNotContains(parents, self.other.display_name)
 
     def test_guardian_link_post_requires_csrf_and_displays_code_once(self):
         client = self.client_class(enforce_csrf_checks=True)
         self.login(self.manager, client)
-        dashboard_url = reverse("manager")
+        dashboard_url = reverse("manager_parents")
         link_url = reverse("manager_guardian_link")
         form = {"student_id": str(self.student.pk), "guardian_name": "Родитель Алины"}
 
@@ -243,3 +250,70 @@ class StaffPagesTests(TestCase):
         self.login(self.student)
         page = self.client.get(reverse("today"))
         self.assertNotContains(page, f'href="{reverse("teacher_groups")}"')
+
+    # Role landing and navigation (DESIGN.md §2) ----------------------------------------
+
+    def test_root_opens_each_staff_workspace(self):
+        owner = Account.objects.get(username="staff-owner@example.test")
+        for account, expected in (
+            (self.manager, reverse("manager")),
+            (owner, reverse("admin_groups")),
+            # One group -> straight to its report, otherwise the list.
+            (self.teacher, reverse("teacher_group", args=[self.group_id])),
+        ):
+            with self.subTest(account=account.username):
+                self.login(account)
+                response = self.client.get(reverse("today"))
+                self.assertRedirects(response, expected, fetch_redirect_response=False)
+
+    def test_teacher_with_several_groups_lands_on_the_list(self):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "insert into public.teacher_groups (teacher_id, group_id) values (%s, %s)",
+                [self.teacher.pk, self.other_group_id],
+            )
+        self.login(self.teacher)
+        self.assertRedirects(
+            self.client.get(reverse("today")), reverse("teacher_groups"), fetch_redirect_response=False,
+        )
+
+    def test_multi_role_user_lands_on_first_role_and_nav_is_ordered(self):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "insert into public.user_roles (user_id, role) values (%s, 'manager')", [self.teacher.pk],
+            )
+        self.login(self.teacher)
+        self.assertRedirects(self.client.get(reverse("today")), reverse("manager"), fetch_redirect_response=False)
+        page = self.client.get(reverse("teacher_groups"))
+        labels = [item["label"] for item in page.context["staff_nav"]]
+        self.assertEqual(labels, ["Должники", "Родители", "Группы", "Устные проверки"])
+        self.assertNotContains(page, "Преподаватель ·")
+
+    def test_nav_shows_only_own_role_sections_and_every_role_has_account_menu(self):
+        owner = Account.objects.get(username="staff-owner@example.test")
+        expected = {
+            self.teacher: ["Группы", "Устные проверки"],
+            self.manager: ["Должники", "Родители"],
+            owner: ["Группы", "Словарь", "Повторение"],
+            self.student: None,
+        }
+        for account, labels in expected.items():
+            with self.subTest(account=account.username):
+                self.login(account)
+                page = self.client.get(reverse("password"))
+                self.assertContains(page, "Сменить пароль")
+                self.assertContains(page, "Выйти")
+                if labels is None:
+                    self.assertNotContains(page, 'aria-label="Разделы"')
+                else:
+                    self.assertEqual([item["label"] for item in page.context["staff_nav"]], labels)
+
+    def test_teacher_oral_section_lists_students_and_is_teacher_only(self):
+        self.login(self.teacher)
+        page = self.client.get(reverse("teacher_oral_list"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, self.student.display_name)
+        self.assertNotContains(page, self.other.display_name)
+        self.assertContains(page, reverse("teacher_oral", args=[self.group_id, self.student.pk]))
+        self.login(self.manager)
+        self.assertEqual(self.client.get(reverse("teacher_oral_list")).status_code, 404)

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <rect width="64" height="64" rx="14" fill="#E3A83F"/>
   <path d="M32 10C18.7 10 8 19.2 8 30.8c0 5.1 2.1 9.8 5.6 13.4L10 53.5l11.2-3.7c3.3 1.2 7 1.8 10.8 1.8 13.3 0 24-9.2 24-20.8S45.3 10 32 10Z" fill="#34312B"/>
-  <text x="32" y="45" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="42" fill="#E3A83F">S</text>
+  <text x="32" y="45" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="42" fill="#E3A83F">S</text>
 </svg>

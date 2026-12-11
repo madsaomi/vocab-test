@@ -96,7 +96,7 @@ class AdminPagesTests(TestCase):
         self.login(self.admin)
         page = self.client.get(reverse("admin_groups"))
         self.assertEqual(page.status_code, 200)
-        self.assertContains(page, "Учебные группы")
+        self.assertContains(page, "Новая группа")
         self.assertContains(page, "Групп пока нет.")
 
     def test_admin_sees_vocabulary_and_review_pages(self):

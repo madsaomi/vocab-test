@@ -428,7 +428,7 @@ class StaffFixture(test_staff.StaffPagesTests):
             (self.teacher, [reverse("teacher_groups"), reverse("teacher_group", args=[self.group_id]),
                             reverse("teacher_student", args=[self.group_id, self.student.pk]),
                             reverse("teacher_oral", args=[self.group_id, self.student.pk])]),
-            (self.manager, [reverse("manager")]),
+            (self.manager, [reverse("manager"), reverse("manager_parents")]),
             (self.admin(), [reverse("admin_groups"), reverse("admin_group_calendar", args=[self.group_id]),
                             reverse("admin_vocabulary"), reverse("admin_review")]),
         ]

@@ -1,111 +1,103 @@
 {% extends "base.html" %}
-{% load static %}
 {% block title %}Импорт словаря — Stanford Vocabulary{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'staff.css' %}">
-<div class="page page-wide">
-  <header class="page-header">
-    <a href="{% url 'today' %}" class="back-link">← Кабинет</a>
-    <div>
-      <p class="meta">Администрирование</p>
+<div class="page">
+  <header class="page-head">
+    <div class="page-head-text">
       <h1 class="page-title">Импорт словаря</h1>
-      <p class="meta">Загружайте новые слова и обновления через таблицу XLSX. Предыдущие версии сохраняются для выданных заданий.</p>
+      <p class="meta">Новые слова и обновления из таблицы XLSX. Предыдущие версии сохраняются для выданных заданий.</p>
     </div>
   </header>
 
-  <dl class="staff-summary" aria-label="Правила импорта">
-    <div class="staff-summary-item">
-      <dt>Шаг 1 · Файл</dt>
-      <dd>Один лист, до 1 000 строк и 2 МБ</dd>
-    </div>
-    <div class="staff-summary-item">
-      <dt>Шаг 2 · Версии</dt>
-      <dd>Word ID и Sense ID фиксируют значение</dd>
-    </div>
-    <div class="staff-summary-item">
-      <dt>Шаг 3 · Уровень</dt>
-      <dd>Необязательный столбец CEFR (A1–C2)</dd>
-    </div>
-  </dl>
-  <p class="meta">Формулы и макросы запрещены. Повторите Word ID и Sense ID при правке существующего слова. CEFR определяет порог завершения повторений.</p>
+  <section class="section" aria-labelledby="upload-heading">
+    <h2 id="upload-heading" class="section-title">Загрузка файла</h2>
 
-  <section class="staff-section" aria-labelledby="upload-heading">
-    <h2 id="upload-heading" class="sheet-title">Загрузка и предпросмотр</h2>
-
-    <form method="post" enctype="multipart/form-data" class="staff-filters">
+    <form method="post" enctype="multipart/form-data" class="toolbar">
       {% csrf_token %}
       <input type="hidden" name="action" value="preview">
-      <div class="filter-field">
-        <label for="vocab-file">Файл словаря</label>
-        <input id="vocab-file" type="file" name="file" accept=".xlsx" required>
+      <div class="field-group">
+        <label class="field-label" for="vocab-file">Файл словаря</label>
+        <input class="text-input" id="vocab-file" type="file" name="file" accept=".xlsx" required>
       </div>
-      <div class="staff-filters-actions">
-        <button type="submit" class="btn {% if import_id %}btn-secondary btn-sm{% else %}btn-primary{% endif %}">Предпросмотр</button>
-      </div>
-    </form>
-
-    {% if errors %}
-    <section class="staff-section" aria-label="Ошибки в файле">
-      <h3 class="sheet-title">Ошибки в файле</h3>
-      <ul role="alert" class="notice notice-bad">
-        {% for error in errors %}
-        <li>{{ error }}</li>
-        {% endfor %}
-      </ul>
-    </section>
-    {% endif %}
-
-    {% if rows %}
-    <section class="staff-section" aria-labelledby="preview-table-heading">
-      <h3 id="preview-table-heading" class="sheet-title">Предпросмотр</h3>
-      <p class="meta">Строк без ошибок: {{ rows|length }}.</p>
-      <div class="table-wrap">
-        <table class="staff-table">
-          <thead>
-            <tr>
-              <th scope="col" class="col-num">Строка</th>
-              <th scope="col">Уровень</th>
-              <th scope="col">Юнит</th>
-              <th scope="col" class="col-num">День</th>
-              <th scope="col">Слово</th>
-              <th scope="col">Перевод</th>
-              {% if show_cefr %}<th scope="col">CEFR</th>{% endif %}
-            </tr>
-          </thead>
-          <tbody>
-            {% for row in rows %}
-            <tr>
-              <td class="col-num">{{ row.line }}</td>
-              <td>{{ row.level }}</td>
-              <td>{{ row.unit }}</td>
-              <td class="col-num">{{ row.day }}</td>
-              <td lang="en">{{ row.word }}</td>
-              <td>{{ row.translation }}</td>
-              {% if show_cefr %}<td>{{ row.cefr|default:"—" }}</td>{% endif %}
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
-    {% endif %}
-
-    {% if already_published %}
-    <div role="status" class="notice"><p>Этот файл уже опубликован.</p></div>
-    {% elif import_id %}
-    <form method="post" class="sheet">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="publish">
-      <input type="hidden" name="id" value="{{ import_id }}">
-      <div class="actions">
-        <button type="submit" class="btn btn-primary">Подтвердить импорт</button>
+      <div class="toolbar-end">
+        <button type="submit" class="btn {% if import_id %}btn-secondary{% else %}btn-primary{% endif %}">Предпросмотр</button>
       </div>
     </form>
-    {% endif %}
 
-    {% if committed is not None and not already_published %}
-    <div role="status" class="notice notice-ok"><p>Импорт подтверждён. Добавлено версий: {{ committed }}.</p></div>
-    {% endif %}
+    <details class="more">
+      <summary>Правила файла</summary>
+      <div class="more-body">
+        <ul class="stack-sm">
+          <li>Один лист, до 1 000 строк и 2 МБ.</li>
+          <li>Word ID и Sense ID фиксируют значение; повторите их при правке существующего слова.</li>
+          <li>Необязательный столбец CEFR (A1–C2) определяет порог завершения повторений.</li>
+          <li>Формулы и макросы запрещены.</li>
+        </ul>
+      </div>
+    </details>
   </section>
+
+  {% if errors %}
+  <section class="section" aria-label="Ошибки в файле">
+    <h2 class="section-title">Ошибки в файле</h2>
+    <ul role="alert" class="notice notice-bad">
+      {% for error in errors %}
+      <li>{{ error }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if rows %}
+  <section class="section" aria-labelledby="preview-table-heading">
+    <div class="section-head">
+      <h2 id="preview-table-heading" class="section-title">Предпросмотр</h2>
+      <p class="meta tabular-nums">Строк без ошибок: {{ rows|length }}</p>
+    </div>
+    <div class="panel table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col" class="num">Строка</th>
+            <th scope="col">Уровень</th>
+            <th scope="col">Юнит</th>
+            <th scope="col" class="num">День</th>
+            <th scope="col">Слово</th>
+            <th scope="col">Перевод</th>
+            {% if show_cefr %}<th scope="col">CEFR</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td class="num" data-label="Строка">{{ row.line }}</td>
+            <td data-label="Уровень">{{ row.level }}</td>
+            <td data-label="Юнит">{{ row.unit }}</td>
+            <td class="num" data-label="День">{{ row.day }}</td>
+            <td lang="en" data-label="Слово"><span class="term">{{ row.word }}</span></td>
+            <td data-label="Перевод">{{ row.translation }}</td>
+            {% if show_cefr %}<td data-label="CEFR">{{ row.cefr|default:"—" }}</td>{% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if already_published %}
+  <div role="status" class="notice"><p>Этот файл уже опубликован.</p></div>
+  {% elif import_id %}
+  <form method="post" class="actions">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="publish">
+    <input type="hidden" name="id" value="{{ import_id }}">
+    <button type="submit" class="btn btn-primary">Подтвердить импорт</button>
+  </form>
+  {% endif %}
+
+  {% if committed is not None and not already_published %}
+  <div role="status" class="notice notice-ok"><p>Импорт подтверждён. Добавлено версий: {{ committed }}.</p></div>
+  {% endif %}
 </div>
 {% endblock %}

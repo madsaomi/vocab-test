@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from asgiref.sync import sync_to_async
 from django.db import DatabaseError
-from django.http import Http404
+from django.http import Http404, QueryDict
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods
@@ -291,6 +291,96 @@ async def groups(request):
     return await sync_to_async(render)(request, "teacher/groups.html", context)
 
 
+def _pct_label(pct):
+    return f"{pct}%" if pct is not None else "—"
+
+
+def _student_row(entry, group_id, link_query):
+    """One student of a group report with attention flags (DESIGN.md: problems first)."""
+    assigned = int(entry.get("assigned") or 0)
+    completed = int(entry.get("completed") or 0)
+    overdue = int(entry.get("overdue") or 0)
+    first_correct = int(entry.get("first_correct") or 0)
+    first_total = int(entry.get("first_total") or 0)
+    final_correct = int(entry.get("final_correct") or 0)
+    final_total = int(entry.get("final_total") or 0)
+    review_correct = int(entry.get("review_correct") or 0)
+    review_total = int(entry.get("review_total") or 0)
+    active_seconds = int(entry.get("active_seconds") or 0)
+    away_seconds = int(entry.get("away_seconds") or 0)
+    interruptions = int(entry.get("interruptions") or 0)
+    paste_attempts = int(entry.get("paste_attempts") or 0)
+    suggest_oral = bool(entry.get("suggest_oral_check"))
+
+    first_ratio, first_pct = _ratio_parts(first_correct, first_total)
+    final_ratio, final_pct = _ratio_parts(final_correct, final_total)
+    review_ratio, review_pct = _ratio_parts(review_correct, review_total)
+
+    flags = []
+    if overdue:
+        flags.append({"text": _plural_ru(overdue, "долг", "долга", "долгов"), "tone": "bad"})
+    if first_pct is not None and first_pct < 50:
+        flags.append({"text": "низкая точность", "tone": "bad"})
+    if paste_attempts:
+        flags.append({"text": f"вставки: {paste_attempts}", "tone": "bad"})
+    if interruptions:
+        away = f" ({_duration_label(away_seconds)})" if away_seconds > 0 else ""
+        flags.append({"text": f"прерывания: {interruptions}{away}", "tone": "near"})
+    if suggest_oral:
+        flags.append({"text": "нужна устная проверка", "tone": "near"})
+
+    return {
+        "id": entry["id"],
+        "name": entry.get("name", ""),
+        "url": f"{reverse('teacher_student', args=[group_id, entry['id']])}?{link_query}",
+        "assigned": assigned,
+        "completed": completed,
+        "overdue": overdue,
+        "active_label": _duration_label(active_seconds),
+        "away_label": _duration_label(away_seconds) if away_seconds > 0 else None,
+        "first_ratio": first_ratio,
+        "first_pct": first_pct,
+        "first_pct_label": _pct_label(first_pct),
+        "first_tone": _accuracy_tone(first_pct),
+        "final_ratio": final_ratio,
+        "final_pct_label": _pct_label(final_pct),
+        "final_tone": _accuracy_tone(final_pct),
+        "review_ratio": review_ratio,
+        "review_pct_label": _pct_label(review_pct),
+        "review_tone": _accuracy_tone(review_pct),
+        "interruptions": interruptions,
+        "paste_attempts": paste_attempts,
+        "suggest_oral_check": suggest_oral,
+        "has_notes": bool(flags),
+        "flags": flags,
+        "needs_attention": bool(flags),
+    }
+
+
+def _attention_key(row):
+    return (
+        0 if row["needs_attention"] else 1,
+        -row["overdue"],
+        row["first_pct"] if row["first_pct"] is not None else 101,
+        row["name"].casefold().replace("ё", "е"),
+    )
+
+
+def _period_presets(filters):
+    today = datetime.now(TASHKENT_TZ).date()
+    extra = [(key, filters[key]) for key in ("learner", "unit", "status") if filters.get(key)]
+    presets = []
+    for days, label in ((7, "7 дней"), (30, "30 дней"), (90, "90 дней")):
+        start = (today - timedelta(days=days - 1)).isoformat()
+        query = urlencode([("from", start), ("to", today.isoformat()), *extra])
+        presets.append({
+            "label": label,
+            "query": query,
+            "active": filters["from"] == start and filters["to"] == today.isoformat(),
+        })
+    return presets
+
+
 @role_required("teacher")
 @require_GET
 async def group(request, group_id):
@@ -327,59 +417,18 @@ async def group(request, group_id):
     roster = list(report.get("roster") or []) if isinstance(report, dict) else []
     link_query = _report_search(filters)
 
-    students = []
-    sum_assigned = 0
-    sum_completed = 0
-    sum_overdue = 0
-    sum_first_correct = 0
-    sum_first_total = 0
+    students = [
+        _student_row(entry, group_id, link_query)
+        for entry in ((report.get("students") or []) if isinstance(report, dict) else [])
+    ]
+    students.sort(key=_attention_key)
+    attention_count = sum(1 for row in students if row["needs_attention"])
 
-    for entry in (report.get("students") or []) if isinstance(report, dict) else []:
-        assigned = int(entry.get("assigned") or 0)
-        completed = int(entry.get("completed") or 0)
-        overdue = int(entry.get("overdue") or 0)
-        first_correct = int(entry.get("first_correct") or 0)
-        first_total = int(entry.get("first_total") or 0)
-        final_correct = int(entry.get("final_correct") or 0)
-        final_total = int(entry.get("final_total") or 0)
-        review_correct = int(entry.get("review_correct") or 0)
-        review_total = int(entry.get("review_total") or 0)
-        active_seconds = int(entry.get("active_seconds") or 0)
-        away_seconds = int(entry.get("away_seconds") or 0)
-        interruptions = int(entry.get("interruptions") or 0)
-        paste_attempts = int(entry.get("paste_attempts") or 0)
-        suggest_oral = bool(entry.get("suggest_oral_check"))
-
-        sum_assigned += assigned
-        sum_completed += completed
-        sum_overdue += overdue
-        sum_first_correct += first_correct
-        sum_first_total += first_total
-
-        first_ratio, first_pct = _ratio_parts(first_correct, first_total)
-        final_ratio, final_pct = _ratio_parts(final_correct, final_total)
-        review_ratio, _ = _ratio_parts(review_correct, review_total)
-
-        student_url = f"{reverse('teacher_student', args=[group_id, entry['id']])}?{link_query}"
-        students.append({
-            "id": entry["id"],
-            "name": entry.get("name", ""),
-            "url": student_url,
-            "assigned": assigned,
-            "completed": completed,
-            "overdue": overdue,
-            "active_label": _duration_label(active_seconds),
-            "away_label": _duration_label(away_seconds) if away_seconds > 0 else None,
-            "first_ratio": first_ratio,
-            "first_tone": _accuracy_tone(first_pct),
-            "final_ratio": final_ratio,
-            "final_tone": _accuracy_tone(final_pct),
-            "review_ratio": review_ratio,
-            "interruptions": interruptions,
-            "paste_attempts": paste_attempts,
-            "suggest_oral_check": suggest_oral,
-            "has_notes": suggest_oral or paste_attempts > 0 or interruptions > 0,
-        })
+    sum_assigned = sum(row["assigned"] for row in students)
+    sum_completed = sum(row["completed"] for row in students)
+    sum_overdue = sum(row["overdue"] for row in students)
+    sum_first_correct = sum(int(e.get("first_correct") or 0) for e in (report.get("students") or [])) if isinstance(report, dict) else 0
+    sum_first_total = sum(int(e.get("first_total") or 0) for e in (report.get("students") or [])) if isinstance(report, dict) else 0
 
     summary = None
     if students:
@@ -390,6 +439,7 @@ async def group(request, group_id):
             "overdue_count": sum_overdue,
             "overdue_tone": "bad" if sum_overdue > 0 else "muted",
             "first_ratio": group_first_ratio,
+            "first_pct_label": _pct_label(group_first_pct),
             "first_tone": _accuracy_tone(group_first_pct),
         }
 
@@ -407,9 +457,11 @@ async def group(request, group_id):
         "roster": roster,
         "units": units,
         "students": students,
+        "attention_count": attention_count,
         "summary": summary,
         "status_choices": list(ASSIGNMENT_STATUSES.items()),
         "filters": filters,
+        "period_presets": _period_presets(filters),
         "invalid_period": filters["invalid_period"],
         "has_extra_filters": bool(filters["learner"] or filters["unit"] or filters["status"]),
         "period_label": period_label,
@@ -417,6 +469,56 @@ async def group(request, group_id):
         "rate_limited_message": RATE_LIMITED_MESSAGE,
     }
     return await sync_to_async(render)(request, "teacher/group.html", context)
+
+
+@role_required("teacher")
+@require_GET
+async def oral_list(request):
+    """Section «Устные проверки»: students recommended for an oral check first, then everyone."""
+    user = await request.auser()
+    rate_limited = request.GET.get("notice") == RATE_LIMITED_NOTICE
+    filters = _report_filters(QueryDict())
+    groups_data = []
+    try:
+        raw_groups = (await rpc(request, "list_teacher_groups")) or []
+        for entry in raw_groups:
+            report = await rpc(
+                request,
+                "teacher_group_report",
+                target=(str(entry["id"]), "uuid"),
+                from_day=(filters["from"], "date"),
+                to_day=(filters["to"], "date"),
+                learner=(None, "uuid"),
+                unit_name=None,
+                assignment_status=None,
+            )
+            rows = [
+                _student_row(item, entry["id"], "")
+                for item in ((report.get("students") or []) if isinstance(report, dict) else [])
+            ]
+            for row in rows:
+                row["oral_url"] = reverse("teacher_oral", args=[entry["id"], row["id"]])
+                row["group_name"] = entry.get("name", "")
+            groups_data.append({"name": entry.get("name", ""), "rows": rows})
+    except RateLimited:
+        rate_limited = True
+
+    all_rows = [row for group_data in groups_data for row in group_data["rows"]]
+    recommended = sorted((row for row in all_rows if row["suggest_oral_check"]), key=_attention_key)
+    others = sorted(
+        (row for row in all_rows if not row["suggest_oral_check"]),
+        key=lambda row: (row["group_name"].casefold(), row["name"].casefold()),
+    )
+    context = {
+        "student": user,
+        "display_name": _display_name(user),
+        "recommended": recommended,
+        "others": others,
+        "has_groups": bool(groups_data),
+        "rate_limited": rate_limited,
+        "rate_limited_message": RATE_LIMITED_MESSAGE,
+    }
+    return await sync_to_async(render)(request, "teacher/oral_list.html", context)
 
 
 @role_required("teacher")
@@ -447,6 +549,25 @@ async def student(request, group_id, student_id):
 
     if not rate_limited and not report:
         raise Http404("Student report not found")
+
+    stats_row = None
+    if isinstance(report, dict) and not rate_limited:
+        try:
+            group_report = await rpc(
+                request,
+                "teacher_group_report",
+                target=(str(group_id), "uuid"),
+                from_day=(filters["from"], "date"),
+                to_day=(filters["to"], "date"),
+                learner=(str(student_id), "uuid"),
+                unit_name=filters["unit"],
+                assignment_status=filters["status"],
+            )
+            entries = (group_report.get("students") or []) if isinstance(group_report, dict) else []
+            if entries:
+                stats_row = _student_row(entries[0], group_id, "")
+        except (RateLimited, StateConflict):
+            stats_row = None
 
     assignments = []
     problem_words = []
@@ -561,6 +682,7 @@ async def student(request, group_id, student_id):
         "group_id": group_id,
         "student_id": student_id,
         "report": report,
+        "stats_row": stats_row,
         "filters": filters,
         "invalid_period": filters["invalid_period"],
         "period_label": f"{_date_label(filters['from'])} — {_date_label(filters['to'])}",

@@ -1,22 +1,24 @@
 {% extends "base.html" %}
-{% load static %}
 {% block title %}{% if report %}{{ report.group.name }} — {% endif %}Отчёт по группе — Stanford Vocabulary{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'staff.css' %}">
-<div class="page page-wide">
-  <header class="page-header">
-    <a href="{% url 'teacher_groups' %}" class="back-link">← Мои группы</a>
-    <div class="page-header-row">
-      <div class="page-header">
-        {% if report %}
-        <p class="meta">{{ report.group.level }}</p>
-        <h1 class="page-title">{{ report.group.name }}</h1>
-        {% else %}
-        <h1 class="page-title">Отчёт по группе</h1>
-        {% endif %}
-      </div>
-      <p class="meta tabular-nums">Отчёт за {{ period_label }} по Ташкенту</p>
+<div class="page">
+  <header class="page-head">
+    <div class="page-head-text">
+      <a href="{% url 'teacher_groups' %}" class="back-link">← Группы</a>
+      {% if report %}
+      <h1 class="page-title">{{ report.group.name }}</h1>
+      <p class="meta">{{ report.group.level }} · отчёт за {{ period_label }} по Ташкенту</p>
+      {% else %}
+      <h1 class="page-title">Отчёт по группе</h1>
+      {% endif %}
     </div>
+    {% if report %}
+    <nav class="seg" aria-label="Период отчёта">
+      {% for preset in period_presets %}
+      <a href="{% url 'teacher_group' group_id %}?{{ preset.query }}"{% if preset.active %} aria-current="true"{% endif %}>{{ preset.label }}</a>
+      {% endfor %}
+    </nav>
+    {% endif %}
   </header>
 
   {% if rate_limited %}
@@ -32,136 +34,98 @@
   {% endif %}
 
   {% if report %}
-  <form method="get" action="{% url 'teacher_group' group_id %}" aria-label="Фильтры отчёта" class="staff-filters">
-    <div class="filter-field">
-      <label for="filter-from">Период с</label>
-      <input id="filter-from" type="date" name="from" min="2020-01-01" max="2100-12-31" value="{{ filters.from }}" required>
-    </div>
-    <div class="filter-field">
-      <label for="filter-to">По</label>
-      <input id="filter-to" type="date" name="to" min="2020-01-01" max="2100-12-31" value="{{ filters.to }}" required>
-    </div>
-    <div class="filter-field">
-      <label for="filter-learner">Ученик</label>
-      <select id="filter-learner" name="learner">
-        <option value="">Все ученики</option>
-        {% for member in roster %}
-        <option value="{{ member.id }}"{% if filters.learner == member.id %} selected{% endif %}>{{ member.name }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="filter-field">
-      <label for="filter-unit">Юнит</label>
-      <select id="filter-unit" name="unit">
-        <option value="">Все юниты</option>
-        {% for unit in units %}
-        <option value="{{ unit }}"{% if filters.unit == unit %} selected{% endif %}>{{ unit }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="filter-field">
-      <label for="filter-status">Статус задания</label>
-      <select id="filter-status" name="status" aria-describedby="filter-status-hint">
-        <option value="">Все статусы</option>
-        {% for value, label in status_choices %}
-        <option value="{{ value }}"{% if filters.status == value %} selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="staff-filters-actions">
-      <button type="submit" class="btn btn-primary btn-sm">Показать</button>
-    </div>
-  </form>
-  <p id="filter-status-hint" class="meta staff-filters-note">Фильтр статуса применяется к заданиям и их проверкам.</p>
-
-  {% if summary %}
-  <dl class="staff-summary" aria-label="Сводка по группе">
-    <div class="staff-summary-item">
-      <dt>Учеников</dt>
-      <dd>{{ summary.students_count }}</dd>
-    </div>
-    <div class="staff-summary-item">
-      <dt>Выполнено заданий</dt>
-      <dd>{{ summary.completed_label }}</dd>
-    </div>
-    <div class="staff-summary-item">
-      <dt>Просрочено</dt>
-      <dd class="tone-{{ summary.overdue_tone }}">{{ summary.overdue_count }}</dd>
-    </div>
-    <div class="staff-summary-item">
-      <dt>1-я точность</dt>
-      <dd class="tone-{{ summary.first_tone }}">{{ summary.first_ratio }}</dd>
-    </div>
-  </dl>
-  {% endif %}
-
   {% if students %}
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Отчёт по ученикам группы">
-    <table class="staff-table">
+  <p class="meta tabular-nums">
+    {% if attention_count %}<span class="status tone-bad">Внимание: {{ attention_count }} из {{ students|length }}</span>{% else %}<span class="status tone-ok">Всё в порядке</span>{% endif %}
+    {% if summary %} · выполнено {{ summary.completed_label }} · точность с первой попытки {{ summary.first_pct_label }}{% endif %}
+  </p>
+
+  <div class="panel table-wrap">
+    <table class="table">
       <thead>
         <tr>
           <th scope="col">Ученик</th>
-          <th scope="col" class="col-num">Выполнено</th>
-          <th scope="col" class="col-num">Долги</th>
-          <th scope="col" class="col-num">1-я точность</th>
-          <th scope="col" class="col-num">Итоговая</th>
-          <th scope="col" class="col-num">Повторение</th>
-          <th scope="col">Фокус и заметки</th>
-          <th scope="col" class="col-action">Карточка</th>
+          <th scope="col" class="num">Выполнено</th>
+          <th scope="col" class="num">Долги</th>
+          <th scope="col" class="num">Точность: 1-я / итог</th>
+          <th scope="col" class="num">Повторение</th>
         </tr>
       </thead>
       <tbody>
         {% for row in students %}
-        <tr>
+        <tr{% if row.needs_attention %} class="is-flagged"{% endif %}>
           <td>
-            <a href="{{ row.url }}" class="staff-link">{{ row.name }}</a>
-            <span class="cell-sub tabular-nums">Активно: {{ row.active_label }}</span>
+            <a href="{{ row.url }}" class="link-strong">{{ row.name }}</a>
+            {% if row.flags %}
+            <span class="cell-flags">
+              {% for flag in row.flags %}<span class="status tone-{{ flag.tone }}">{{ flag.text }}</span>{% endfor %}
+            </span>
+            {% endif %}
           </td>
-          <td class="col-num">{{ row.completed }} / {{ row.assigned }}</td>
-          <td class="col-num">
-            <span class="{% if row.overdue > 0 %}tone-bad status-text{% else %}tone-muted{% endif %}">{{ row.overdue }}</span>
-          </td>
-          <td class="col-num">
-            <span class="tone-{{ row.first_tone }}">{{ row.first_ratio }}</span>
-          </td>
-          <td class="col-num">
-            <span class="tone-{{ row.final_tone }}">{{ row.final_ratio }}</span>
-          </td>
-          <td class="col-num tone-muted">{{ row.review_ratio }}</td>
-          <td>
-            <div class="cell-notes">
-              {% if row.suggest_oral_check %}
-              <span class="tone-near status-text">Устная проверка</span>
-              {% endif %}
-              {% if row.paste_attempts > 0 %}
-              <span class="tone-bad status-text tabular-nums">Вставки: {{ row.paste_attempts }}</span>
-              {% endif %}
-              {% if row.interruptions > 0 %}
-              <span class="tone-muted tabular-nums">Прерываний: {{ row.interruptions }}{% if row.away_label %} ({{ row.away_label }}){% endif %}</span>
-              {% endif %}
-              {% if not row.has_notes %}
-              <span class="tone-muted">Без замечаний</span>
-              {% endif %}
-            </div>
-          </td>
-          <td class="col-action">
-            <a href="{{ row.url }}" class="staff-link">Открыть</a>
-          </td>
+          <td class="num" data-label="Выполнено">{{ row.completed }} / {{ row.assigned }}</td>
+          <td class="num" data-label="Долги"><span class="{% if row.overdue > 0 %}tone-bad{% else %}tone-muted{% endif %}">{{ row.overdue }}</span></td>
+          <td class="num" data-label="Точность: 1-я / итог"><span><span class="tone-{{ row.first_tone }}">{{ row.first_pct_label }}</span> / <span class="tone-{{ row.final_tone }}">{{ row.final_pct_label }}</span></span></td>
+          <td class="num" data-label="Повторение"><span class="tone-{{ row.review_tone }}">{{ row.review_pct_label }}</span></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-  <section class="sheet empty-state">
-    <p>За выбранный период нет данных по этому фильтру.</p>
+  <div class="empty">
+    <p class="empty-title">За выбранный период данных нет</p>
     {% if has_extra_filters %}
-    <div class="actions">
-      <a href="{% url 'teacher_group' group_id %}" class="btn btn-secondary btn-sm">Сбросить фильтры</a>
-    </div>
+    <a href="{% url 'teacher_group' group_id %}" class="btn btn-secondary btn-sm">Сбросить фильтры</a>
     {% endif %}
-  </section>
+  </div>
   {% endif %}
+
+  <details class="more"{% if has_extra_filters or invalid_period %} open{% endif %}>
+    <summary>Свой период и фильтры</summary>
+    <form method="get" action="{% url 'teacher_group' group_id %}" aria-label="Фильтры отчёта" class="more-body">
+      <div class="toolbar">
+        <div class="field-group">
+          <label class="field-label" for="filter-from">Период с</label>
+          <input class="text-input" id="filter-from" type="date" name="from" min="2020-01-01" max="2100-12-31" value="{{ filters.from }}" required>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="filter-to">По</label>
+          <input class="text-input" id="filter-to" type="date" name="to" min="2020-01-01" max="2100-12-31" value="{{ filters.to }}" required>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="filter-learner">Ученик</label>
+          <select class="text-input" id="filter-learner" name="learner">
+            <option value="">Все ученики</option>
+            {% for member in roster %}
+            <option value="{{ member.id }}"{% if filters.learner == member.id %} selected{% endif %}>{{ member.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="filter-unit">Юнит</label>
+          <select class="text-input" id="filter-unit" name="unit">
+            <option value="">Все юниты</option>
+            {% for unit in units %}
+            <option value="{{ unit }}"{% if filters.unit == unit %} selected{% endif %}>{{ unit }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="filter-status">Статус задания</label>
+          <select class="text-input" id="filter-status" name="status" aria-describedby="filter-status-hint">
+            <option value="">Все статусы</option>
+            {% for value, label in status_choices %}
+            <option value="{{ value }}"{% if filters.status == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="toolbar-end">
+          <button type="submit" class="btn btn-secondary">Показать</button>
+        </div>
+      </div>
+      <p id="filter-status-hint" class="field-hint">Фильтр статуса применяется к заданиям и их проверкам.</p>
+    </form>
+  </details>
   {% endif %}
 </div>
 {% endblock %}

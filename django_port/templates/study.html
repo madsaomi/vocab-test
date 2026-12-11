@@ -1,26 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Слова для изучения — Stanford Vocabulary{% endblock %}
-{% block body_class %}{% if words %}has-dock{% endif %}{% endblock %}
+{% block body_class %}focus{% if words %} has-dock{% endif %}{% endblock %}
+{% block site_header %}{% endblock %}
 {% block content %}
 <div class="page page-study">
-  <header class="page-header">
-    <a href="{% url 'today' %}" class="back-link">
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <line x1="19" y1="12" x2="5" y2="12"/>
-        <polyline points="12 19 5 12 12 5"/>
-      </svg>
-      Кабинет
-    </a>
-    <div class="page-header-row">
-      <div class="page-header">
-        {% if assignment %}
-        <p class="meta tabular-nums">{{ assignment.group }} · день {{ assignment.day }} · {{ word_count_label }}</p>
-        {% endif %}
-        <h1 class="page-title">Слова для изучения</h1>
-      </div>
+  {% url 'today' as today_url %}
+  {% include "partials/focus_exit.html" with close_url=today_url %}
+
+  <header class="page-head">
+    <div class="page-head-text">
       {% if assignment %}
-      <a href="{% url 'check' assignment_id %}" class="btn btn-secondary btn-sm">Перейти к проверке</a>
+      <p class="meta tabular-nums">{{ assignment.group }} · день {{ assignment.day }} · {{ word_count_label }}</p>
       {% endif %}
+      <h1 class="page-title">Слова для изучения</h1>
     </div>
   </header>
 
@@ -33,9 +25,9 @@
     <p>Сейчас эти слова проверяются в другом задании или в повторении. Карточки откроются после ответа.</p>
   </div>
   {% elif words %}
-  <section aria-labelledby="word-list-title" class="stack">
-    <h2 id="word-list-title" class="sheet-title">Список слов</h2>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Список слов">
+  <section aria-labelledby="word-list-title" class="section">
+    <h2 id="word-list-title" class="section-title">Список слов</h2>
+    <div class="panel table-wrap" tabindex="0" role="region" aria-label="Список слов">
       <table class="word-table">
         <thead>
           <tr>
@@ -57,11 +49,12 @@
     </div>
   </section>
 
-  <section aria-labelledby="cards-title" class="stack">
-    <h2 id="cards-title" class="sheet-title">Карточки</h2>
+  <section aria-labelledby="cards-title" class="section">
+    <h2 id="cards-title" class="section-title">Карточки</h2>
+    <div>
     {% for item in words %}
-    <article id="word-{{ item.position }}" class="sheet">
-      <p class="meta tabular-nums">{{ item.position }} из {{ words|length }}</p>
+    <article id="word-{{ item.position }}" class="word-card">
+      <p class="meta tabular-nums">{{ item.position }} / {{ words|length }}</p>
       <div>
         <h3 lang="en" class="word-entry-term">
           {{ item.word }}{% if item.part_of_speech %}<span class="word-pos"><span class="sr-only">Часть речи: </span>{{ item.part_of_speech }}</span>{% endif %}
@@ -91,19 +84,18 @@
       {% endif %}
     </article>
     {% endfor %}
+    </div>
   </section>
 
   <div class="check-dock">
     <a href="{% url 'check' assignment_id %}" class="btn btn-primary btn-full">Перейти к проверке</a>
   </div>
   {% else %}
-  <section class="sheet empty-state">
+  <div class="empty">
     <h2 class="empty-title">Слов пока нет</h2>
     <p class="meta">В этом задании нет слов для изучения.</p>
-    <div class="actions">
-      <a href="{% url 'today' %}" class="btn btn-secondary">Вернуться в кабинет</a>
-    </div>
-  </section>
+    <a href="{% url 'today' %}" class="btn btn-secondary">Вернуться в кабинет</a>
+  </div>
   {% endif %}
 </div>
 {% endblock %}

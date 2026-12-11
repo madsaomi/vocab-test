@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Устные проверки — Stanford Vocabulary{% endblock %}
+{% block content %}
+<div class="page">
+  <header class="page-head">
+    <div class="page-head-text">
+      <h1 class="page-title">Устные проверки</h1>
+      <p class="meta">Сначала ученики, которым проверка рекомендована по итогам последних 30 дней.</p>
+    </div>
+  </header>
+
+  {% if rate_limited %}
+  <div role="alert" class="notice notice-bad">
+    <p>{{ rate_limited_message }}</p>
+  </div>
+  {% endif %}
+
+  {% if not has_groups and not rate_limited %}
+  <div class="empty">
+    <p class="empty-title">Группы пока не назначены</p>
+    <p class="meta">Когда администратор назначит вам группу, её ученики появятся здесь.</p>
+  </div>
+  {% else %}
+  <section class="section" aria-labelledby="recommended-title">
+    <h2 id="recommended-title" class="section-title">Рекомендованы</h2>
+    {% if recommended %}
+    <ul class="row-list">
+      {% for row in recommended %}
+      <li class="row-item">
+        <div class="row-main">
+          <span class="row-title">{{ row.name }}</span>
+          <span class="meta">{{ row.group_name }}{% for flag in row.flags %} · {{ flag.text }}{% endfor %}</span>
+        </div>
+        <div class="row-actions">
+          <a href="{{ row.oral_url }}" class="btn btn-secondary btn-sm">Открыть</a>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="meta">Сейчас устная проверка не рекомендована никому.</p>
+    {% endif %}
+  </section>
+
+  {% if others %}
+  <details class="more">
+    <summary>Все остальные ученики ({{ others|length }})</summary>
+    <div class="more-body">
+      <ul class="row-list">
+        {% for row in others %}
+        <li class="row-item">
+          <div class="row-main">
+            <span class="row-title">{{ row.name }}</span>
+            <span class="meta">{{ row.group_name }}</span>
+          </div>
+          <div class="row-actions">
+            <a href="{{ row.oral_url }}" class="btn btn-ghost btn-sm">Открыть</a>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </details>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

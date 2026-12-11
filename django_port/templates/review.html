@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if phase == "result" %}Результат повторения{% else %}Повторение слов{% endif %} — Stanford Vocabulary{% endblock %}
-{% block body_class %}{% if state %}has-dock{% endif %}{% endblock %}
+{% block body_class %}focus{% if state %} has-dock{% endif %}{% endblock %}
+{% block site_header %}{% endblock %}
 {% block content %}
 <div class="page page-narrow">
   {% if rate_limited %}
@@ -22,14 +23,7 @@
     {% endif %}
 
     {% elif phase == "result" %}
-    <div class="check-top">
-      <a href="{{ close_url }}" class="icon-close" aria-label="Выйти в кабинет">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="18" y1="6" x2="6" y2="18"/>
-          <line x1="6" y1="6" x2="18" y2="18"/>
-        </svg>
-      </a>
-    </div>
+    {% include "partials/focus_exit.html" %}
 
     <section class="sheet">
       <p class="big-count tabular-nums">{{ state.correct }} из {{ state.total }}</p>

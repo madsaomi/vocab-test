@@ -1,12 +1,10 @@
 {% extends "base.html" %}
-{% load static %}
 {% block title %}Календарь группы «{{ group.name }}» — Stanford Vocabulary{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'staff.css' %}">
-<div class="page page-wide">
-  <header class="page-header">
-    <a href="{% url 'admin_groups' %}" class="back-link">← Учебные группы</a>
-    <div>
+<div class="page page-study">
+  <header class="page-head">
+    <div class="page-head-text">
+      <a href="{% url 'admin_groups' %}" class="back-link">← Группы</a>
       <h1 class="page-title">Календарь группы «{{ group.name }}»</h1>
       <p class="meta">Старт <time datetime="{{ group.starts_on }}">{{ starts_on_label }}</time>. Часовой пояс — Ташкент.</p>
     </div>
@@ -20,20 +18,50 @@
   <div role="alert" class="notice notice-bad"><p>Изменение не сохранено. Проверьте даты паузы или настройки учебных дней.</p></div>
   {% endif %}
 
-  <section class="staff-section" aria-labelledby="preview-heading">
-    <h2 id="preview-heading" class="sheet-title">Предпросмотр на 14 дней</h2>
-    <form method="get" action="{% url 'admin_group_calendar' group_id %}" class="staff-filters">
-      <div class="filter-field">
-        <label for="preview-from">Показать с даты</label>
-        <input id="preview-from" type="date" name="from" value="{{ from_day }}" required min="2020-01-01" max="2100-12-31">
+  <section class="section" aria-labelledby="settings-heading">
+    <h2 id="settings-heading" class="section-title">Учебные дни</h2>
+    <form method="post" class="panel panel-pad stack">
+      {% csrf_token %}
+      <input type="hidden" name="mode" value="settings">
+      <input type="hidden" name="from" value="{{ from_day }}">
+
+      <div class="field-group">
+        <label class="field-label" for="words-per-day">Новых слов в учебный день</label>
+        <input class="text-input" id="words-per-day" type="number" name="words" min="1" max="100" step="1" inputmode="numeric" pattern="[0-9]*" required value="{{ words_value }}">
+        {% if errors.words %}<p class="field-error">{{ errors.words }}</p>{% endif %}
       </div>
-      <div class="staff-filters-actions">
-        <button type="submit" class="btn btn-secondary btn-sm">Показать</button>
+      <fieldset class="field-group">
+        <legend class="field-label">Дни с новой лексикой</legend>
+        <div class="check-list">
+          {% for w in weekdays %}
+          <label class="check-row"><input type="checkbox" name="weekdays" value="{{ w.value }}"{% if w.checked %} checked{% endif %}> {{ w.label }}</label>
+          {% endfor %}
+        </div>
+        {% if errors.weekdays %}<p class="field-error">{{ errors.weekdays }}</p>{% endif %}
+      </fieldset>
+
+      <div class="actions">
+        <button type="submit" class="btn btn-primary">Сохранить настройки</button>
       </div>
     </form>
+  </section>
+
+  <section class="section" aria-labelledby="preview-heading">
+    <div class="section-head">
+      <h2 id="preview-heading" class="section-title">Ближайшие 14 дней</h2>
+      <form method="get" action="{% url 'admin_group_calendar' group_id %}" class="toolbar">
+        <div class="field-group">
+          <label class="field-label" for="preview-from">Показать с даты</label>
+          <input class="text-input" id="preview-from" type="date" name="from" value="{{ from_day }}" required min="2020-01-01" max="2100-12-31">
+        </div>
+        <div class="toolbar-end">
+          <button type="submit" class="btn btn-secondary">Показать</button>
+        </div>
+      </form>
+    </div>
     {% if preview_days %}
-    <div class="table-wrap">
-      <table class="staff-table">
+    <div class="panel table-wrap">
+      <table class="table">
         <thead>
           <tr>
             <th scope="col">Дата</th>
@@ -43,8 +71,8 @@
         <tbody>
           {% for day in preview_days %}
           <tr>
-            <td class="col-num"><time datetime="{{ day.calendar_date }}">{{ day.date_label }}</time></td>
-            <td>
+            <td class="nowrap"><time datetime="{{ day.calendar_date }}">{{ day.date_label }}</time></td>
+            <td data-label="Статус">
               {% if day.study_day %}
               День {{ day.study_day }} · <span class="tabular-nums">{{ day.new_words }}</span> слов
               {% else %}
@@ -59,78 +87,60 @@
     {% endif %}
   </section>
 
-  <section class="staff-section" aria-labelledby="settings-heading">
-    <h2 id="settings-heading" class="sheet-title">Учебные дни</h2>
-    <form method="post" class="sheet">
-      {% csrf_token %}
-      <input type="hidden" name="mode" value="settings">
-      <input type="hidden" name="from" value="{{ from_day }}">
-
-      <div class="field-group">
-        <label class="field-label" for="words-per-day">Новых слов в учебный день</label>
-        <input class="text-input" id="words-per-day" type="number" name="words" min="1" max="100" step="1" inputmode="numeric" pattern="[0-9]*" required value="{{ words_value }}">
-        {% if errors.words %}<p class="field-error">{{ errors.words }}</p>{% endif %}
-      </div>
-      <div class="field-group">
-        <span class="field-label">Дни с новой лексикой</span>
-        {% for w in weekdays %}
-        <label><input type="checkbox" name="weekdays" value="{{ w.value }}"{% if w.checked %} checked{% endif %}> {{ w.label }}</label>
-        {% endfor %}
-        {% if errors.weekdays %}<p class="field-error">{{ errors.weekdays }}</p>{% endif %}
-      </div>
-
-      <div class="actions">
-        <button type="submit" class="btn btn-primary">Сохранить настройки</button>
-      </div>
-    </form>
-  </section>
-
-  <section class="staff-section" aria-labelledby="pauses-heading">
-    <h2 id="pauses-heading" class="sheet-title">Праздники и паузы</h2>
-    {% for pause in pauses %}
-    <form method="post" class="sheet">
-      {% csrf_token %}
-      <input type="hidden" name="mode" value="cancel">
-      <input type="hidden" name="pause" value="{{ pause.id }}">
-      <input type="hidden" name="from" value="{{ from_day }}">
-      <p>
-        <span class="tabular-nums">{{ pause.first_label }} — {{ pause.last_label }}</span>. {{ pause.reason }}
-      </p>
-      {% if pause.cancelable %}
-      <div class="actions">
-        <button type="submit" class="btn btn-secondary btn-sm">Отменить паузу</button>
-      </div>
-      {% endif %}
-    </form>
-    {% empty %}
+  <section class="section" aria-labelledby="pauses-heading">
+    <h2 id="pauses-heading" class="section-title">Праздники и паузы</h2>
+    {% if pauses %}
+    <ul class="row-list">
+      {% for pause in pauses %}
+      <li class="row-item">
+        <form method="post" class="row-item-form">
+          {% csrf_token %}
+          <input type="hidden" name="mode" value="cancel">
+          <input type="hidden" name="pause" value="{{ pause.id }}">
+          <input type="hidden" name="from" value="{{ from_day }}">
+          <div class="row-main">
+            <span class="row-title tabular-nums">{{ pause.first_label }} — {{ pause.last_label }}</span>
+            <span class="meta">{{ pause.reason }}</span>
+          </div>
+          {% if pause.cancelable %}
+          <button type="submit" class="btn btn-secondary btn-sm">Отменить паузу</button>
+          {% endif %}
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
     <p class="meta">Пауз пока нет.</p>
-    {% endfor %}
+    {% endif %}
 
-    <form method="post" class="sheet">
-      {% csrf_token %}
-      <input type="hidden" name="mode" value="pause">
-      <input type="hidden" name="from" value="{{ from_day }}">
-
-      <div class="field-group">
-        <label class="field-label" for="pause-first">Первый день паузы</label>
-        <input class="text-input" id="pause-first" type="date" name="first" min="2020-01-01" max="2100-12-31" required value="{{ form.first }}">
-        {% if errors.first %}<p class="field-error">{{ errors.first }}</p>{% endif %}
-      </div>
-      <div class="field-group">
-        <label class="field-label" for="pause-last">Последний день включительно</label>
-        <input class="text-input" id="pause-last" type="date" name="last" min="2020-01-01" max="2100-12-31" required value="{{ form.last }}">
-        {% if errors.last %}<p class="field-error">{{ errors.last }}</p>{% endif %}
-      </div>
-      <div class="field-group">
-        <label class="field-label" for="pause-reason">Причина</label>
-        <input class="text-input" id="pause-reason" name="reason" maxlength="120" autocomplete="off" required value="{{ form.reason }}">
-        {% if errors.reason %}<p class="field-error">{{ errors.reason }}</p>{% endif %}
-      </div>
-
-      <div class="actions">
-        <button type="submit" class="btn btn-secondary">Добавить паузу</button>
-      </div>
-    </form>
+    <details class="more"{% if errors.first or errors.last or errors.reason %} open{% endif %}>
+      <summary>Добавить паузу</summary>
+      <form method="post" class="more-body">
+        {% csrf_token %}
+        <input type="hidden" name="mode" value="pause">
+        <input type="hidden" name="from" value="{{ from_day }}">
+        <div class="form-grid">
+          <div class="field-group">
+            <label class="field-label" for="pause-first">Первый день паузы</label>
+            <input class="text-input" id="pause-first" type="date" name="first" min="2020-01-01" max="2100-12-31" required value="{{ form.first }}">
+            {% if errors.first %}<p class="field-error">{{ errors.first }}</p>{% endif %}
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="pause-last">Последний день включительно</label>
+            <input class="text-input" id="pause-last" type="date" name="last" min="2020-01-01" max="2100-12-31" required value="{{ form.last }}">
+            {% if errors.last %}<p class="field-error">{{ errors.last }}</p>{% endif %}
+          </div>
+          <div class="field-group span-all">
+            <label class="field-label" for="pause-reason">Причина</label>
+            <input class="text-input" id="pause-reason" name="reason" maxlength="120" autocomplete="off" required value="{{ form.reason }}">
+            {% if errors.reason %}<p class="field-error">{{ errors.reason }}</p>{% endif %}
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn btn-secondary">Добавить паузу</button>
+        </div>
+      </form>
+    </details>
   </section>
 </div>
 {% endblock %}

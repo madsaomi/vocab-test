@@ -668,12 +668,15 @@ class StaffInputTests(TestCase):
 
     def test_manager_page_attributes(self):
         self.login(self.manager)
-        html = self.client.get(reverse("manager")).content.decode()
-        for attribute in ('min="2020-01-01"', 'max="2100-12-31"', 'maxlength="100"', 'inputmode="search"',
-                          'maxlength="80"', 'inputmode="tel"', 'autocomplete="tel"', 'maxlength="20"',
+        debtors = self.client.get(reverse("manager")).content.decode()
+        parents = self.client.get(reverse("manager_parents")).content.decode()
+        for attribute in ('min="2020-01-01"', 'max="2100-12-31"', 'maxlength="100"', 'inputmode="search"'):
+            with self.subTest(page="debtors", attribute=attribute):
+                self.assertIn(attribute, debtors)
+        for attribute in ('maxlength="80"', 'inputmode="tel"', 'autocomplete="tel"', 'maxlength="20"',
                           'pattern="\\+?[0-9][0-9 \\-]{5,18}[0-9]"'):
-            with self.subTest(attribute=attribute):
-                self.assertIn(attribute, html)
+            with self.subTest(page="parents", attribute=attribute):
+                self.assertIn(attribute, parents)
 
     # teacher ---------------------------------------------------------------------------
 
