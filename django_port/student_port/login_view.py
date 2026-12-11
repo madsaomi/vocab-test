@@ -1,7 +1,11 @@
 from datetime import timedelta
 
+from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LoginView
+from django.core.validators import MaxLengthValidator
 from django.db import connection, transaction
+
+from .validation import PASSWORD_MAX
 
 LOGIN_WINDOW = timedelta(minutes=15)
 LOGIN_BLOCKED_MESSAGE = (
@@ -9,7 +13,16 @@ LOGIN_BLOCKED_MESSAGE = (
 )
 
 
+class BoundedAuthenticationForm(AuthenticationForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Rejected while cleaning the field, i.e. before authenticate() hashes the password.
+        self.fields["password"].validators.append(MaxLengthValidator(PASSWORD_MAX))
+
+
 class RateLimitedLoginView(LoginView):
+    authentication_form = BoundedAuthenticationForm
+
     def post(self, request, *args, **kwargs):
         form = self.get_form()
         username_field = form.fields["username"]

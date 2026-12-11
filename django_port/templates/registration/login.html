@@ -23,11 +23,14 @@
         <input
           id="id_username"
           name="{{ form.username.html_name }}"
-          type="text"
+          type="email"
           class="text-input"
           value="{{ form.username.value|default:'' }}"
+          inputmode="email"
+          maxlength="254"
           autocomplete="username"
           autocapitalize="none"
+          spellcheck="false"
           required
           autofocus
         >
@@ -43,6 +46,7 @@
           name="{{ form.password.html_name }}"
           type="password"
           class="text-input"
+          maxlength="128"
           autocomplete="current-password"
           required
         >

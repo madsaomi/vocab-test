@@ -25,7 +25,7 @@
     <form method="get" action="{% url 'admin_group_calendar' group_id %}" class="staff-filters">
       <div class="filter-field">
         <label for="preview-from">Показать с даты</label>
-        <input id="preview-from" type="date" name="from" value="{{ from_day }}" required max="9999-12-01">
+        <input id="preview-from" type="date" name="from" value="{{ from_day }}" required min="2020-01-01" max="2100-12-31">
       </div>
       <div class="staff-filters-actions">
         <button type="submit" class="btn btn-secondary btn-sm">Показать</button>
@@ -68,7 +68,7 @@
 
       <div class="field-group">
         <label class="field-label" for="words-per-day">Новых слов в учебный день</label>
-        <input class="text-input" id="words-per-day" type="number" name="words" min="1" max="100" required value="{{ words_value }}">
+        <input class="text-input" id="words-per-day" type="number" name="words" min="1" max="100" step="1" inputmode="numeric" pattern="[0-9]*" required value="{{ words_value }}">
         {% if errors.words %}<p class="field-error">{{ errors.words }}</p>{% endif %}
       </div>
       <div class="field-group">
@@ -113,17 +113,17 @@
 
       <div class="field-group">
         <label class="field-label" for="pause-first">Первый день паузы</label>
-        <input class="text-input" id="pause-first" type="date" name="first" required value="{{ form.first }}">
+        <input class="text-input" id="pause-first" type="date" name="first" min="2020-01-01" max="2100-12-31" required value="{{ form.first }}">
         {% if errors.first %}<p class="field-error">{{ errors.first }}</p>{% endif %}
       </div>
       <div class="field-group">
         <label class="field-label" for="pause-last">Последний день включительно</label>
-        <input class="text-input" id="pause-last" type="date" name="last" required value="{{ form.last }}">
+        <input class="text-input" id="pause-last" type="date" name="last" min="2020-01-01" max="2100-12-31" required value="{{ form.last }}">
         {% if errors.last %}<p class="field-error">{{ errors.last }}</p>{% endif %}
       </div>
       <div class="field-group">
         <label class="field-label" for="pause-reason">Причина</label>
-        <input class="text-input" id="pause-reason" name="reason" maxlength="120" required value="{{ form.reason }}">
+        <input class="text-input" id="pause-reason" name="reason" maxlength="120" autocomplete="off" required value="{{ form.reason }}">
         {% if errors.reason %}<p class="field-error">{{ errors.reason }}</p>{% endif %}
       </div>
 

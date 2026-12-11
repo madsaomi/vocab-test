@@ -15,10 +15,13 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from .legacy import RateLimited, StateConflict, rpc
 from .pronunciation import step_context
+from .validation import InputError, clean_answer, clean_int
 
 TASHKENT_TZ = ZoneInfo("Asia/Tashkent")
 
 RATE_LIMITED_NOTICE = "rate_limited"
+INVALID_ANSWER_NOTICE = "invalid_answer"
+INVALID_ANSWER_MESSAGE = "Введите ответ: от 1 до 250 символов, без управляющих символов."
 RATE_LIMITED_MESSAGE = "Слишком много запросов подряд. Подождите немного и попробуйте снова."
 
 ALLOWED_CHECK_STEPS = frozenset({"start", "write", "skip", "unavailable", "next"})
@@ -108,13 +111,29 @@ MONTHS_SHORT_RU = (
 
 
 def _bounded_int(value, low=0, high=10000):
-    if isinstance(value, bool) or not isinstance(value, (str, int)):
-        return None
+    # ASCII digits only: int() alone accepts "٣", "1_0", " 1" and "+1".
     try:
-        parsed = int(value)
-    except ValueError:
+        return clean_int(value, min=low, max=high)
+    except InputError:
         return None
-    return parsed if low <= parsed <= high else None
+
+
+def _written_answer(post):
+    """The student's answer from a POST: (written, error). Whitespace-only is an error."""
+    if "answer" not in post:
+        return None, None
+    try:
+        return clean_answer(post.get("answer")), None
+    except InputError as exc:
+        return None, str(exc)
+
+
+def _invalid_answer_redirect(route, **kwargs):
+    return redirect(f"{reverse(route, kwargs=kwargs)}?notice={INVALID_ANSWER_NOTICE}")
+
+
+def _answer_error(request):
+    return INVALID_ANSWER_MESSAGE if request.GET.get("notice") == INVALID_ANSWER_NOTICE else None
 
 
 def _display_name(user) -> str:
@@ -621,10 +640,10 @@ async def check(request, assignment_id):
         rpc_step = "write" if step == "skip" else step
         if step == "skip":
             written = ""
-        elif "answer" in request.POST:
-            written = request.POST.get("answer")
         else:
-            written = None
+            written, answer_error = _written_answer(request.POST)
+            if answer_error:
+                return _invalid_answer_redirect("check", assignment_id=assignment_id)
 
         try:
             await rpc(
@@ -689,6 +708,7 @@ async def check(request, assignment_id):
         "display_name": _display_name(user),
         "assignment_id": assignment_id,
         "rate_limited": rate_limited or restore_limited,
+        "answer_error": _answer_error(request),
         "rate_limited_message": RATE_LIMITED_MESSAGE,
         "state": state,
         "phase": phase,
@@ -733,7 +753,9 @@ async def followup(request, assignment_id):
             written = ""
         else:
             rpc_step = step
-            written = request.POST.get("answer") if "answer" in request.POST else None
+            written, answer_error = _written_answer(request.POST)
+            if answer_error:
+                return _invalid_answer_redirect("followup", assignment_id=assignment_id)
 
         try:
             await rpc(
@@ -825,6 +847,7 @@ async def followup(request, assignment_id):
         "assignment_id": assignment_id,
         "page_title": page_title,
         "rate_limited": rate_limited or restore_limited,
+        "answer_error": _answer_error(request),
         "rate_limited_message": RATE_LIMITED_MESSAGE,
         "state": state,
         "phase": phase,
@@ -894,10 +917,10 @@ async def review_session(request, session_id):
         rpc_step = "write" if step == "skip" else step
         if step == "skip":
             written = ""
-        elif "answer" in request.POST:
-            written = request.POST.get("answer")
         else:
-            written = None
+            written, answer_error = _written_answer(request.POST)
+            if answer_error:
+                return _invalid_answer_redirect("review_session", session_id=session_id)
 
         try:
             await rpc(
@@ -949,6 +972,7 @@ async def review_session(request, session_id):
         "display_name": _display_name(user),
         "session_id": session_id,
         "rate_limited": rate_limited or restore_limited,
+        "answer_error": _answer_error(request),
         "rate_limited_message": RATE_LIMITED_MESSAGE,
         "state": state,
         "phase": phase,

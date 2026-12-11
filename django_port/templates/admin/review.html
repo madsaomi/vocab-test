@@ -38,7 +38,7 @@
       {% for field in review_fields %}
       <div class="field-group">
         <label class="field-label" for="review-{{ field.name }}">{{ field.label }}</label>
-        <input class="text-input" id="review-{{ field.name }}" type="number" name="{{ field.name }}" min="{{ field.min }}" max="{{ field.max }}" step="1" required value="{{ field.value }}">
+        <input class="text-input" id="review-{{ field.name }}" type="number" name="{{ field.name }}" min="{{ field.min }}" max="{{ field.max }}" step="1" inputmode="numeric" pattern="[0-9]*" required value="{{ field.value }}">
         {% if field.error %}<p class="field-error">{{ field.error }}</p>{% endif %}
       </div>
       {% endfor %}
@@ -62,7 +62,7 @@
         <div class="staff-filters">
           <div class="filter-field">
             <label for="mapping-level-{{ forloop.counter }}">Уровень курса</label>
-            <input class="text-input" id="mapping-level-{{ forloop.counter }}" name="level" maxlength="60" value="{{ row.level }}">
+            <input class="text-input" id="mapping-level-{{ forloop.counter }}" name="level" maxlength="60" autocomplete="off" value="{{ row.level }}">
           </div>
           <div class="filter-field">
             <label for="mapping-cefr-{{ forloop.counter }}">CEFR</label>

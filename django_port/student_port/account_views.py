@@ -8,10 +8,13 @@ while the current session stays live.
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
+from django.core.validators import MaxLengthValidator
 from django.db import connection, transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
+
+from .validation import PASSWORD_MAX
 
 # The reference page requires at least 12 characters (src/app/password/page.tsx).
 MIN_PASSWORD_LENGTH = 12
@@ -22,6 +25,10 @@ class AccountPasswordChangeForm(PasswordChangeForm):
         super().__init__(*args, **kwargs)
         for name in ("new_password1", "new_password2"):
             self.fields[name].widget.attrs["minlength"] = str(MIN_PASSWORD_LENGTH)
+        for name in ("old_password", "new_password1", "new_password2"):
+            # Rejected while cleaning the field, i.e. before any password hashing.
+            self.fields[name].validators.append(MaxLengthValidator(PASSWORD_MAX))
+            self.fields[name].widget.attrs["maxlength"] = str(PASSWORD_MAX)
 
 
 @login_required

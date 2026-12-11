@@ -35,11 +35,11 @@
   <form method="get" action="{% url 'teacher_group' group_id %}" aria-label="Фильтры отчёта" class="staff-filters">
     <div class="filter-field">
       <label for="filter-from">Период с</label>
-      <input id="filter-from" type="date" name="from" value="{{ filters.from }}" required>
+      <input id="filter-from" type="date" name="from" min="2020-01-01" max="2100-12-31" value="{{ filters.from }}" required>
     </div>
     <div class="filter-field">
       <label for="filter-to">По</label>
-      <input id="filter-to" type="date" name="to" value="{{ filters.to }}" required>
+      <input id="filter-to" type="date" name="to" min="2020-01-01" max="2100-12-31" value="{{ filters.to }}" required>
     </div>
     <div class="filter-field">
       <label for="filter-learner">Ученик</label>

@@ -5,7 +5,7 @@ from typing import Any
 from asgiref.sync import sync_to_async
 from django.db import DatabaseError, connection, transaction
 from django.http import Http404
-from psycopg import Error
+from psycopg import DataError, Error
 from psycopg.types.json import Jsonb
 
 
@@ -21,6 +21,15 @@ class RateLimited(Exception):
 
 class StateConflict(Exception):
     pass
+
+
+class InvalidInput(DatabaseError):
+    """The database rejected a value (SQLSTATE class 22: NUL, too long, out of range, bad syntax).
+
+    A ``DatabaseError`` on purpose: existing handlers keep working because ``__cause__`` is
+    the original psycopg error. Views that do not handle it themselves get a 400/422 from
+    ``student_port.middleware.InvalidInputMiddleware`` instead of a 500.
+    """
 
 
 async def rpc(request, name: str, /, **params) -> Any:
@@ -81,18 +90,7 @@ def rpc_sync(user_id, session_id, name: str, /, **params) -> Any:
             cursor.execute("select set_config('role', %s, true)", [previous_role])
             return result
     except (DatabaseError, Error) as exc:
-        error = exc if isinstance(exc, Error) else exc.__cause__
-        if isinstance(error, Error):
-            if error.diag.sqlstate == "42501":
-                raise Http404 from exc
-            if error.diag.sqlstate == "P0429":
-                detail = error.diag.message_detail or ""
-                match = re.search(r"(?:^|;)retry_after=(\d+)(?:;|$)", detail)
-                if match:
-                    raise RateLimited(int(match.group(1))) from exc
-            if error.diag.sqlstate == "55000":
-                raise StateConflict(error.diag.message_primary) from exc
-        raise
+        _map_sql_error(exc)
 
 
 async def query(request, sql: str, params: list | tuple = ()) -> list[dict]:
@@ -132,15 +130,20 @@ def _map_sql_error(exc):
     """Translate a database error into the typed exceptions :func:`rpc` raises."""
     error = exc if isinstance(exc, Error) else exc.__cause__
     if isinstance(error, Error):
-        if error.diag.sqlstate == "42501":
+        sqlstate = error.diag.sqlstate
+        if sqlstate == "42501":
             raise Http404 from exc
-        if error.diag.sqlstate == "P0429":
+        if sqlstate == "P0429":
             detail = error.diag.message_detail or ""
             match = re.search(r"(?:^|;)retry_after=(\d+)(?:;|$)", detail)
             if match:
                 raise RateLimited(int(match.group(1))) from exc
-        if error.diag.sqlstate == "55000":
+        if sqlstate == "55000":
             raise StateConflict(error.diag.message_primary) from exc
+        # Class 22 (data exception) covers 22001/22003/22007/22008/22021/22023/22P02/22P05,
+        # and psycopg raises DataError itself, without a SQLSTATE, for NUL bytes.
+        if isinstance(error, DataError) or (sqlstate or "").startswith("22"):
+            raise InvalidInput(str(error)) from error
     raise exc
 
 
@@ -245,15 +248,4 @@ def query_sync(user_id, session_id, sql: str, params: list | tuple = ()) -> list
             cursor.execute("select set_config('role', %s, true)", [previous_role])
             return rows
     except (DatabaseError, Error) as exc:
-        error = exc if isinstance(exc, Error) else exc.__cause__
-        if isinstance(error, Error):
-            if error.diag.sqlstate == "42501":
-                raise Http404 from exc
-            if error.diag.sqlstate == "P0429":
-                detail = error.diag.message_detail or ""
-                match = re.search(r"(?:^|;)retry_after=(\d+)(?:;|$)", detail)
-                if match:
-                    raise RateLimited(int(match.group(1))) from exc
-            if error.diag.sqlstate == "55000":
-                raise StateConflict(error.diag.message_primary) from exc
-        raise
+        _map_sql_error(exc)

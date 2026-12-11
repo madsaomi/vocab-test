@@ -17,6 +17,8 @@
   {% endif %}
   <input type="hidden" name="question" value="{{ state.question }}">
 
+  {% if answer_error %}<p class="notice tone-bad" role="alert">{{ answer_error }}</p>{% endif %}
+
   <section class="sheet">
     <div class="prompt-block">
       <label for="answer" class="prompt-hint">Напишите по-английски</label>
@@ -31,8 +33,10 @@
       type="text"
       class="answer-input"
       lang="en"
+      inputmode="text"
       autocomplete="off"
       autocapitalize="none"
+      autocorrect="off"
       spellcheck="false"
       maxlength="250"
       required

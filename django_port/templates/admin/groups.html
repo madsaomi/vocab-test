@@ -72,17 +72,17 @@
 
       <div class="field-group">
         <label class="field-label" for="group-name">Название</label>
-        <input class="text-input" id="group-name" name="name" required maxlength="120" value="{{ form.name }}">
+        <input class="text-input" id="group-name" name="name" required maxlength="120" autocomplete="off" value="{{ form.name }}">
         {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
       </div>
       <div class="field-group">
         <label class="field-label" for="group-level">Уровень</label>
-        <input class="text-input" id="group-level" name="level" required maxlength="60" value="{{ form.level }}">
+        <input class="text-input" id="group-level" name="level" required maxlength="60" autocomplete="off" value="{{ form.level }}">
         {% if errors.level %}<p class="field-error">{{ errors.level }}</p>{% endif %}
       </div>
       <div class="field-group">
         <label class="field-label" for="group-start">Дата старта</label>
-        <input class="text-input" id="group-start" type="date" name="start" required value="{{ form.start }}">
+        <input class="text-input" id="group-start" type="date" name="start" min="2020-01-01" max="2100-12-31" required value="{{ form.start }}">
         {% if errors.start %}<p class="field-error">{{ errors.start }}</p>{% endif %}
       </div>
       <div class="field-group">

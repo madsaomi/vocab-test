@@ -17,12 +17,14 @@ from django.views.decorators.csrf import csrf_exempt
 
 from . import notifications
 from .legacy import RateLimited, StateConflict, service_rpc_sync
+from .validation import InputError, load_json
 
 # A Telegram text message is at most 4096 characters, so a real update stays far below this.
 MAX_BODY_BYTES = 64 * 1024
 MAX_SAFE_INTEGER = 2**53 - 1
 
-START_WITH_CODE = re.compile(r"^/start(?:@\w+)?\s+([A-Z0-9]{6,32})$", re.IGNORECASE | re.ASCII)
+# create_guardian_link_code issues exactly 12 hex characters.
+START_WITH_CODE = re.compile(r"^/start(?:@\w+)?\s+([0-9A-F]{12})$", re.IGNORECASE | re.ASCII)
 START_ALONE = re.compile(r"^/start(?:@\w+)?$", re.IGNORECASE | re.ASCII)
 START_WITH_ARGUMENT = re.compile(r"^/start(?:@\w+)?\s+\S", re.IGNORECASE | re.ASCII)
 
@@ -78,8 +80,9 @@ async def webhook(request):
         return JsonResponse({"error": "payload_too_large"}, status=413)
 
     try:
-        update = json.loads(body or b"")
-    except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):
+        # Real updates nest a few levels (reply_to_message, entities); 20 is generous.
+        update = load_json(body, max_bytes=MAX_BODY_BYTES, max_depth=20)
+    except InputError:
         return JsonResponse({"error": "invalid_json"}, status=400)
 
     if not isinstance(update, dict):

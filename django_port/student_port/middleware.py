@@ -1,10 +1,12 @@
-from asgiref.sync import iscoroutinefunction, sync_to_async
+from asgiref.sync import iscoroutinefunction, markcoroutinefunction, sync_to_async
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY, logout
 from django.db import connection
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.utils.decorators import sync_and_async_middleware
+
+from .legacy import InvalidInput
 
 
 def _session_is_valid(user_id, session_id):
@@ -94,3 +96,30 @@ def NoStoreForAuthenticatedMiddleware(get_response):
             return response
 
     return middleware
+
+
+class InvalidInputMiddleware:
+    """Turn a database data-exception that a view did not handle into a 400, never a 500.
+
+    The views validate input up front (``student_port.validation``); this is the safety net
+    for anything that still reaches PostgreSQL and is rejected there (SQLSTATE class 22).
+    """
+
+    sync_capable = True
+    async_capable = True
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        if iscoroutinefunction(get_response):
+            markcoroutinefunction(self)
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_exception(self, request, exception):
+        if not isinstance(exception, InvalidInput):
+            return None
+        message = "Проверьте введённые данные: значение недопустимо."
+        if request.path_info.startswith("/api/"):
+            return JsonResponse({"error": "invalid_payload", "message": message}, status=400)
+        return HttpResponse(message, status=400, content_type="text/plain; charset=utf-8")

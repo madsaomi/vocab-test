@@ -15,7 +15,8 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods
 from psycopg import Error as PsycopgError
 
-from .legacy import RateLimited, StateConflict, rpc
+from .legacy import InvalidInput, RateLimited, StateConflict, rpc
+from .validation import NOTE_MAX, UNIT_MAX, InputError, clean_date, clean_text
 from .roles import role_required
 from .views import RATE_LIMITED_MESSAGE, RATE_LIMITED_NOTICE
 
@@ -122,13 +123,11 @@ def _plural_ru(count: int, one: str, few: str, many: str) -> str:
 
 
 def _is_date(value: object) -> bool:
-    if not isinstance(value, str) or not _DATE_RE.fullmatch(value) or value.startswith("0000"):
-        return False
     try:
-        parsed = date.fromisoformat(value)
-    except ValueError:
+        clean_date(value)
+    except InputError:
         return False
-    return parsed.isoformat() == value
+    return True
 
 
 def _default_start(end_iso: str) -> str:
@@ -169,7 +168,10 @@ def _report_filters(query) -> dict:
     learner = raw_learner.lower() if raw_learner and _UUID_RE.fullmatch(raw_learner) else None
 
     _, raw_unit = _single_param(query, "unit")
-    unit = raw_unit.strip() or None if isinstance(raw_unit, str) else None
+    try:
+        unit = clean_text(raw_unit, max_len=UNIT_MAX) if isinstance(raw_unit, str) else None
+    except InputError:
+        unit = None
 
     _, raw_status = _single_param(query, "status")
     status = raw_status if raw_status in ASSIGNMENT_STATUSES else None
@@ -633,16 +635,23 @@ async def oral(request, group_id, student_id):
             ):
                 raise Http404
 
-            results = [
-                {
-                    "position": int(item["position"]),
-                    "result": request.POST.get(f"result-{item['position']}", ""),
-                    "pronunciation": request.POST.get(f"pronunciation-{item['position']}", "not_checked"),
-                    "spelling": request.POST.get(f"spelling-{item['position']}", "not_checked"),
-                    "note": request.POST.get(f"note-{item['position']}", ""),
-                }
-                for item in (check_data.get("items") or [])
-            ]
+            results = []
+            for item in check_data.get("items") or []:
+                position = item["position"]
+                try:
+                    note = clean_text(
+                        request.POST.get(f"note-{position}", ""),
+                        max_len=NOTE_MAX, min_len=0, allow_newlines=True, label="Заметка",
+                    )
+                except InputError:
+                    return redirect(f"{oral_url}?check={check_id}&status=invalid")
+                results.append({
+                    "position": int(position),
+                    "result": request.POST.get(f"result-{position}", ""),
+                    "pronunciation": request.POST.get(f"pronunciation-{position}", "not_checked"),
+                    "spelling": request.POST.get(f"spelling-{position}", "not_checked"),
+                    "note": note,
+                })
 
             try:
                 await rpc(
@@ -657,7 +666,7 @@ async def oral(request, group_id, student_id):
                 return redirect(f"{oral_url}?check={check_id}")
             except (DatabaseError, PsycopgError) as exc:
                 code = _sqlstate(exc)
-                if code == "22023":
+                if code == "22023" or isinstance(exc, InvalidInput):
                     return redirect(f"{oral_url}?check={check_id}&status=invalid")
                 if code == "P0002":
                     raise Http404 from exc

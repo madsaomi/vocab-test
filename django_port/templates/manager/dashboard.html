@@ -32,11 +32,11 @@
   <form method="get" action="{% url 'manager' %}" aria-label="Фильтры отчёта" class="staff-filters">
     <div class="filter-field">
       <label for="manager-from">Период с</label>
-      <input id="manager-from" name="from" type="date" value="{{ report.closed_from }}" aria-describedby="manager-period-hint" required>
+      <input id="manager-from" name="from" type="date" min="2020-01-01" max="2100-12-31" value="{{ report.closed_from }}" aria-describedby="manager-period-hint" required>
     </div>
     <div class="filter-field">
       <label for="manager-to">По</label>
-      <input id="manager-to" name="to" type="date" value="{{ report.closed_to }}" aria-describedby="manager-period-hint" required>
+      <input id="manager-to" name="to" type="date" min="2020-01-01" max="2100-12-31" value="{{ report.closed_to }}" aria-describedby="manager-period-hint" required>
     </div>
     {% if students %}
     <div class="filter-field">
@@ -49,7 +49,7 @@
     </div>
     <div class="filter-field">
       <label for="manager-query">Поиск по имени</label>
-      <input id="manager-query" name="q" type="search" value="{{ query }}">
+      <input id="manager-query" name="q" type="search" maxlength="100" autocomplete="off" inputmode="search" enterkeyhint="search" value="{{ query }}">
     </div>
     {% endif %}
     <div class="staff-filters-actions">
@@ -262,11 +262,11 @@
         {% endif %}
         <div class="filter-field">
           <label for="guardian-name">Имя нового родителя</label>
-          <input id="guardian-name" name="guardian_name" maxlength="120"{% if not linked_guardians %} required{% endif %}>
+          <input id="guardian-name" name="guardian_name" maxlength="80" autocomplete="off"{% if not linked_guardians %} required{% endif %}>
         </div>
         <div class="filter-field">
           <label for="guardian-phone">Телефон нового родителя (необязательно)</label>
-          <input id="guardian-phone" name="guardian_phone" type="tel" maxlength="40">
+          <input id="guardian-phone" name="guardian_phone" type="tel" inputmode="tel" autocomplete="tel" minlength="7" maxlength="20" pattern="\+?[0-9][0-9 \-]{5,18}[0-9]">
         </div>
         <div class="staff-filters-actions">
           <button class="btn btn-secondary btn-sm" type="submit">Создать код привязки</button>

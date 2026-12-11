@@ -437,10 +437,15 @@ class WebhookSkepticTests(TestCase):
         self.assertEqual(response.json()["text"], LINKED_TEXT)
 
     def test_code_length_bounds(self):
-        for text in ("/start ABC12", "/start " + "A" * 33, "/start ABC 12345", "/start ABC12345 extra"):
+        # create_guardian_link_code issues exactly 12 hex characters, nothing else is a code.
+        for text in (
+            "/start ABC12", "/start " + "A" * 33, "/start ABC 12345", "/start ABC12345 extra",
+            "/start ABC123", "/start " + "A" * 32, "/start " + "A" * 11, "/start " + "A" * 13,
+            "/start " + "G" * 12,
+        ):
             with self.subTest(text=text):
                 self.assertEqual(self.post(sample_payload(8800004, text)).json()["text"], BAD_CODE_TEXT)
-        for text in ("/start ABC123", "/start " + "A" * 32):
+        for text in ("/start " + "A" * 12, "/start 0123456789ab"):
             with self.subTest(text=text):
                 self.assertEqual(self.post(sample_payload(8800004, text)).json()["text"], EXPIRED_CODE_TEXT)
 

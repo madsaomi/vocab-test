@@ -18,7 +18,10 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 from psycopg import Error as PsycopgError
 
-from .legacy import RateLimited, query, rpc
+from .legacy import InvalidInput, RateLimited, query, rpc
+from .validation import (
+    GROUP_TITLE_MAX, LEVEL_MAX, REASON_MAX, InputError, clean_date, clean_text,
+)
 from .roles import role_required
 from .views import RATE_LIMITED_MESSAGE, RATE_LIMITED_NOTICE, _bounded_int, _display_name
 from .vocabulary_xlsx import VocabularyValidationError, read_vocabulary, vocabulary_error_message
@@ -105,19 +108,47 @@ def _iso(value) -> str:
 
 
 def _valid_date(value) -> bool:
-    if not isinstance(value, str) or not ISO_DATE.fullmatch(value):
-        return False
+    # ASCII YYYY-MM-DD inside the allowed window (2020-01-01 .. 2100-12-31).
     try:
-        date.fromisoformat(value)
-    except ValueError:
+        clean_date(value)
+    except InputError:
         return False
     return True
 
 
 def _valid_calendar_date(value) -> bool:
-    if not _valid_date(value):
+    return _valid_date(value)
+
+
+def _text_or_none(raw, max_len):
+    try:
+        return clean_text(raw, max_len=max_len)
+    except InputError:
+        return None
+
+
+def _text_error(raw, legacy):
+    """Legacy message for empty/too long text, a clearer one for hidden control characters."""
+    if isinstance(raw, str) and any(ord(c) < 32 or ord(c) in (0x7F, 0x85) for c in raw.strip()):
+        return legacy.rstrip(".") + ", без управляющих символов."
+    return legacy
+
+
+def _date_error(raw, legacy):
+    try:
+        clean_date(raw)
+    except InputError as exc:
+        if isinstance(raw, str) and ISO_DATE.fullmatch(raw) and _calendar_valid(raw):
+            return str(exc)
+    return legacy
+
+
+def _calendar_valid(raw):
+    try:
+        date.fromisoformat(raw)
+    except ValueError:
         return False
-    return "0001-01-01" <= value <= "9999-12-01"
+    return True
 
 
 def _tashkent_today() -> date:
@@ -265,18 +296,22 @@ async def _groups_post(request, user):
     manager = request.POST.get("manager", "").strip()
     students = [s for s in request.POST.getlist("students") if s.strip()]
     start_date = request.POST.get("start", "").strip()
-    group_name = request.POST.get("name", "").strip()
-    group_level = request.POST.get("level", "").strip()
+    raw_name = request.POST.get("name", "")
+    raw_level = request.POST.get("level", "")
+    group_name = _text_or_none(raw_name, GROUP_TITLE_MAX)
+    group_level = _text_or_none(raw_level, LEVEL_MAX)
 
     errors = {}
     if not UUID_RE.fullmatch(target):
         errors["id"] = "Некорректный идентификатор группы."
-    if not group_name or len(group_name) > 120:
-        errors["name"] = "Укажите название длиной до 120 символов."
-    if not group_level or len(group_level) > 60:
-        errors["level"] = "Укажите уровень длиной до 60 символов."
+    if group_name is None:
+        errors["name"] = _text_error(raw_name, "Укажите название длиной до 120 символов.")
+        group_name = ""
+    if group_level is None:
+        errors["level"] = _text_error(raw_level, "Укажите уровень длиной до 60 символов.")
+        group_level = ""
     if not _valid_date(start_date):
-        errors["start"] = "Укажите корректную дату старта."
+        errors["start"] = _date_error(start_date, "Укажите корректную дату старта.")
     if not UUID_RE.fullmatch(teacher):
         errors["teacher"] = "Выберите преподавателя."
     if not UUID_RE.fullmatch(manager):
@@ -329,7 +364,7 @@ async def _groups_post(request, user):
         code = _sqlstate(exc)
         if code == "23505" and creating:
             return redirect(_groups_status_url(target, creating, "duplicate"))
-        if code in ("22023", "22008"):
+        if code in ("22023", "22008") or isinstance(exc, InvalidInput):
             return redirect(_groups_status_url(target, creating, "invalid"))
         return redirect(_groups_status_url(target, creating, "error"))
 
@@ -455,13 +490,13 @@ async def _calendar_post(request, user, group_id):
         words_raw = request.POST.get("words", "").strip()
         weekday_values = [w for w in request.POST.getlist("weekdays") if w.strip()]
         errors = {}
-        words = _bounded_int(words_raw, 1, 100) if words_raw.isdigit() else None
+        words = _bounded_int(words_raw, 1, 100)
         if words is None:
             errors["words"] = "Введите число от 1 до 100."
 
         weekdays = set()
         for raw in weekday_values:
-            weekday = _bounded_int(raw, 1, 5) if raw.isdigit() else None
+            weekday = _bounded_int(raw, 1, 5)
             if weekday is not None:
                 weekdays.add(weekday)
         if not weekdays or len(weekdays) != len(set(weekday_values)):
@@ -491,16 +526,21 @@ async def _calendar_post(request, user, group_id):
     if mode == "pause":
         first = request.POST.get("first", "").strip()
         last = request.POST.get("last", "").strip()
-        reason = request.POST.get("reason", "").strip()
+        raw_reason = request.POST.get("reason", "")
+        reason = _text_or_none(raw_reason, REASON_MAX)
         errors = {}
         if not _valid_date(first):
-            errors["first"] = "Укажите корректную дату."
+            errors["first"] = _date_error(first, "Укажите корректную дату.")
         if not _valid_date(last):
-            errors["last"] = "Укажите корректную дату."
-        if _valid_date(first) and _valid_date(last) and first > last:
-            errors["last"] = "Последний день не может быть раньше первого."
-        if not reason or len(reason) > 120:
-            errors["reason"] = "Укажите причину длиной до 120 символов."
+            errors["last"] = _date_error(last, "Укажите корректную дату.")
+        if _valid_date(first) and _valid_date(last):
+            if first > last:
+                errors["last"] = "Последний день не может быть раньше первого."
+            elif (date.fromisoformat(last) - date.fromisoformat(first)).days >= 366:
+                errors["last"] = "Пауза не может быть длиннее 366 дней."
+        if reason is None:
+            errors["reason"] = _text_error(raw_reason, "Укажите причину длиной до 120 символов.")
+            reason = ""
 
         if errors:
             context = await _calendar_context(
@@ -730,7 +770,7 @@ async def _review_settings_post(request, user):
     errors = {}
     for field in REVIEW_FIELDS:
         raw = request.POST.get(field["name"], "").strip()
-        value = _bounded_int(raw, field["min"], field["max"]) if raw.isdigit() else None
+        value = _bounded_int(raw, field["min"], field["max"])
         if value is None:
             errors[field["name"]] = f"Введите целое число от {field['min']} до {field['max']}."
             continue
@@ -758,7 +798,7 @@ async def _review_settings_post(request, user):
     except RateLimited:
         return redirect(f"{reverse('admin_review')}?notice={RATE_LIMITED_NOTICE}")
     except (DatabaseError, PsycopgError) as exc:
-        if _sqlstate(exc) in ("22023", "23514"):
+        if isinstance(exc, InvalidInput) or _sqlstate(exc) in ("22023", "23514"):
             return redirect(f"{reverse('admin_review')}?status=invalid")
         return redirect(f"{reverse('admin_review')}?status=error")
     return redirect(f"{reverse('admin_review')}?status=saved")
@@ -775,7 +815,11 @@ async def _review_mapping_post(request, user):
     if not invalid:
         for index, raw_level in enumerate(levels):
             raw_cefr = cefrs[index]
-            level = raw_level.strip()
+            try:
+                level = clean_text(raw_level, max_len=LEVEL_MAX_LENGTH, min_len=0)
+            except InputError:
+                level = raw_level.strip().replace("\x00", "")
+                invalid = True
             if not level and not raw_cefr:
                 continue
             if not level or len(level) > LEVEL_MAX_LENGTH:
@@ -809,7 +853,7 @@ async def _review_mapping_post(request, user):
     except RateLimited:
         return redirect(f"{reverse('admin_review')}?notice={RATE_LIMITED_NOTICE}")
     except (DatabaseError, PsycopgError) as exc:
-        if _sqlstate(exc) in ("22023", "23514"):
+        if isinstance(exc, InvalidInput) or _sqlstate(exc) in ("22023", "23514"):
             return redirect(f"{reverse('admin_review')}?status=mapping_invalid")
         return redirect(f"{reverse('admin_review')}?status=error")
     return redirect(f"{reverse('admin_review')}?status=mapping_saved")

@@ -92,7 +92,7 @@ class WebhookTests(TestCase):
 
     def test_group_chat_is_rejected(self):
         response = self.post({
-            "message": {"chat": {"id": -100123456, "type": "supergroup"}, "text": "/start ABC12345"},
+            "message": {"chat": {"id": -100123456, "type": "supergroup"}, "text": "/start ABC123456789"},
         })
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"ok": True, "rejected": "group_chat_forbidden"})
@@ -108,7 +108,7 @@ class WebhookTests(TestCase):
         self.assertEqual(body["text"], HELP_TEXT)
 
     def test_start_with_valid_code_links_guardian(self):
-        code = "ABC12345"
+        code = "ABC123456789"
         chat_id = 8899001122
         guardian_id = self.make_link(code)
         response = self.post({
@@ -135,23 +135,23 @@ class WebhookTests(TestCase):
             self.assertIsNone(link_code)
 
     def test_start_with_foreign_code_is_rejected(self):
-        self.make_link("ABC12345")
+        self.make_link("ABC123456789")
         response = self.post({
-            "message": {"chat": {"id": 8899001122, "type": "private"}, "text": "/start XYZ99999"},
+            "message": {"chat": {"id": 8899001122, "type": "private"}, "text": "/start DEF999999999"},
         })
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["text"], EXPIRED_CODE_TEXT)
 
     def test_start_with_expired_code_is_rejected(self):
-        self.make_link("ABC12345", expired=True)
+        self.make_link("ABC123456789", expired=True)
         response = self.post({
-            "message": {"chat": {"id": 8899001122, "type": "private"}, "text": "/start ABC12345"},
+            "message": {"chat": {"id": 8899001122, "type": "private"}, "text": "/start ABC123456789"},
         })
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["text"], EXPIRED_CODE_TEXT)
 
     def test_reused_code_is_rejected(self):
-        code = "ABC12345"
+        code = "ABC123456789"
         chat_id = 8899001122
         self.make_link(code)
         payload = {"message": {"chat": {"id": chat_id, "type": "private"}, "text": f"/start {code}"}}

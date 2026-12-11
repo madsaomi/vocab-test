@@ -1,7 +1,7 @@
 """Session APIs. CsrfViewMiddleware protects both POST endpoints."""
 import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from django.core.exceptions import SuspiciousOperation
@@ -11,7 +11,10 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.http.multipartparser import MultiPartParserError
 
 from . import pronunciation
-from .legacy import RateLimited, StateConflict, rpc
+from .legacy import InvalidInput, RateLimited, StateConflict, rpc
+from .validation import (
+    COUNTER_MAX, EVENT_ID_MAX, INT32_MAX, InputError, has_unsafe_chars, int_in_range, load_json,
+)
 
 RATE_LIMITED_MESSAGE = "Слишком много запросов подряд. Подождите немного и попробуйте снова."
 
@@ -19,7 +22,11 @@ SESSION_KINDS = frozenset({"check", "followup", "review"})
 PHASES = frozenset({"question", "pronunciation", "correction_question", "feedback"})
 SIGNALS = frozenset({"visibility_hidden", "window_blur", "pagehide", "paste_attempt", "active_tick"})
 _UUID_RE = re.compile(r"^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$", re.IGNORECASE)
-_FORM_INT_RE = re.compile(r"[+-]?[0-9]+")
+_FORM_INT_RE = re.compile(r"[0-9]{1,10}")
+FOCUS_MIN_TIME = datetime(2020, 1, 1, tzinfo=timezone.utc)
+FOCUS_MAX_SPAN_SECONDS = 86400
+FOCUS_UNAVAILABLE_REASON_MAX = 80
+MOCK_HINT_MAX = 80
 
 
 def _parse_timestamp(value):
@@ -32,7 +39,19 @@ def _parse_timestamp(value):
         return None
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
+    try:
+        offset = parsed.utcoffset()
+        # PostgreSQL rejects offsets beyond +-15:59; real zones stay within +-14:00.
+        if offset is None or abs(offset) > timedelta(hours=14):
+            return None
+        parsed.astimezone(timezone.utc)
+    except (OverflowError, ValueError):
+        return None
     return parsed
+
+
+def _has_control_chars(text):
+    return has_unsafe_chars(text)
 
 
 def _is_int(value):
@@ -58,8 +77,8 @@ async def focus_events(request):
         return JsonResponse({"error": "unauthorized"}, status=401)
 
     try:
-        body = json.loads(request.body or b"")
-    except (json.JSONDecodeError, UnicodeDecodeError):
+        body = load_json(request.body)
+    except InputError:
         return JsonResponse({"error": "invalid_json"}, status=400)
 
     if not isinstance(body, dict):
@@ -79,17 +98,21 @@ async def focus_events(request):
     started = _parse_timestamp(started_at)
     ended = _parse_timestamp(ended_at)
     event_id = client_event_id.strip() if isinstance(client_event_id, str) else ""
+    now = datetime.now(timezone.utc)
 
     valid = (
         isinstance(session_kind, str) and session_kind in SESSION_KINDS
         and isinstance(session_id, str) and _UUID_RE.fullmatch(session_id)
-        and _is_int(round_number) and round_number >= 0
-        and _is_int(question) and question >= 0
+        and _is_int(round_number) and 0 <= round_number <= COUNTER_MAX
+        and _is_int(question) and 0 <= question <= COUNTER_MAX
         and isinstance(phase, str) and phase in PHASES
         and isinstance(signal, str) and signal in SIGNALS
         and started is not None and ended is not None and ended >= started
+        and started >= FOCUS_MIN_TIME and ended <= now + timedelta(days=1)
+        and (ended - started).total_seconds() <= FOCUS_MAX_SPAN_SECONDS
         and _is_int(duration_ms) and 0 <= duration_ms <= 86400000
-        and 1 <= len(event_id) <= 120
+        and 1 <= len(event_id) <= EVENT_ID_MAX
+        and not _has_control_chars(event_id)
     )
     if not valid:
         return JsonResponse({"error": "invalid_payload"}, status=400)
@@ -113,6 +136,8 @@ async def focus_events(request):
         return _rate_limited(exc)
     except Http404:
         return JsonResponse({"error": "forbidden"}, status=403)
+    except InvalidInput:
+        return JsonResponse({"error": "invalid_payload"}, status=400)
 
     return HttpResponse(status=204)
 
@@ -151,17 +176,11 @@ class PronunciationUploadMiddleware:
 
 
 def _form_int(raw, minimum):
-    match = _FORM_INT_RE.match(raw.lstrip())
-    if not match:
+    # fullmatch on ASCII digits: "1abc", " 1", "+1" and "٣" are not numbers.
+    if not _FORM_INT_RE.fullmatch(raw):
         return None
-    digits = match.group()
-    magnitude = digits.lstrip("+-").lstrip("0") or "0"
-    if len(magnitude) > 10:
-        return None
-    value = int(magnitude)
-    if digits.startswith("-"):
-        value = -value
-    return value if minimum <= value <= 2_147_483_647 else None
+    value = int(raw)
+    return value if minimum <= value <= INT32_MAX else None
 
 
 def _pronunciation_rpc_error(exc, fallback):
@@ -176,7 +195,7 @@ def _pronunciation_rpc_error(exc, fallback):
         return _pronunciation_error("forbidden", 403)
     if isinstance(exc, StateConflict):
         return _pronunciation_error("pronunciation_signing_not_configured", 503)
-    if getattr(diag, "sqlstate", None) == "22023":
+    if getattr(diag, "sqlstate", None) == "22023" or isinstance(exc, InvalidInput):
         return _pronunciation_error("invalid_payload", 400)
     return _pronunciation_error(fallback, 500)
 
@@ -203,8 +222,11 @@ async def pronunciation_attempt(request):
     ):
         return _pronunciation_error("invalid_payload", 400)
 
-    reason = form.get("unavailable_reason", "").strip()[:80]
-    if "\0" in reason:
+    reason = form.get("unavailable_reason", "").strip()[:FOCUS_UNAVAILABLE_REASON_MAX]
+    if _has_control_chars(reason):
+        return _pronunciation_error("invalid_payload", 400)
+    mock_hint = form.get("mock_hint")
+    if mock_hint is not None and (len(mock_hint) > MOCK_HINT_MAX or _has_control_chars(mock_hint)):
         return _pronunciation_error("invalid_payload", 400)
     audio = request.FILES.get("audio")
     if audio is not None and audio.size > pronunciation.MAX_AUDIO_BYTES:
@@ -242,7 +264,7 @@ async def pronunciation_attempt(request):
             if not isinstance(expected, str):
                 return _pronunciation_error(fallback, 500)
             outcome = await pronunciation.evaluate(
-                expected, audio.read(), audio.content_type or "audio/webm", form.get("mock_hint"),
+                expected, audio.read(), audio.content_type or "audio/webm", mock_hint,
             )
 
         issued_at = signature = None

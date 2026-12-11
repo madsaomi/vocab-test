@@ -61,6 +61,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "student_port.middleware.RevokedSessionMiddleware",
     "student_port.middleware.NoStoreForAuthenticatedMiddleware",
+    "student_port.middleware.InvalidInputMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 TEMPLATES = [{

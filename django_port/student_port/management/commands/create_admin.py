@@ -9,6 +9,7 @@ from django.core.validators import validate_email
 from django.db import connection, transaction
 
 from ...models import Account
+from ...validation import InputError, clean_text
 
 
 class Command(BaseCommand):
@@ -27,7 +28,14 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         email = options["email"].strip().lower()
-        name = options["name"].strip()
+        if not options["name"].strip():
+            raise CommandError("Name must not be empty.")
+        try:
+            name = clean_text(options["name"], max_len=120, label="Name")
+        except InputError as exc:
+            raise CommandError(f"Invalid name: {exc}") from None
+        if len(email) > 150:
+            raise CommandError("Invalid email address.")
         try:
             validate_email(email)
         except ValidationError:

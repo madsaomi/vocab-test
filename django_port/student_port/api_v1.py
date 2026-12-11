@@ -15,7 +15,11 @@ from django.http import Http404, JsonResponse
 from psycopg import Error as PsycopgError
 
 from .api import SESSION_KINDS, _rate_limited
-from .legacy import RateLimited, StateConflict, query, rpc
+from .legacy import InvalidInput, RateLimited, StateConflict, query, rpc
+from .validation import (
+    COUNTER_MAX, DATE_MAX, DATE_MIN, UNIT_MAX, InputError, clean_date, clean_text,
+    has_unsafe_chars, int_in_range, load_json,
+)
 
 
 UUID_PATTERN = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.ASCII | re.IGNORECASE)
@@ -136,16 +140,16 @@ def _reject_json_constant(value):
 
 
 def _request_json(request, *, allow_empty):
-    text = request.body.decode("utf-8-sig")
-    if allow_empty and not text.strip():
-        return {}
-    return json.loads(text, parse_constant=_reject_json_constant)
+    return load_json(request.body, allow_empty=allow_empty)
 
 
 def _integer_at_least(value, minimum):
-    if type(value) is int:
-        return value >= minimum
-    return type(value) is float and value.is_integer() and value >= minimum
+    # Upper bound: the SQL parameters are int4, and no real session comes near 100000.
+    return int_in_range(value, minimum, COUNTER_MAX)
+
+
+def _has_control_chars(text):
+    return has_unsafe_chars(text)
 
 
 def _session_options(body):
@@ -176,7 +180,11 @@ def _answer_options(body):
         return None
     event_id = event_id.strip()
     question = body.get("question")
-    if not 1 <= _utf16_length(event_id) <= 120 or not _integer_at_least(question, 1):
+    if (
+        not 1 <= _utf16_length(event_id) <= 120
+        or _has_control_chars(event_id)
+        or not _integer_at_least(question, 1)
+    ):
         return None
 
     step = body.get("step", MISSING)
@@ -190,7 +198,7 @@ def _answer_options(body):
 
     is_skip = skip is True or step in SKIP_STEPS
     answer = body.get("answer", "" if is_skip else None)
-    if not isinstance(answer, str) or _utf16_length(answer) > 250:
+    if not isinstance(answer, str) or _utf16_length(answer) > 250 or _has_control_chars(answer):
         return None
     return {
         **options,
@@ -213,7 +221,7 @@ async def _session_rpc(request, function, id, params, *, failure, conflict):
     except DATABASE_ERRORS as exc:
         diagnostics = _database_diagnostics(exc)
         code = getattr(diagnostics, "sqlstate", None)
-        if code == "22023":
+        if code == "22023" or isinstance(exc, InvalidInput):
             return _error("invalid_payload", 400)
         if code == "P0409":
             message = getattr(diagnostics, "message_primary", None)
@@ -259,9 +267,7 @@ async def finish(request, id):
 
 
 def _date(value):
-    if not DATE_PATTERN.fullmatch(value):
-        raise ValueError("Expected YYYY-MM-DD")
-    return date.fromisoformat(value)
+    return clean_date(value, min=DATE_MIN, max=DATE_MAX)
 
 
 @_endpoint("GET")
@@ -284,6 +290,12 @@ async def teacher_report(request, id):
         return _error("invalid_filters", 400)
     if from_day > to_day:
         return _error("invalid_filters", 400)
+    unit = filters.get("unit") or None
+    if unit is not None:
+        try:
+            unit = clean_text(unit, max_len=UNIT_MAX)
+        except InputError:
+            return _error("invalid_filters", 400)
 
     try:
         data = await rpc(
@@ -292,13 +304,13 @@ async def teacher_report(request, id):
             from_day=(from_day.isoformat(), "date"),
             to_day=(to_day.isoformat(), "date"),
             learner=(learner, "uuid"),
-            unit_name=filters.get("unit") or None,
+            unit_name=unit,
             assignment_status=status,
         )
     except Http404:
         return _error("not_found", 404)
     except DATABASE_ERRORS as exc:
-        if _sqlstate(exc) in ("22007", "22008", "22023"):
+        if isinstance(exc, InvalidInput) or _sqlstate(exc) in ("22007", "22008", "22023"):
             return _error("invalid_filters", 400)
         return _error("report_unavailable", 500)
     except (RateLimited, StateConflict):

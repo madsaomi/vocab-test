@@ -12,6 +12,8 @@ from urllib.parse import urlparse
 
 from openpyxl import load_workbook
 
+from .validation import has_unsafe_chars
+
 GENERIC_VOCABULARY_READ_ERROR = (
     "Не удалось прочитать XLSX. Проверьте формат, ограничения файла и отсутствие "
     "макросов или внешних подключений."
@@ -32,7 +34,9 @@ _MAX_ROWS = 1000
 _REQUIRED = ["Level", "Unit", "Day", "Word", "Translation", "Word ID", "Sense ID"]
 _LIMITS = {
     "Level": 60, "Unit": 120, "Word": 120, "Translation": 250, "Word ID": 120, "Sense ID": 120,
+    "Part of Speech": 40, "Definition": 500, "Example 1": 300, "Example 2": 300,
 }
+_MULTILINE = frozenset({"Definition", "Example 1", "Example 2"})
 _ACTIVE_ARCHIVE = re.compile(
     r"(^|/)(vba[^/]*|externalLinks|embeddings|activeX|macrosheets|connections\.xml)(/|$)",
     re.IGNORECASE,
@@ -183,6 +187,8 @@ def read_vocabulary(data: bytes) -> dict:
             value = _read_cell_value(cell, header)
             if len(value) > (_LIMITS.get(header, 1000)):
                 row_errors.append(f"{header}: значение слишком длинное.")
+            if has_unsafe_chars(value, allow_newlines=header in _MULTILINE):
+                row_errors.append(f"{header}: уберите управляющие и невидимые символы.")
             if header in _REQUIRED and not value:
                 row_errors.append(f"{header}: обязательное поле.")
             values[header] = value

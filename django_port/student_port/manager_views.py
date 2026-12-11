@@ -14,7 +14,10 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from .legacy import RateLimited, StateConflict, rpc
+from .legacy import InvalidInput, RateLimited, StateConflict, rpc
+from .validation import (
+    SEARCH_MAX, InputError, clean_date, clean_person_name, clean_phone, clean_text,
+)
 from .roles import role_required
 from .views import RATE_LIMITED_MESSAGE, _display_name
 
@@ -63,11 +66,11 @@ def _period(params):
         if not values or values == [""]:
             parsed.append(None)
             continue
-        if len(values) != 1 or not ISO_DATE.fullmatch(values[0]):
+        if len(values) != 1:
             return None, None, True
         try:
-            parsed.append(date.fromisoformat(values[0]))
-        except ValueError:
+            parsed.append(clean_date(values[0]))
+        except InputError:
             return None, None, True
     start, end = parsed
     return start, end, bool(start and end and start > end)
@@ -244,7 +247,10 @@ def _dashboard_context(report, query, mode, detail_id, selected_id):
 async def dashboard(request):
     user = await request.auser()
     start, end, invalid_period = _period(request.GET)
-    query = request.GET.get("q", "").strip()
+    try:
+        query = clean_text(request.GET.get("q", ""), max_len=SEARCH_MAX, min_len=0)
+    except InputError:
+        query = ""
     mode = request.GET.get("filter", "all")
     if mode not in {"all", "debt", "unlinked"}:
         mode = "all"
@@ -278,16 +284,18 @@ async def dashboard(request):
 async def _create_guardian_code(request):
     student_id = request.POST.get("student_id", "")
     existing = request.POST.get("existing_guardian", "").strip()
-    name = request.POST.get("guardian_name", "").strip()
+    name = request.POST.get("guardian_name", "")
     phone = request.POST.get("guardian_phone", "").strip() or None
     if not FORM_UUID.fullmatch(student_id):
         return {"error": "Выберите ученика."}
     if existing and not FORM_UUID.fullmatch(existing):
         return {"error": "Выберите корректного родителя."}
-    if not existing and not 1 <= len(name) <= 120:
-        return {"error": "Укажите имя родителя (до 120 символов)."}
-    if not existing and phone and len(phone) > 40:
-        return {"error": "Укажите телефон родителя длиной до 40 символов."}
+    if not existing:
+        try:
+            name = clean_person_name(name, label="Имя родителя")
+            phone = clean_phone(phone, label="Телефон родителя") if phone else None
+        except InputError as exc:
+            return {"error": str(exc)}
 
     try:
         result = await rpc(
@@ -307,6 +315,8 @@ async def _create_guardian_code(request):
         return {"error": "Нет прав для привязки этого ученика."}
     except DatabaseError as exc:
         error = _pg_error(exc)
+        if isinstance(exc, InvalidInput):
+            return {"error": "Проверьте данные родителя и ученика."}
         if getattr(error, "sqlstate", None) != "22023":
             raise
         if getattr(error.diag, "message_primary", None) == "guardian_already_linked":
