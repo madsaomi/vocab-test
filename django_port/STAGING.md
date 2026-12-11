@@ -7,6 +7,12 @@
 Займёт примерно час. Что получится в итоге: сайт на `https://staging.<ваш-домен>` с отдельной базой,
 ежедневной сводкой в режиме «без отправки» и ночным зашифрованным бэкапом.
 
+> **Обновление 11.12.2026.** Staging уже создан: проект `stanford-vocabulary`, окружение `staging`,
+> PostgreSQL 17 и `web` в EU West (Амстердам), ветка `main`, адрес Railway `*.up.railway.app`.
+> Railway больше не принимает файлы `railway.*.json` (Config as Code устарел), поэтому их значения
+> (Dockerfile, команда запуска, `/healthz`, cron) задаются прямо в настройках сервиса: Settings →
+> Build / Deploy. Файлы в `deploy/` остаются справочником этих значений.
+
 ---
 
 ## 0. Что подготовить заранее
@@ -38,10 +44,10 @@ $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create
 
 ## 1. Откуда Railway возьмёт код
 
-Ветка `django-phase1` пока есть только на вашем компьютере. Варианты:
+Ветка `main` пока есть только на вашем компьютере. Варианты:
 
-- **A. GitHub (удобнее).** Запушить ветку `django-phase1` в репозиторий, подключить его в Railway и
-  указать ветку `django-phase1`. Railway будет пересобирать сайт после каждого пуша. Пуш делаю только
+- **A. GitHub (удобнее).** Запушить ветку `main` в репозиторий, подключить его в Railway и
+  указать ветку `main`. Railway будет пересобирать сайт после каждого пуша. Пуш делаю только
   по вашей команде.
 - **B. Railway CLI без GitHub.** Установить CLI (`npm i -g @railway/cli`), выполнить `railway login`, затем
   из корня ворктри `railway up --service web` (и так же для digest и backup). Код загружается
@@ -67,9 +73,10 @@ $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create
 1. **+ Create → GitHub Repo** (вариант A) или **Empty Service** (вариант B). Имя — `web`.
 2. Settings:
    - **Root Directory:** пусто (корень репозитория).
-   - **Config-as-code / Railway Config File:** `/django_port/deploy/railway.web.json`.
+   - **Build → Dockerfile Path:** `Dockerfile.railway`; **Deploy → Start Command:** `sh /app/deploy/start-web.sh`;
+     **Healthcheck Path:** `/healthz` (значения из `deploy/railway.web.json`).
      Из этого файла Railway возьмёт Dockerfile, команду запуска и проверку `/healthz`.
-   - **Branch:** `django-phase1` (вариант A).
+   - **Branch:** `main` (вариант A).
    - **Replicas:** 1. Больше не ставить: миграции выполняются при каждом старте.
 3. Variables. Вкладка Variables → **Raw Editor**, вставьте текст ниже и подставьте свои значения
    вместо `<…>`:
