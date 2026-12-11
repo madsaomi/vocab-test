@@ -1,11 +1,5 @@
-node_modules/
-.next/
-next-env.d.ts
-*.tsbuildinfo
 .env*
 !.env.example
-supabase/.temp/
-supabase/.branches/
 
 # Output of collectstatic (regenerated in the image build)
 django_port/staticfiles/
