@@ -2,8 +2,34 @@ from asgiref.sync import sync_to_async
 from django.contrib.auth.backends import ModelBackend
 from django.db import connection
 
+from .models import Account
+
+
+def student_login_account(login):
+    account = Account.objects.filter(student_login=login).first()
+    return account if account and account.roles() == {"student"} else None
+
 
 class AccountBackend(ModelBackend):
+    def authenticate(self, request, username=None, password=None, **kwargs):
+        login = username if username is not None else kwargs.get(Account.USERNAME_FIELD)
+        if not isinstance(login, str) or password is None:
+            return None
+        login = login.strip().lower()
+        if "@" in login:
+            if login.endswith("@students.invalid"):
+                Account().set_password(password)
+                return None
+            return super().authenticate(request, username=login, password=password)
+
+        account = student_login_account(login)
+        if account is None:
+            Account().set_password(password)
+            return None
+        if account.check_password(password) and self.user_can_authenticate(account):
+            return account
+        return None
+
     def user_can_authenticate(self, user):
         if not super().user_can_authenticate(user):
             return False

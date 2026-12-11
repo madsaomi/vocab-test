@@ -76,8 +76,12 @@ def read_pcm(body: bytes) -> bytes:
 def decode(model: Model, pcm: bytes) -> dict:
     recognizer = KaldiRecognizer(model, SAMPLE_RATE)
     recognizer.SetWords(True)
-    recognizer.AcceptWaveform(pcm)
-    return json.loads(recognizer.FinalResult())
+    words = []
+    for offset in range(0, len(pcm), 8000):
+        if recognizer.AcceptWaveform(pcm[offset:offset + 8000]):
+            words.extend(json.loads(recognizer.Result()).get("result", []))
+    words.extend(json.loads(recognizer.FinalResult()).get("result", []))
+    return words
 
 
 @app.get("/healthz")
@@ -113,7 +117,7 @@ async def recognize(
     result = await anyio.to_thread.run_sync(decode, model, pcm, limiter=DECODE_LIMIT)
     words = [
         {"word": item["word"], "conf": round(float(item.get("conf", 0.0)), 4)}
-        for item in result.get("result", [])
+        for item in result
         if isinstance(item, dict) and isinstance(item.get("word"), str)
     ]
     return {

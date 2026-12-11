@@ -8,6 +8,7 @@ class Account(AbstractUser):
 
     id = models.UUIDField(primary_key=True, editable=False)
     display_name = models.CharField(max_length=160)
+    student_login = models.CharField(max_length=24, unique=True, null=True, blank=True)
 
     def roles(self):
         if not hasattr(self, "_roles_cache"):

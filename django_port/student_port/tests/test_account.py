@@ -19,7 +19,8 @@ class AccountTests(TestCase):
     def setUpTestData(cls):
         cls.password = uuid4().hex
         cls.student = Account(id=uuid4(), username="acct-student@example.test",
-                              email="acct-student@example.test", display_name="Ученик")
+                              email="acct-student@example.test", display_name="Ученик",
+                              student_login="student-042")
         cls.student.set_password(cls.password)
         cls.student.save(force_insert=True)
         with connection.cursor() as cursor:
@@ -41,6 +42,20 @@ class AccountTests(TestCase):
             return {row[0] for row in cursor.fetchall()}
 
     # Password -------------------------------------------------------------
+
+    def test_student_can_sign_in_with_short_login_and_existing_email(self):
+        response = self.client.post(reverse("login"), {
+            "username": "STUDENT-042", "password": self.password,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.session["_auth_user_id"], str(self.student.pk))
+        self.assertTrue(self.client_class().login(username=self.student.username, password=self.password))
+
+    def test_staff_cannot_use_a_student_login(self):
+        with connection.cursor() as cursor:
+            cursor.execute("insert into public.user_roles (user_id, role) values (%s, 'teacher')", [self.student.pk])
+        self.assertFalse(self.client.login(username=self.student.student_login, password=self.password))
+        self.assertTrue(self.client.login(username=self.student.username, password=self.password))
 
     def test_password_change_keeps_current_session_and_signs_out_others(self):
         other_device = self.client_class()
