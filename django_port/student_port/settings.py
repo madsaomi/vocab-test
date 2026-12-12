@@ -93,7 +93,7 @@ def database_settings(database_url):
         if url.scheme not in {"postgres", "postgresql"} or url.fragment:
             raise ValueError
         name = unquote(url.path.removeprefix("/"))
-        if not name:
+        if not name or "/" in url.path[1:]:
             raise ValueError
         return {
             "ENGINE": engine,
@@ -152,6 +152,7 @@ LOGOUT_REDIRECT_URL = "login"
 LANGUAGE_CODE = "ru"
 TIME_ZONE = "Asia/Tashkent"
 USE_TZ = True
+RAILWAY_EDGE = bool(os.environ.get("RAILWAY_SERVICE_ID")) and not DEBUG
 SESSION_COOKIE_AGE = 14 * 24 * 60 * 60
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG

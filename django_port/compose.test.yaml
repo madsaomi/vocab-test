@@ -1,0 +1,18 @@
+# Run with compose.yaml. Keep this checkout's tests separate from the pilot stack.
+name: vocab-test-checks
+services:
+  db:
+    ports: !reset []
+    volumes: !override
+      - type: tmpfs
+        target: /var/lib/postgresql/data
+  web:
+    ports: !reset []
+    environment:
+      TELEGRAM_NOTIFICATIONS_ENABLED: "false"
+      TELEGRAM_BOT_TOKEN: ""
+    volumes:
+      - ../Dockerfile.railway:/Dockerfile.railway:ro
+      - ../.gitattributes:/.gitattributes:ro
+      - ../.gitignore:/.gitignore:ro
+    command: ["sh", "-ec", "python manage.py run_legacy_sql_tests && python manage.py test --noinput"]

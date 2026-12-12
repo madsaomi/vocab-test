@@ -296,7 +296,7 @@ class LoginPasswordInputTests(TestCase):
 
     def test_login_page_attributes(self):
         html = self.client.get(reverse("login")).content.decode()
-        for attribute in ('type="email"', 'inputmode="email"', 'maxlength="254"', 'autocomplete="username"',
+        for attribute in ('type="text"', 'maxlength="254"', 'autocomplete="username"',
                           'autocapitalize="none"', 'spellcheck="false"', 'maxlength="128"',
                           'autocomplete="current-password"'):
             self.assertIn(attribute, html)

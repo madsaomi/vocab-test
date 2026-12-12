@@ -37,6 +37,17 @@ docker compose run --rm web python manage.py load_seed --demo     # тестов
 
 ## Проверка
 
+Полный прогон SQL и Django из папки `django_port` в отдельном проекте Compose.
+Тестовая база хранится в памяти до остановки контейнера. Telegram отключён.
+Используйте этот вариант, если открыты несколько копий репозитория.
+
+```sh
+docker compose -f compose.yaml -f compose.test.yaml run --rm web
+docker compose -f compose.yaml -f compose.test.yaml down
+```
+
+Отдельные команды для локального окружения
+
 ```sh
 docker compose run --rm web python manage.py run_legacy_sql_tests    # все tests/*.sql на отдельной базе
 docker compose run --rm web python manage.py test student_port       # Django-тесты на PostgreSQL

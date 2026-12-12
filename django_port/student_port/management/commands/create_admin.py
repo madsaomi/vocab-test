@@ -34,7 +34,7 @@ class Command(BaseCommand):
             name = clean_text(options["name"], max_len=120, label="Name")
         except InputError as exc:
             raise CommandError(f"Invalid name: {exc}") from None
-        if len(email) > 150:
+        if len(email) > 150 or email.endswith("@students.invalid"):
             raise CommandError("Invalid email address.")
         try:
             validate_email(email)

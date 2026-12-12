@@ -1,4 +1,7 @@
 from datetime import timedelta
+from ipaddress import ip_address
+
+from django.conf import settings
 
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LoginView
@@ -12,6 +15,15 @@ LOGIN_WINDOW = timedelta(minutes=15)
 LOGIN_BLOCKED_MESSAGE = (
     "Слишком много попыток входа. Подождите 15 минут и попробуйте снова."
 )
+
+
+def login_ip(meta):
+    if settings.RAILWAY_EDGE:
+        try:
+            return str(ip_address(meta.get("HTTP_X_REAL_IP", "")))
+        except ValueError:
+            pass
+    return meta.get("REMOTE_ADDR", "")
 
 
 class BoundedAuthenticationForm(AuthenticationForm):
@@ -28,7 +40,7 @@ class RateLimitedLoginView(LoginView):
         form = self.get_form()
         username_field = form.fields["username"]
         username = username_field.to_python(request.POST.get("username", "").strip())
-        keys = [(f"ip:{request.META.get('REMOTE_ADDR', '')}", 20)]
+        keys = [(f"ip:{login_ip(request.META)}", 20)]
         if username and len(username) <= username_field.max_length and "\x00" not in username:
             login = username.lower()
             alias = student_login_account(login) if "@" not in login else None

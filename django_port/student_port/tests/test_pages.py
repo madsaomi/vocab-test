@@ -2,6 +2,8 @@ from html.parser import HTMLParser
 from unittest.mock import patch
 from uuid import uuid4
 
+from student_port.tests.assignment_fixtures import issue_day_one
+
 from django.contrib.auth import SESSION_KEY
 from django.db import connection
 from django.test import TestCase
@@ -154,7 +156,7 @@ class StudentPagesTests(TestCase):
                     [sense_id, import_id, word, translation, word_key],
                 )
 
-            cursor.execute("select private.issue_assignments(null, %s::date)", [today])
+            issue_day_one(cursor, today)
             cursor.execute(
                 """
                 select student_id, id

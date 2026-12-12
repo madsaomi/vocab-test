@@ -8,6 +8,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from uuid import uuid4
 
+from student_port.tests.assignment_fixtures import issue_day_one
+
 from django.conf import settings
 from django.db import connection
 from django.test import TestCase
@@ -225,7 +227,7 @@ class SkepticBase(TestCase):
                        select id, %s from public.word_senses where word_key = %s""",
                     [en[:-1] + "x", f"staff-{en}"],
                 )
-            c.execute("select private.issue_assignments(null, %s::date)", [cls.today])
+            issue_day_one(c, cls.today)
 
             # debt: assignment three days old with a deadline in the past
             for s in (cls.s_debt, cls.s_debt_rev):

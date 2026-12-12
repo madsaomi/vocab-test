@@ -1,6 +1,8 @@
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
+from student_port.tests.assignment_fixtures import issue_day_one
+
 from django.db import connection
 from django.test import TestCase
 from django.urls import reverse
@@ -109,7 +111,7 @@ class StaffPagesTests(TestCase):
                 [cls.manager.pk, cls.student.pk],
             )
             cls._insert_vocabulary(cursor, owner)
-            cursor.execute("select private.issue_assignments(null, %s::date)", [today])
+            issue_day_one(cursor, today)
             cursor.execute(
                 """
                 select student_id

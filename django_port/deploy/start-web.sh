@@ -66,11 +66,10 @@ cd /app
 )
 
 unset OWNER_DATABASE_URL APP_DB_PASSWORD
-# The web service is reachable only through the Railway edge, so X-Forwarded-* is trusted from any
-# peer (the peer is always the proxy); without this every client shares the proxy's address.
+# Railway supplies X-Real-IP. Do not let Uvicorn replace the peer with an arbitrary XFF entry.
 exec uvicorn student_port.asgi:application \
     --host 0.0.0.0 \
     --port "$PORT" \
-    --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-*}" \
+    --no-proxy-headers \
     --workers "${WEB_CONCURRENCY:-2}" \
     --no-access-log

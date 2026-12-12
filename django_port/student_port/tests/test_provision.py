@@ -217,6 +217,12 @@ class CreateAdminTests(TestCase):
         self.assertFalse(Client().login(username=self.email, password=first))
         self.assertTrue(Client().login(username=self.email, password=second))
 
+    def test_reserved_student_address_cannot_become_admin(self):
+        self.email = "student-042@students.invalid"
+        with self.assertRaises(CommandError):
+            self.run_command(secrets.token_urlsafe(24))
+        self.assertEqual(self.counts(), (0, 0, 0, 0))
+
     def test_weak_password_and_bad_email_are_rejected(self):
         with self.assertRaises(CommandError):
             self.run_command("12345678")

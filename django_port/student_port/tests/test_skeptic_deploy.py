@@ -141,7 +141,6 @@ class DatabaseUrlEdgeCaseTests(SimpleTestCase):
                 self.assertNotIn(secret, str(ctx.exception))
                 self.assertNotIn("postgresql://", str(ctx.exception))
 
-    @unittest.expectedFailure
     def test_unencoded_slash_in_password_is_not_silently_misparsed(self):
         # LOW: a password that starts with digits and contains an unencoded "/" such as
         # "postgresql://u:5432/ss@host/db" yields HOST="u" PORT=5432 NAME="ss@host/db" with no
@@ -674,17 +673,26 @@ class ProxyAddressTests(StaffFixture):
         )
         self.assertEqual(response.status_code, 429)
 
-    def test_start_command_makes_uvicorn_trust_the_railway_proxy_for_client_ip(self):
-        # HIGH: nothing passes --forwarded-allow-ips / FORWARDED_ALLOW_IPS, so on Railway every
-        # request has REMOTE_ADDR == the proxy and login_view's "ip:" bucket (20 failures / 15 min)
-        # is shared by all users: 20 wrong passwords from anyone block every login for 15 minutes.
+    def test_railway_ip_ignores_forwarded_chain_and_invalid_addresses(self):
+        from student_port.login_view import login_ip
+
+        meta = {"REMOTE_ADDR": "100.64.0.9", "HTTP_X_REAL_IP": "203.0.113.8",
+                "HTTP_X_FORWARDED_FOR": "198.51.100.5"}
+        with self.settings(RAILWAY_EDGE=False):
+            self.assertEqual(login_ip(meta), "100.64.0.9")
+        with self.settings(RAILWAY_EDGE=True):
+            self.assertEqual(login_ip(meta), "203.0.113.8")
+            meta["HTTP_X_REAL_IP"] = "invalid, 192.0.2.1"
+            self.assertEqual(login_ip(meta), "100.64.0.9")
+
+    def test_start_command_disables_forwarded_chain(self):
         sources = "\n".join([
             (DEPLOY_DIR / "start-web.sh").read_text(encoding="utf-8"),
             (REPO_ROOT / "Dockerfile.railway").read_text(encoding="utf-8")
             if (REPO_ROOT / "Dockerfile.railway").is_file() else "",  # not mounted in compose
             (DEPLOY_DIR / "railway.web.json").read_text(encoding="utf-8"),
         ])
-        self.assertRegex(sources, r"--forwarded-allow-ips|FORWARDED_ALLOW_IPS")
+        self.assertIn("--no-proxy-headers", sources)
 
 
 # --------------------------------------------------------------------------------------
