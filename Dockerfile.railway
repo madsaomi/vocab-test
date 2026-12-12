@@ -11,13 +11,20 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY django_port/requirements.txt ./
+COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY django_port/ /app/
-COPY supabase/migrations/ /legacy/migrations/
-COPY tests/ /legacy/tests/
-COPY openapi/ /legacy/openapi/
+COPY manage.py ./
+COPY apps/ apps/
+COPY config/ config/
+COPY static/ static/
+COPY templates/ templates/
+COPY deploy/ deploy/
+COPY database/compat/ database/compat/
+COPY database/sql/ database/sql/
+COPY database/migrations/ /legacy/migrations/
+COPY tests/sql/ /legacy/tests/
+COPY docs/api/ /legacy/openapi/
 
 RUN DJANGO_DEBUG=0 \
     DJANGO_SECRET_KEY="$(python -c 'import secrets;print(secrets.token_urlsafe(64))')" \

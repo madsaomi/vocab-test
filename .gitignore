@@ -2,4 +2,11 @@
 !.env.example
 
 # Output of collectstatic (regenerated in the image build)
-django_port/staticfiles/
+staticfiles/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.dump
+*.bak

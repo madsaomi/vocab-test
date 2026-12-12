@@ -1,0 +1,55 @@
+# Standalone pilot: its own PostgreSQL, no Next.js or Supabase services.
+# The web image is prebuilt so a start needs no network; `docker compose build` refreshes it.
+name: vocab-django-pilot
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: vocab_django
+      POSTGRES_USER: vocab
+      POSTGRES_PASSWORD: local-django-db
+    volumes:
+      - student_copy:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:54333:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vocab -d vocab_django"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  web:
+    image: vocab-django-pilot-web:latest
+    build:
+      context: .
+      network: host
+    volumes:
+      - .:/app
+      - ./database/migrations:/legacy/migrations:ro
+      - ./tests/sql:/legacy/tests:ro
+      - ./database/seeds/seed.sql:/legacy/seed.sql:ro
+      - ./docs/api:/legacy/openapi:ro
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py sync_app_secrets && uvicorn config.asgi:application --host 0.0.0.0 --port 8000"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DJANGO_DEBUG: "1"
+      DJANGO_SECRET_KEY: insecure-local-student-port-only
+      PGHOST: db
+      PGDATABASE: vocab_django
+      PGUSER: vocab
+      PGPASSWORD: local-django-db
+      # Legacy schema and SQL tests, applied/run by migration 0002 and run_legacy_sql_tests.
+      LEGACY_MIGRATIONS_DIR: /legacy/migrations
+      LEGACY_SQL_TESTS_DIR: /legacy/tests
+      # Pronunciation: mock provider works only with DJANGO_DEBUG=1 (local dev). For Vosk set
+      # PRONUNCIATION_PROVIDER=vosk, VOSK_SERVICE_URL and VOSK_SERVICE_TOKEN (32+ chars).
+      PRONUNCIATION_PROVIDER: mock
+      PRONUNCIATION_SIGNING_SECRET: insecure-local-pronunciation-signing-only
+      # Telegram (stage 6): nothing is sent unless TELEGRAM_NOTIFICATIONS_ENABLED is exactly "true".
+      # Set TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET and CRON_SECRET for a real bot.
+      TELEGRAM_NOTIFICATIONS_ENABLED: "false"
+    ports:
+      - "127.0.0.1:8010:8000"
+volumes:
+  student_copy:
