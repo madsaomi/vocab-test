@@ -2,7 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.urls import include, path
 
-from . import account_views, admin_views, manager_views, roles, teacher_views, views
+from . import account_views, admin_students, admin_views, manager_views, roles, teacher_views, views
 from .csp import HEALTHCHECK_ROUTE, healthcheck
 from .login_view import RateLimitedLoginView
 
@@ -28,6 +28,7 @@ urlpatterns = [
     path("manager/parents/", manager_views.parents, name="manager_parents"),
     path("manager/guardian-link/", manager_views.guardian_link, name="manager_guardian_link"),
     path("admin/", admin_views.overview, name="admin_overview"),
+    path("admin/students/", admin_students.students, name="admin_students"),
     path("admin/groups/", admin_views.groups, name="admin_groups"),
     path("admin/groups/<uuid:group_id>/calendar/", admin_views.calendar, name="admin_group_calendar"),
     path("admin/vocabulary/", admin_views.vocabulary, name="admin_vocabulary"),

@@ -707,6 +707,7 @@ ALLOWED_TABLE_PRIVILEGES = {
 ALLOWED_COLUMN_SELECT_ONLY = {"public.profiles": {"id", "active"}, "public.user_roles": {"user_id", "role"}}
 ALLOWED_FUNCTIONS = {
     "auth.jwt", "auth.role", "auth.uid", "private.login_blocked", "private.register_login_failure",
+    "private.manage_student",
     "private.reset_enrollment_date",
 }
 

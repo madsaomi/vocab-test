@@ -1,0 +1,85 @@
+from io import BytesIO
+from secrets import token_hex
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
+from django.test import Client, TestCase
+from django.urls import reverse
+from openpyxl import Workbook, load_workbook
+
+from student_port.models import Account
+from . import test_admin
+from .test_provision import provision
+
+
+class StudentManagement(TestCase):
+    def setUp(self):
+        class Fixture(test_admin.AdminPagesTests):
+            password = token_hex(16)
+        fixture = Fixture
+        with connection.cursor() as cursor:
+            self.admin = fixture._create_account(cursor, "owner", "Admin", "admin")
+            self.teacher = fixture._create_account(cursor, "staff", "Staff", "teacher")
+        self.client.force_login(self.admin)
+        self.url = reverse("admin_students")
+
+    def post(self, data):
+        data["submission"] = self.client.get(self.url).context["submission"]
+        return self.client.post(self.url, data)
+
+    def test_lifecycle_as_app(self):
+        provision(token_hex(20))
+        with connection.cursor() as cursor:
+            cursor.execute("set local session authorization vocab_app")
+        try:
+            form = {"action": "create", "name": "Алия", "login": "Aliya-1"}
+            response = self.post(form)
+            self.assertEqual(self.client.post(self.url, form).status_code, 302)
+            self.assertContains(response, "Данные для входа")
+            self.assertIn("no-store", response["Cache-Control"])
+            name, login, password = response.context["credentials"][0]
+            self.assertEqual(login, "aliya-1")
+            self.assertNotContains(self.client.get(self.url), password)
+            student = Account.objects.get(student_login=login)
+            other = Client()
+            self.assertTrue(other.login(username=login, password=password))
+            self.assertEqual(other.get(self.url).status_code, 404)
+            data = {"id": str(student.pk)}
+            reset = self.post(dict(data, action="reset"))
+            new = reset.context["credentials"][0][2]
+            self.assertFalse(other.login(username=login, password=password))
+            self.assertTrue(other.login(username=login, password=new))
+            self.post(dict(data, action="disable"))
+            self.assertFalse(other.login(username=login, password=new))
+            self.post(dict(data, action="enable"))
+            self.assertTrue(other.login(username=login, password=new))
+        finally:
+            with connection.cursor() as cursor:
+                cursor.execute("reset session authorization")
+
+    def test_staff_and_csrf(self):
+        self.assertEqual(self.post({"action": "reset", "id": self.teacher.pk}).status_code, 404)
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.admin)
+        self.assertEqual(client.post(self.url, {"action": "create"}).status_code, 403)
+        self.client.force_login(self.teacher)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertEqual(self.client.post(self.url, {"action": "create"}).status_code, 404)
+
+    def upload(self, rows):
+        book = Workbook()
+        for row in [("Имя", "Логин"), *rows]:
+            book.active.append(row)
+        data = BytesIO()
+        book.save(data)
+        return self.post({"action": "import",
+            "file": SimpleUploadedFile("students.xlsx", data.getvalue())})
+
+    def test_import_atomic(self):
+        template = self.client.get(self.url, {"template": "xlsx"})
+        self.assertEqual(list(load_workbook(BytesIO(template.content)).active.values), [("Имя", "Логин")])
+        response = self.upload([("Иван", "ivan"), ("Анна", None)])
+        self.assertEqual(len(response.context["credentials"]), 2)
+        self.assertContains(self.upload([("Маша", "masha"), ("Иван", "ivan")]), "Логин уже занят")
+        self.assertFalse(Account.objects.filter(student_login="masha").exists())
+        self.assertContains(self.client.get(self.url, {"q": "ivan"}), "Иван")

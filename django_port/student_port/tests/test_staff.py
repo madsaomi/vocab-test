@@ -292,7 +292,7 @@ class StaffPagesTests(TestCase):
         expected = {
             self.teacher: ["Обзор", "Группы", "Ученики", "Устные проверки"],
             self.manager: ["Обзор", "Должники", "Родители"],
-            owner: ["Обзор", "Группы", "Словарь", "Повторение"],
+            owner: ["Обзор", "Ученики", "Группы", "Словарь", "Повторение"],
             self.student: None,
         }
         for account, labels in expected.items():
