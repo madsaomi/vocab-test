@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% load staff_ui %}
+{% block body_class %}staff-space{% endblock %}
 {% block title %}{% if report %}{{ report.student.name }} — {% endif %}Карточка ученика — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<a href="{% url 'teacher_overview' %}">Учитель</a><span class="crumb-sep">/</span><a href="{% url 'teacher_groups' %}">Группы</a><span class="crumb-sep">/</span><a href="{{ group_url }}">{% if report %}{{ report.group.name }}{% else %}Группа{% endif %}</a><span class="crumb-sep">/</span><span>{% if report %}{{ report.student.name }}{% else %}Ученик{% endif %}</span>{% endblock %}
 {% block page_title %}{% if report %}{{ report.student.name }}{% else %}Карточка ученика{% endif %}{% endblock %}
 {% block topbar_actions %}{% if report %}<a href="{{ oral_url }}" class="btn btn-primary btn-sm">Устные проверки</a>{% endif %}{% endblock %}
 
 {% block content %}
-<div class="page">
+<div class="page desk workbench">
   <a href="{{ group_url }}" class="back-link">← {% if report %}{{ report.group.name }}{% else %}Группа{% endif %}</a>
   <p class="meta tabular-nums">Отчёт за {{ period_label }} по Ташкенту{% if filters.unit %} · юнит {{ filters.unit }}{% endif %}{% if status_filter_label %} · статус «{{ status_filter_label }}»{% endif %}</p>
 
@@ -23,6 +24,13 @@
   {% endif %}
 
   {% if report %}
+  <nav class="report-jumps" aria-label="Разделы отчёта">
+    <a href="#assignments">Задания</a>
+    <a href="#pronunciation">Произношение</a>
+    <a href="#problems-title">Сложные слова</a>
+    <a href="#reviews-title">Повторения</a>
+    <a href="#attempts">Попытки</a>
+  </nav>
   {% if kpis %}{% include "staff/_kpis.html" %}{% endif %}
 
   {% if focus_summary and focus_summary.suggest_oral_check %}

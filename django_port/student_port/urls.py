@@ -32,6 +32,8 @@ urlpatterns = [
     path("admin/groups/", admin_views.groups, name="admin_groups"),
     path("admin/groups/<uuid:group_id>/calendar/", admin_views.calendar, name="admin_group_calendar"),
     path("admin/vocabulary/", admin_views.vocabulary, name="admin_vocabulary"),
+    path("admin/vocabulary/template/", admin_views.vocabulary_template, name="admin_vocabulary_template"),
+    path("admin/vocabulary/export/", admin_views.vocabulary_export, name="admin_vocabulary_export"),
     path("admin/review/", admin_views.review, name="admin_review"),
     path("", roles.root, name="today"),
     path("assignments/<uuid:assignment_id>/", views.assignment_redirect, name="assignment"),
@@ -44,3 +46,8 @@ urlpatterns = [
 
 # Local development fallback. WhiteNoise serves collected files on Railway.
 urlpatterns += staticfiles_urlpatterns()
+
+handler400 = "student_port.errors.bad_request"
+handler403 = "student_port.errors.forbidden"
+handler404 = "student_port.errors.not_found"
+handler500 = "student_port.errors.server_error"

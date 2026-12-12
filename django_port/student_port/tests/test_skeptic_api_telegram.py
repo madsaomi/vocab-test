@@ -716,7 +716,7 @@ class DigestSkepticTests(DigestBase):
                 senses.append(cursor.fetchone()[0])
                 cursor.execute(
                     "insert into public.word_versions (sense_id, version, import_id, content) "
-                    "values (%s, 1, %s, '{\"word\": \"w\"}'::jsonb) returning id",
+                    "values (%s, 1, %s, '{\"word\": \"w\", \"translation\": \"слово\"}'::jsonb) returning id",
                     [senses[-1], import_id],
                 )
                 versions.append(cursor.fetchone()[0])

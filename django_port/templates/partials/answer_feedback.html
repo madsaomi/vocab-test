@@ -1,6 +1,6 @@
 <section class="sheet">
   <div class="prompt-block">
-    <p class="prompt-hint">Напишите по-английски</p>
+    <p class="prompt-hint">Перевод слова</p>
     <h1 class="prompt-word">{{ state.prompt }}</h1>
     {% if state.context %}
     <p class="prompt-context">{{ state.context }}</p>
@@ -13,12 +13,12 @@
   {% if show_verdict and state.verdict %}
   <div class="verdict verdict-{{ state.verdict }}" role="status">
     <h2 class="verdict-title">
-      {% if state.verdict == "correct" %}Отлично!{% elif state.verdict == "spelling" %}Почти! Опечатка{% else %}Неверно{% endif %}
+      {% if state.verdict == "correct" %}Верно{% elif state.verdict == "spelling" %}Есть опечатка{% else %}Неверно{% endif %}
     </h2>
     <dl class="verdict-details">
       {% if state.verdict == "correct" %}
       <div class="verdict-pair">
-        <dt>Верно</dt>
+        <dt>Ваш ответ</dt>
         <dd lang="en" class="verdict-word">{{ state.expected }}</dd>
       </div>
       {% elif state.verdict == "spelling" %}
@@ -32,7 +32,7 @@
       </div>
       {% else %}
       <div class="verdict-pair">
-        <dt>Правильный ответ:</dt>
+        <dt>Правильный ответ</dt>
         <dd lang="en" class="verdict-word">{{ state.expected }}</dd>
       </div>
       <div class="verdict-pair">

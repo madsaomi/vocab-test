@@ -4,6 +4,7 @@ Mirrors src/app/admin/** (Next.js) using the existing public.* SQL functions,
 plus :func:`legacy.query` for the direct table reads that PostgREST used to serve.
 """
 import hashlib
+import json
 import re
 from datetime import date, datetime
 from urllib.parse import urlencode
@@ -12,12 +13,13 @@ from zoneinfo import ZoneInfo
 
 from asgiref.sync import sync_to_async
 from django.db import DatabaseError
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 from psycopg import Error as PsycopgError
 
+from .dictionary_exchange import export_dictionary, prepare_import
 from .legacy import InvalidInput, RateLimited, query, rpc
 from .validation import (
     GROUP_TITLE_MAX, LEVEL_MAX, REASON_MAX, InputError, clean_date, clean_text,
@@ -25,7 +27,7 @@ from .validation import (
 from .roles import role_required
 from .staff_ui import kpi, paginate, pct, plural, sort_rows
 from .views import RATE_LIMITED_MESSAGE, RATE_LIMITED_NOTICE, _bounded_int, _display_name
-from .vocabulary_xlsx import VocabularyValidationError, read_vocabulary, vocabulary_error_message
+from .vocabulary_xlsx import TEMPLATE, VocabularyValidationError, read_vocabulary, vocabulary_error_message
 
 TASHKENT = ZoneInfo("Asia/Tashkent")
 UUID_RE = re.compile(r"^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$", re.IGNORECASE)
@@ -412,12 +414,15 @@ async def overview(request):
     pauses = sum(g["pauses_count"] for g in items)
     attention = []
     for group in items:
+        missing = []
         if not group["teacher_label"]:
-            attention.append({"group": group, "text": "нет преподавателя"})
+            missing.append("преподавателя")
         if not group["manager_label"]:
-            attention.append({"group": group, "text": "нет менеджера"})
+            missing.append("менеджера")
         if not group["students_count"]:
-            attention.append({"group": group, "text": "нет учеников"})
+            missing.append("учеников")
+        if missing:
+            attention.append({"group": group, "text": "Нет " + ", ".join(missing)})
     last_import = data["imports"]["last_at"]
     context.update({
         "kpis": [
@@ -808,6 +813,32 @@ async def _calendar_post(request, user, group_id):
 
 
 @role_required("admin")
+@require_http_methods(["GET"])
+async def vocabulary_export(request):
+    try:
+        snapshot = await rpc(request, "dictionary_snapshot")
+    except RateLimited:
+        return HttpResponse(RATE_LIMITED_MESSAGE, status=429)
+    data, ext = await sync_to_async(export_dictionary, thread_sensitive=False)(snapshot)
+    return HttpResponse(
+        data, content_type="application/zip" if ext == "zip" else
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="Stanford_Export_v2.0.{ext}"',
+                 "Cache-Control": "private, no-store"},
+    )
+
+
+@role_required("admin")
+@require_http_methods(["GET"])
+async def vocabulary_template(request):
+    return HttpResponse(
+        await sync_to_async(TEMPLATE.read_bytes, thread_sensitive=False)(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{TEMPLATE.name}"'},
+    )
+
+
+@role_required("admin")
 @require_http_methods(["GET", "POST"])
 async def vocabulary(request):
     user = await request.auser()
@@ -867,20 +898,31 @@ async def _preview_vocabulary(request, context):
 
     data = upload.read()
     try:
-        parsed = read_vocabulary(data)
+        parsed = await sync_to_async(read_vocabulary, thread_sensitive=False)(data)
     except VocabularyValidationError as exc:
         context["errors"] = [vocabulary_error_message(exc)]
         return
 
     context["rows"] = parsed["rows"]
+    context["is_v2"] = parsed.get("version") == 2
     context["show_cefr"] = any(row.get("cefr") for row in parsed["rows"])
     if parsed["errors"]:
         context["errors"] = parsed["errors"]
         return
 
     file_hash = hashlib.sha256(data).hexdigest()
+    payload = parsed["rows"]
     try:
-        staged_id = await rpc(request, "stage_vocabulary", file_hash=file_hash, payload=parsed["rows"])
+        if context["is_v2"]:
+            snapshot = await rpc(request, "dictionary_snapshot")
+            preview, payload, errors = prepare_import(parsed, snapshot, file_hash)
+            context.update(rows=preview, errors=errors, compared=True, change_count=len(payload))
+            if errors or not payload:
+                return
+            # A preview may include inherited fields and only a subset of the source rows.
+            canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            file_hash = hashlib.sha256(canonical.encode()).hexdigest()
+        staged_id = await rpc(request, "stage_vocabulary", file_hash=file_hash, payload=payload)
     except RateLimited:
         context["errors"] = [RATE_LIMITED_MESSAGE]
         return
@@ -928,27 +970,17 @@ async def _publish_vocabulary(request, context):
 
 
 def _ladder(settings):
-    """Interval ladder rows; `share` is the interval relative to the longest one (for the bar)."""
-    def days(key, minutes=False):
-        try:
-            value = int(settings[key])
-        except (KeyError, TypeError, ValueError):
-            return 0
-        return value / 1440 if minutes else value
-
-    longest = days("day_extended") or 1
-    return (
-        {"step": "Лимит сессии", "value": f"{settings['session_limit']} слов", "hint": "за один подход", "share": None},
-        {"step": "Ступень 1", "value": f"{settings['short_minutes']} мин", "hint": "после изучения",
-         "share": max(1, round(100 * days("short_minutes", True) / longest))},
-        {"step": "Ступень 2", "value": f"{settings['day_two']} дн.", "hint": "короткий закреп",
-         "share": min(100, round(100 * days("day_two") / longest))},
-        {"step": "Ступень 3", "value": f"{settings['day_week']} дн.", "hint": "недельный цикл",
-         "share": min(100, round(100 * days("day_week") / longest))},
-        {"step": "Ступень 4", "value": f"{settings['day_month']} дн.", "hint": "A1–B1 → выучено",
-         "share": min(100, round(100 * days("day_month") / longest))},
-        {"step": "Ступень 5", "value": f"{settings['day_extended']} дн.", "hint": "B2–C2 → повтор", "share": 100},
+    steps = (
+        ("short_minutes", "мин", "после изучения"),
+        ("day_two", "дн.", "закрепление"),
+        ("day_week", "дн.", "проверка памяти"),
+        ("day_month", "дн.", "A1–B1 → выучено"),
+        ("day_extended", "дн.", "B2–C2 → повтор"),
     )
+    return [
+        {"step": f"Шаг {index}", "value": f"{settings[key]} {unit}", "hint": hint}
+        for index, (key, unit, hint) in enumerate(steps, 1)
+    ]
 
 
 def _review_fields(settings, errors=None):

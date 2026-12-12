@@ -17,7 +17,7 @@
 
   <section class="sheet">
     <div class="prompt-block">
-      <p class="prompt-hint">Скажите слово вслух</p>
+      <p class="prompt-hint">Скажите по-английски</p>
       <h1 class="prompt-word">{% firstof pronunciation.prompt state.prompt %}</h1>
       {% firstof pronunciation.context state.context "" as prompt_context %}{% with prompt_context=prompt_context %}
       {% if prompt_context %}
@@ -27,6 +27,7 @@
     </div>
 
     <div class="s-mic">
+      <span class="record-time tabular-nums" data-record-time aria-hidden="true" hidden></span>
       <button
         type="button"
         class="pronunciation-record-btn s-mic-btn"
@@ -53,7 +54,7 @@
         aria-atomic="true"
         {% if attempts_used > 0 %}data-tone="near"{% endif %}
         data-pronunciation-status
-      >{% if attempts_used > 0 %}Попробуйте произнести слово ещё раз (попытка {{ attempts_used }} из {{ max_attempts }}).{% else %}Нажмите и скажите слово{% endif %}</p>
+      >{% if attempts_used > 0 %}Попробуйте произнести слово ещё раз{% else %}Нажмите и скажите слово{% endif %}</p>
 
       <p class="meta tabular-nums pronunciation-attempts" data-pronunciation-attempts{% if not attempts_used %} hidden{% endif %}>
         {% if attempts_used > 0 %}Попытка {{ attempts_used }} из {{ max_attempts }}{% endif %}

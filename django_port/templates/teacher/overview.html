@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load staff_ui %}
+{% block body_class %}staff-space{% endblock %}
 {% block title %}Обзор групп — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<span>Учитель</span>{% endblock %}
 {% block page_title %}Обзор групп{% endblock %}
@@ -12,7 +13,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="page">
+<div class="page desk workbench teacher-overview">
   <p class="meta tabular-nums">Период {{ period_label }} по Ташкенту{% if groups %} · {{ groups_count_label }}{% endif %}</p>
 
   {% if rate_limited %}
@@ -23,20 +24,12 @@
   {% endif %}
 
   {% if groups %}
-  {% include "staff/_kpis.html" %}
-
-  <section class="section" aria-labelledby="groups-heading">
-    <div class="section-head">
-      <h2 id="groups-heading" class="section-title">Все группы</h2>
-      <a href="{% url 'teacher_groups' %}" class="text-link">Список групп →</a>
-    </div>
-    {% include "teacher/_groups_table.html" %}
-  </section>
+  {% include "staff/_report_metrics.html" %}
 
   <section class="section" aria-labelledby="attention-heading">
     <div class="section-head">
       <h2 id="attention-heading" class="section-title">Кому нужно внимание</h2>
-      <p class="meta tabular-nums">{% if attention_total %}Учеников: {{ attention_total }}{% else %}Всё в порядке{% endif %}</p>
+      {% if attention_total %}<a class="text-link" href="{{ attention_all_url }}">Все {{ attention_total }} →</a>{% else %}<span class="status tone-ok">Всё в порядке</span>{% endif %}
     </div>
     {% if attention_rows %}
     <div class="panel table-wrap">
@@ -46,28 +39,33 @@
             <th scope="col">Ученик</th>
             <th scope="col">Группа</th>
             <th scope="col" class="num">Долги</th>
-            <th scope="col" class="num">Точность 1-я</th>
+            <th scope="col" class="num">С первой попытки</th>
             <th scope="col">Причины</th>
           </tr>
         </thead>
         <tbody>
           {% for row in attention_rows %}
           <tr class="is-flagged">
-            <td class="wrap"><a href="{{ row.url }}" class="link-strong">{{ row.name }}</a></td>
+            <td class="wrap"><a href="{{ row.url }}" class="link-strong person-link"><span class="person-letter" aria-hidden="true">{{ row.name|first }}</span>{{ row.name }}</a></td>
             <td data-label="Группа">{{ row.group_name }}</td>
             <td class="num" data-label="Долги"><span class="{% if row.overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ row.overdue }}</span></td>
-            <td class="num" data-label="Точность 1-я"><span class="tone-{{ row.first_tone }}">{{ row.first_pct_label }}</span></td>
+            <td class="num" data-label="С первой попытки"><span class="tone-{{ row.first_tone }}">{{ row.first_pct_label }}</span></td>
             <td data-label="Причины"><span class="cell-flags">{% for flag in row.flags %}<span class="status tone-{{ flag.tone }}">{{ flag.text }}</span>{% endfor %}</span></td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-    {% if attention_total > attention_rows|length %}
-    <p class="tabular-nums"><a href="{{ attention_all_url }}" class="text-link">Все {{ attention_total }} →</a></p>
-    {% endif %}
     {% endif %}
   </section>
+  <section class="section" aria-labelledby="groups-heading">
+    <div class="section-head">
+      <h2 id="groups-heading" class="section-title">Все группы</h2>
+      <a href="{% url 'teacher_groups' %}" class="text-link">Список групп →</a>
+    </div>
+    {% include "teacher/_groups_table.html" %}
+  </section>
+
   {% elif not rate_limited %}
   <div class="empty">
     <p class="empty-title">Группы пока не назначены</p>

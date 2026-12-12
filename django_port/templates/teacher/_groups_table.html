@@ -1,37 +1,37 @@
 {% load staff_ui %}
-<div class="panel table-wrap">
-  <table class="table">
-    <thead>
-      <tr>
-        {% sort_th "name" "Группа" %}
-        {% sort_th "level" "Уровень" %}
-        {% sort_th "start" "Старт" num=True %}
-        {% sort_th "students" "Учеников" num=True default_dir="desc" %}
-        {% sort_th "completed" "Выполнено" num=True default_dir="desc" %}
-        {% sort_th "overdue" "Долги" num=True default_dir="desc" %}
-        {% sort_th "first" "Точность 1-я" num=True default_dir="desc" %}
-        {% sort_th "final" "Итог" num=True default_dir="desc" %}
-        {% sort_th "review" "Повторение" num=True default_dir="desc" %}
-        {% sort_th "attention" "Внимание" num=True default_dir="desc" %}
-      </tr>
-    </thead>
-    <tbody>
-      {% for group in groups %}
-      <tr{% if group.agg.attention %} class="is-flagged"{% endif %}>
-        <td class="wrap"><a href="{{ group.url }}" class="link-strong">{{ group.name }}</a></td>
-        <td data-label="Уровень">{{ group.level }}</td>
-        <td class="num" data-label="Старт"><time datetime="{{ group.starts_on }}">{{ group.starts_on_label }}</time></td>
-        <td class="num" data-label="Учеников">{{ group.agg.students }}</td>
-        <td class="num" data-label="Выполнено">
-          <span class="cell-bar"><span>{{ group.agg.completed }} / {{ group.agg.assigned }}</span>{% share_bar group.agg.completed_pct "ok" %}</span>
-        </td>
-        <td class="num" data-label="Долги"><span class="{% if group.agg.overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ group.agg.overdue }}</span></td>
-        <td class="num" data-label="Точность 1-я">{% if group.agg.first_pct is not None %}<span class="cell-bar"><span>{{ group.agg.first_pct }}%</span>{% share_bar group.agg.first_pct %}</span>{% else %}<span class="tone-muted">—</span>{% endif %}</td>
-        <td class="num" data-label="Итог">{% if group.agg.final_pct is not None %}{{ group.agg.final_pct }}%{% else %}<span class="tone-muted">—</span>{% endif %}</td>
-        <td class="num" data-label="Повторение">{% if group.agg.review_pct is not None %}{{ group.agg.review_pct }}%{% else %}<span class="tone-muted">—</span>{% endif %}</td>
-        <td class="num" data-label="Внимание">{% if group.agg.attention %}<span class="status tone-bad">{{ group.agg.attention }}</span>{% else %}<span class="status tone-ok">0</span>{% endif %}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<div class="teaching-groups">
+  <details class="group-sort">
+    <summary>Сортировка групп</summary>
+    <div class="actions">
+      {% sort_th "name" "Группа" link_only=True %}
+      {% sort_th "level" "Уровень" link_only=True %}
+      {% sort_th "start" "Старт" num=True link_only=True %}
+      {% sort_th "students" "Учеников" num=True default_dir="desc" link_only=True %}
+      {% sort_th "completed" "Выполнено" num=True default_dir="desc" link_only=True %}
+      {% sort_th "overdue" "Долги" num=True default_dir="desc" link_only=True %}
+      {% sort_th "first" "Точность 1-я" num=True default_dir="desc" link_only=True %}
+      {% sort_th "final" "Итог" num=True default_dir="desc" link_only=True %}
+      {% sort_th "review" "Повторение" num=True default_dir="desc" link_only=True %}
+      {% sort_th "attention" "Внимание" num=True default_dir="desc" link_only=True %}
+    </div>
+  </details>
+  <div class="class-grid">
+    {% for group in groups %}
+    <article class="panel class-report">
+      <div class="section-head">
+        <h3><a href="{{ group.url }}" class="link-strong">{{ group.name }} →</a></h3>
+        {% if group.agg.attention %}<span class="status tone-bad">Требуют внимания: {{ group.agg.attention }}</span>{% else %}<span class="status tone-ok">Без замечаний</span>{% endif %}
+      </div>
+      <p class="meta">{{ group.level }} · Старт <time datetime="{{ group.starts_on }}">{{ group.starts_on_label }}</time> · Учеников: {{ group.agg.students }}</p>
+      <p class="completion">Выполнено <strong>{{ group.agg.completed }} из {{ group.agg.assigned }}</strong></p>
+      {% if group.agg.assigned %}{% share_bar group.agg.completed_pct "ok" %}{% endif %}
+      <dl class="class-scores">
+        <div><dt>Долги</dt><dd{% if group.agg.overdue %} class="tone-bad"{% endif %}>{{ group.agg.overdue }}</dd></div>
+        <div><dt>С 1-й попытки</dt><dd>{% if group.agg.first_pct is not None %}{{ group.agg.first_pct }}%{% else %}—{% endif %}</dd></div>
+        <div><dt>Итог</dt><dd>{% if group.agg.final_pct is not None %}{{ group.agg.final_pct }}%{% else %}—{% endif %}</dd></div>
+        <div><dt>Повторение</dt><dd>{% if group.agg.review_pct is not None %}{{ group.agg.review_pct }}%{% else %}—{% endif %}</dd></div>
+      </dl>
+    </article>
+    {% endfor %}
+  </div>
 </div>

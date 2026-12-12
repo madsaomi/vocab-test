@@ -552,6 +552,7 @@ class StudentTodayPriorityTests(SkepticBase):
 class StudentSessionFlowTests(SkepticBase):
     def drive(self, url, plan, *, round_number=False):
         """Run a session page loop. plan: list of 'right'|'wrong'|'skip'|'near'. Returns verdicts."""
+        plan = list(plan)
         verdicts = []
         idx = 0
         for _ in range(120):
@@ -567,9 +568,13 @@ class StudentSessionFlowTests(SkepticBase):
             if phase == "ready":
                 self.client.post(url, {**base, "step": "start", "question": 0})
             elif phase in ("question", "correction_question"):
+                expected = WORDS[state["prompt"]]
+                # The shuffled deck includes "map". SQL grades a one-letter
+                # miss as spelling only for words of at least five letters.
+                if idx < len(plan) - 1 and plan[idx] == "near" and len(expected) < 5:
+                    plan[idx], plan[idx + 1] = plan[idx + 1], plan[idx]
                 mode = plan[idx] if idx < len(plan) else "right"
                 idx += 1
-                expected = WORDS[state["prompt"]]
                 wstep = resp.context["write_step"]
                 if mode == "skip":
                     self.client.post(url, {**base, "step": resp.context["skip_step"]})
@@ -886,6 +891,8 @@ class JsHookTests(SkepticBase):
     def test_focus_hooks_in_question_page(self):
         aid, url = self.start_check()
         html = self.client.get(url).content.decode()
+        self.assertEqual(html.count("session.js"), 1)
+        self.assertLess(html.index("session.js"), html.index("focus.js"))
         for needle in ("data-focus-tracker", 'data-focus-kind="check"', f'data-focus-session="{aid}"',
                        "data-focus-question=", 'data-focus-phase="question"', "focus.js"):
             with self.subTest(hook=needle):
@@ -900,6 +907,8 @@ class JsHookTests(SkepticBase):
         if resp.context["phase"] != "pronunciation":
             self.skipTest("pronunciation step not offered in this fixture")
         html = resp.content.decode()
+        self.assertEqual(html.count("session.js"), 1)
+        self.assertLess(html.index("session.js"), html.index("pronunciation.js"))
         for needle in ("data-pronunciation-step", "data-endpoint", "data-pronunciation-field",
                        "data-pronunciation-status", "data-pronunciation-audio-wrap",
                        "data-pronunciation-attempts", "data-pronunciation-record",

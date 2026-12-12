@@ -6,45 +6,7 @@
   var MAX_RECORDING_MS = 10000;
   var MIC_GRACE_MS = 1000;
 
-  function generateUuid() {
-    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-      return crypto.randomUUID();
-    }
-    var bytes = new Uint8Array(16);
-    if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
-      crypto.getRandomValues(bytes);
-    } else {
-      for (var i = 0; i < 16; i += 1) {
-        bytes[i] = Math.floor(Math.random() * 256);
-      }
-    }
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    var hex = [];
-    for (var j = 0; j < 16; j += 1) {
-      hex.push((bytes[j] + 0x100).toString(16).slice(1));
-    }
-    return (
-      hex.slice(0, 4).join("") + "-" +
-      hex.slice(4, 6).join("") + "-" +
-      hex.slice(6, 8).join("") + "-" +
-      hex.slice(8, 10).join("") + "-" +
-      hex.slice(10, 16).join("")
-    );
-  }
-
-  function getCsrfToken() {
-    var match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
-    if (match) {
-      try {
-        return decodeURIComponent(match[1]);
-      } catch (_err) {
-        return match[1];
-      }
-    }
-    var input = document.querySelector('input[name="csrfmiddlewaretoken"]');
-    return input ? input.value : "";
-  }
+  const { generateUuid, getCsrfToken } = window.SVSession;
 
   function getMicPermissionState() {
     if (!window.__svMicPermission) {
@@ -70,11 +32,6 @@
     return typeof value === "string" && value.indexOf("https://") === 0;
   }
 
-  function retryNotice(attemptsUsed, maxAttempts) {
-    return "Попробуйте произнести слово ещё раз (попытка " + attemptsUsed + " из " + maxAttempts + ").";
-  }
-
-  /** Encode recorded audio into 16 kHz mono 16-bit PCM WAV (capped at 10 s) for Vosk. */
   async function pronunciationWav(recording) {
     var OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!OfflineCtx) {
@@ -167,6 +124,26 @@
     var chunks = [];
     var permissionPending = false;
     var recordingTimer = null;
+    var clock = root.querySelector("[data-record-time]");
+    var clockTimer = null;
+
+    function syncClock() {
+      if (!clock) return;
+      setHidden(clock, !recording);
+      if (!recording) {
+        window.clearInterval(clockTimer);
+        clockTimer = null;
+      } else if (clockTimer === null) {
+        var started = performance.now();
+        function updateClock() {
+          var seconds = Math.floor((performance.now() - started) / 1000);
+          clock.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
+            + (useWav ? " / 0:" + MAX_RECORDING_MS / 1000 : "");
+        }
+        updateClock();
+        clockTimer = window.setInterval(updateClock, 250);
+      }
+    }
     var active = true;
 
     var recording = false;
@@ -206,6 +183,7 @@
     }
 
     function syncUi() {
+      syncClock();
       root.setAttribute("aria-busy", submitting ? "true" : "false");
 
       if (recording) {
@@ -267,7 +245,7 @@
     async function submitAttempt(audioBlob, attemptKey) {
       var key = attemptKey || generateUuid();
       submitting = true;
-      setStatus("Проверяю…", "info");
+      setStatus("Проверяем произношение…", "info");
       syncUi();
 
       try {
@@ -379,7 +357,7 @@
           window.location.assign(window.location.pathname);
         } else {
           issueRecorded = true;
-          setStatus(retryNotice(attemptsUsed, maxAttempts), "near");
+          setStatus("Попробуйте произнести слово ещё раз", "near");
         }
       } catch (_err) {
         if (!active) return;
@@ -497,7 +475,7 @@
           recordingTimer = window.setTimeout(stopRecording, MAX_RECORDING_MS);
         }
         recording = true;
-        setStatus("Слушаю…", "recording");
+        setStatus("Идёт запись", "recording");
         syncUi();
       } catch (_err) {
         stopTracks(stream);
@@ -530,6 +508,7 @@
 
     window.addEventListener("pagehide", function () {
       active = false;
+      window.clearInterval(clockTimer);
       pendingRetry = null;
       window.clearTimeout(recordingTimer);
       recordingTimer = null;

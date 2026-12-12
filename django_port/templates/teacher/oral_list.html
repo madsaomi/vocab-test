@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% load staff_ui %}
+{% block body_class %}staff-space{% endblock %}
 {% block title %}Устные проверки — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<a href="{% url 'teacher_overview' %}">Учитель</a><span class="crumb-sep">/</span><span>Устные проверки</span>{% endblock %}
 {% block page_title %}Устные проверки{% endblock %}
 {% block topbar_actions %}<span class="meta">Рекомендации по итогам последних 30 дней</span>{% endblock %}
 
 {% block content %}
-<div class="page">
+<div class="page desk workbench">
   {% if rate_limited %}
   <div role="alert" class="notice notice-bad">
     <p>{{ rate_limited_message }}</p>
@@ -19,7 +20,7 @@
     <p class="meta">Когда администратор назначит вам группу, её ученики появятся здесь.</p>
   </div>
   {% else %}
-  {% if kpis %}{% include "staff/_kpis.html" %}{% endif %}
+  {% if kpis %}{% include "staff/_report_metrics.html" %}{% endif %}
   {% include "staff/_list_toolbar.html" %}
   {% include "staff/_list_empty.html" %}
 
@@ -73,7 +74,7 @@
             <th scope="col">Ученик</th>
             <th scope="col">Группа</th>
             <th scope="col" class="num">Долги</th>
-            <th scope="col" class="num">Точность 1-я</th>
+            <th scope="col" class="num">С первой попытки</th>
             <th scope="col" class="num">Прерывания</th>
             <th scope="col" class="col-action">Действие</th>
           </tr>

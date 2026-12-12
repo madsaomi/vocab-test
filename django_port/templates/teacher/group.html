@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load staff_ui %}
+{% block body_class %}staff-space{% endblock %}
 {% block title %}{% if report %}{{ report.group.name }} — {% endif %}Отчёт по группе — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<a href="{% url 'teacher_overview' %}">Учитель</a><span class="crumb-sep">/</span><a href="{% url 'teacher_groups' %}">Группы</a><span class="crumb-sep">/</span><span>{% if report %}{{ report.group.name }}{% else %}Отчёт{% endif %}</span>{% endblock %}
 {% block page_title %}{% if report %}{{ report.group.name }}{% else %}Отчёт по группе{% endif %}{% endblock %}
@@ -14,7 +15,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="page">
+<div class="page desk workbench teacher-group">
   <a href="{% url 'teacher_groups' %}" class="back-link">← Группы</a>
   {% if report %}
   <p class="meta">{{ report.group.level }} · отчёт за {{ period_label }} по Ташкенту</p>
@@ -38,12 +39,12 @@
     {% if attention_count %}<span class="status tone-bad">Внимание: {{ attention_count }} из {{ students|length }}</span>{% else %}<span class="status tone-ok">Всё в порядке</span>{% endif %}
     {% if summary %} · выполнено {{ summary.completed_label }} · точность с первой попытки {{ summary.first_pct_label }}{% endif %}
   </p>
-  {% include "staff/_kpis.html" %}
+  {% include "staff/_report_metrics.html" %}
 
   <section class="section" aria-labelledby="students-heading">
     <div class="section-head">
       <h2 id="students-heading" class="section-title">Ученики группы</h2>
-      <p class="meta">Сначала те, кому нужно внимание. Нажмите на заголовок столбца, чтобы отсортировать.</p>
+      <p class="meta">Сначала те, кому нужно внимание.</p>
     </div>
     {% include "staff/_list_toolbar.html" %}
     {% include "staff/_list_empty.html" %}

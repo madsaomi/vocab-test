@@ -53,6 +53,8 @@
     </div>
     {% else %}
     {% with item=main_task.item %}
+    <div class="lesson-intro">
+    {% include "partials/lesson_art.html" %}
     <p class="main-task-label">
       {% if main_task.kind == "check" %}Продолжить проверку{% elif main_task.kind == "lesson" %}Урок на сегодня{% else %}Нужно закрыть{% endif %}
     </p>
@@ -63,9 +65,10 @@
         {% if item.date < today_iso %}<span class="tone-bad">Просрочено</span> · {% endif %}{{ item.status_label }} · срок сдачи {% if item.deadline_time %}<time datetime="{{ item.deadline_at }}">{{ item.deadline_time }}</time>{% else %}{{ item.short_date }}{% endif %}
       </p>
     </div>
+    </div>
     <ol class="steps" aria-label="Этапы задания">
-      <li class="{% if item.assessment_started or item.assessment_finished %}is-done{% else %}is-current{% endif %}">Изучить</li>
-      <li class="{% if item.assessment_finished %}is-done{% elif item.assessment_started %}is-current{% endif %}">Проверить</li>
+      <li class="{% if item.assessment_started or item.assessment_finished %}is-done{% else %}is-current{% endif %}">Изучение</li>
+      <li class="{% if item.assessment_finished %}is-done{% elif item.assessment_started %}is-current{% endif %}">Проверка</li>
       <li class="{% if item.assessment_finished %}is-done{% endif %}">Произношение</li>
     </ol>
     <div class="actions">
@@ -195,5 +198,6 @@
   {% endif %}
 
   {% endif %}
+  {% include "partials/install.html" %}
 </div>
 {% endblock %}

@@ -5,11 +5,12 @@
 {% block site_header %}{% endblock %}
 {% block content %}
 <div class="page page-auth">
-  <h1 class="login-brand">
-    <span class="login-mark" aria-hidden="true">SV</span>
-    <span>Stanford Vocabulary</span>
-  </h1>
-
+  <header class="access-cover">
+    <div class="login-brand"><span class="login-mark" aria-hidden="true"></span>Stanford Vocabulary</div>
+    <img class="school-logo" src="{% static 'stanford.svg' %}" alt="Stanford language center">
+  </header>
+  <section class="access-form">
+    <h1 class="page-title">Вход в кабинет</h1>
   {% if form.non_field_errors %}
   <div role="alert" class="notice notice-bad">
     {% for error in form.non_field_errors %}
@@ -18,11 +19,10 @@
   </div>
   {% endif %}
 
-  <section class="panel panel-pad">
     <form method="post" class="stack" aria-label="Вход в кабинет">
       {% csrf_token %}
       <div class="field-group">
-        <label for="id_username" class="field-label">Логин ученика или email сотрудника</label>
+        <label for="id_username" class="field-label">Логин или email</label>
         <input
           id="id_username"
           name="{{ form.username.html_name }}"
@@ -30,36 +30,25 @@
           class="text-input"
           value="{{ form.username.value|default:'' }}"
           maxlength="254"
+          aria-describedby="login-hint"
           autocomplete="username"
           autocapitalize="none"
           spellcheck="false"
           required
           autofocus
         >
+        <p id="login-hint" class="field-hint">Ученикам — логин, сотрудникам — email.</p>
         {% for error in form.username.errors %}
         <p class="field-error">{{ error }}</p>
         {% endfor %}
       </div>
 
-      <div class="field-group">
-        <label for="id_password" class="field-label">Пароль</label>
-        <input
-          id="id_password"
-          name="{{ form.password.html_name }}"
-          type="password"
-          class="text-input"
-          maxlength="128"
-          autocomplete="current-password"
-          required
-        >
-        {% for error in form.password.errors %}
-        <p class="field-error">{{ error }}</p>
-        {% endfor %}
-      </div>
-
+      {% include "partials/password_field.html" with field=form.password label="Пароль" %}
       <input type="hidden" name="next" value="{{ next }}">
       <button type="submit" class="btn btn-primary btn-full">Войти</button>
     </form>
+    {% include "partials/install.html" %}
   </section>
 </div>
 {% endblock %}
+{% block student_js %}<script src="{% static 'password.js' %}" defer></script>{% endblock %}

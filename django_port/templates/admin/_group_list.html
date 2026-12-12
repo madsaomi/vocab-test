@@ -1,0 +1,36 @@
+{% load staff_ui %}
+<div class="panel">
+  <details class="group-sort">
+    <summary>Сортировка</summary>
+    <div class="actions">
+      {% sort_th "name" "Группа" link_only=True %}
+      {% sort_th "level" "Уровень" link_only=True %}
+      {% sort_th "start" "Старт" link_only=True %}
+      {% sort_th "teacher" "Преподаватель" link_only=True %}
+      {% sort_th "manager" "Менеджер" link_only=True %}
+      {% sort_th "students" "Учеников" default_dir="desc" link_only=True %}
+      {% sort_th "words" "Слов в день" link_only=True %}
+      {% sort_th "pauses" "Паузы" link_only=True %}
+    </div>
+  </details>
+  {% for g in groups %}
+  <article class="group-entry{% if g.is_current %} is-selected{% endif %}">
+    <div class="group-heading">
+      <h3><a href="{{ g.calendar_url }}" class="link-strong">{{ g.name }}</a></h3>
+      <span class="status {% if g.started %}tone-ok{% else %}tone-muted{% endif %}">{% if g.started %}Идёт{% else %}До старта{% endif %}</span>
+    </div>
+    <div class="group-description">{{ g.level }} · Учеников: {{ g.students_count }} · Старт <time datetime="{{ g.starts_on }}">{{ g.starts_on_label }}</time></div>
+    <dl class="group-facts">
+      <div><dt>Преподаватель</dt><dd>{{ g.teacher_label|default:"Не назначен" }}</dd></div>
+      <div><dt>Менеджер</dt><dd>{{ g.manager_label|default:"Не назначен" }}</dd></div>
+      <div><dt>Учебные дни</dt><dd>{{ g.weekdays_label }}</dd></div>
+      <div><dt>Слов в день</dt><dd>{{ g.words_per_day }}</dd></div>
+      <div><dt>Паузы</dt><dd>{{ g.pauses_count }}</dd></div>
+    </dl>
+    <div class="group-links">
+      <a href="{{ g.edit_url }}" class="btn btn-secondary btn-sm" aria-label="Изменить группу {{ g.name }}">Изменить</a>
+      <a href="{{ g.calendar_url }}" class="text-link">Календарь и паузы</a>
+    </div>
+  </article>
+  {% endfor %}
+</div>

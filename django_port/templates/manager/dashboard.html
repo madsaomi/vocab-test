@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% load staff_ui %}
+{% block body_class %}staff-space{% endblock %}
 {% block title %}Должники — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<a href="{% url 'manager_overview' %}">Менеджер</a><span class="crumb-sep">/</span><span>Должники</span>{% endblock %}
 {% block page_title %}Должники{% endblock %}
 
 {% block content %}
-<div class="page">
+<div class="page desk workbench manager-dashboard">
   {% if report %}
   <p class="meta tabular-nums">На <time datetime="{{ report.today }}">{{ today_label }}</time> по Ташкенту. Закрытые задания — с {{ report.closed_from }} по {{ report.closed_to }}.</p>
   {% endif %}
@@ -23,8 +24,10 @@
 
   {% if report %}
   {% if students %}
-  {% include "staff/_kpis.html" %}
+  {% include "staff/_report_metrics.html" %}
 
+  <details class="report-period"{% if invalid_period %} open{% endif %}>
+    <summary>Период закрытых заданий</summary>
   <form method="get" action="{% url 'manager' %}" aria-label="Период отчёта" class="panel panel-pad stack-sm">
     {% if sort_key %}<input type="hidden" name="sort" value="{{ sort_key }}"><input type="hidden" name="dir" value="{{ sort_dir }}">{% endif %}
     {% if list_ui.query %}<input type="hidden" name="q" value="{{ list_ui.query }}">{% endif %}
@@ -44,6 +47,7 @@
     </div>
     <p id="manager-period-hint" class="field-hint">Период применяется к закрытым заданиям ученика.</p>
   </form>
+  </details>
   {% endif %}
 
   <section id="students" aria-label="Ученики" class="section">
@@ -96,6 +100,7 @@
           {% if learner.total_tasks %}
           <tr class="row-detail">
             <td colspan="9">
+              <details class="task-breakdown"><summary>Задания ученика · {{ learner.total_tasks }}</summary>
               <div class="task-cols">
                 {% for heading, tasks, empty_message in learner.assignment_sections %}
                 <div class="task-col">
@@ -134,6 +139,7 @@
                 </div>
                 {% endfor %}
               </div>
+              </details>
             </td>
           </tr>
           {% endif %}

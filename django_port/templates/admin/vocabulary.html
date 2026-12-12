@@ -1,27 +1,30 @@
 {% extends "base.html" %}
 {% load staff_ui %}
+{% block body_class %}admin-space{% endblock %}
 {% block title %}Импорт словаря — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<a href="{% url 'admin_overview' %}">Администратор</a><span class="crumb-sep">/</span><span>Словарь</span>{% endblock %}
 {% block page_title %}Импорт словаря{% endblock %}
-{% block topbar_actions %}<span class="meta">Новые слова и обновления из таблицы XLSX</span>{% endblock %}
+{% block topbar_actions %}<span class="meta">XLSX · до 2 МБ</span>{% endblock %}
 
 {% block content %}
-<div class="page">
+<div class="page desk">
   {% if kpis %}{% include "staff/_kpis.html" %}{% endif %}
 
-  <div class="split">
+  <div class="split upload-grid">
     <section class="section" aria-labelledby="upload-heading">
       <h2 id="upload-heading" class="section-title">Загрузка файла</h2>
 
-      <form method="post" enctype="multipart/form-data" class="panel panel-pad stack">
+      <form method="post" enctype="multipart/form-data" class="panel panel-pad stack upload-form">
         {% csrf_token %}
         <input type="hidden" name="action" value="preview">
         <div class="field-group">
-          <label class="field-label" for="vocab-file">Файл словаря</label>
+          <label class="field-label" for="vocab-file">Выберите файл словаря (.xlsx)</label>
           <input class="text-input" id="vocab-file" type="file" name="file" accept=".xlsx" required>
         </div>
         <div class="actions">
-          <button type="submit" class="btn {% if import_id %}btn-secondary{% else %}btn-primary{% endif %}">Предпросмотр</button>
+          <button type="submit" class="btn {% if import_id %}btn-secondary{% else %}btn-primary{% endif %}">Предпросмотр →</button>
+          <a class="btn btn-secondary" href="{% url 'admin_vocabulary_template' %}">Скачать шаблон Excel</a>
+          <a class="btn btn-secondary" href="{% url 'admin_vocabulary_export' %}">Выгрузить словарь</a>
         </div>
       </form>
       <p class="meta">Предыдущие версии слов сохраняются для выданных заданий.</p>
@@ -29,9 +32,12 @@
 
     <section class="section" aria-labelledby="rules-heading">
       <h2 id="rules-heading" class="section-title">Правила файла</h2>
-      <ul class="bullet-list">
-        <li>Один лист, до 1 000 строк и 2 МБ.</li>
-        <li>Word ID и Sense ID фиксируют значение; повторите их при правке существующего слова.</li>
+      <ul class="bullet-list panel panel-pad">
+        <li>В шаблоне v2 заполните столбцы A–H на листе «Словарь». Сохраните все три листа.</li>
+        <li>Для новых слов оставьте Word ID, Sense ID и Version пустыми. Для нового значения существующего слова оставьте только его Word ID.</li>
+        <li>До 1 000 строк и 2 МБ. До 100 слов в день на уровень.</li>
+        <li>Для правок скачайте выгрузку и сохраните оба ID и Version. Для старых записей заполните недостающие переводы и часть речи.</li>
+        <li>Если выгрузка пришла в ZIP, распакуйте и загружайте файлы XLSX по одному. Старые файлы v1 по-прежнему принимаются.</li>
         <li>Необязательный столбец CEFR (A1–C2) определяет порог завершения повторений.</li>
         <li>Формулы и макросы запрещены.</li>
       </ul>
@@ -55,16 +61,25 @@
       <h2 id="preview-table-heading" class="section-title">Предпросмотр</h2>
       <p class="meta tabular-nums">Строк без ошибок: {{ rows|length }}</p>
     </div>
-    <div class="panel table-wrap">
+    {% if compared and not errors %}
+    <p class="meta" role="status">{% if change_count %}К публикации — {{ change_count }}. Проверьте изменения перед подтверждением.{% else %}Все строки уже есть в словаре. Изменений нет.{% endif %}</p>
+    {% endif %}
+    <div class="panel table-wrap" tabindex="0" role="region" aria-labelledby="preview-table-heading">
       <table class="table">
         <thead>
           <tr>
             <th scope="col" class="num">Строка</th>
+            {% if compared %}<th scope="col">Изменения</th>{% endif %}
             <th scope="col">Уровень</th>
             <th scope="col">Юнит</th>
             <th scope="col" class="num">День</th>
             <th scope="col">Слово</th>
-            <th scope="col">Перевод</th>
+            {% if is_v2 %}
+            <th scope="col">Русский</th>
+            <th scope="col">O‘zbekcha</th>
+            <th scope="col">Qaraqalpaqsha</th>
+            <th scope="col">Часть речи</th>
+            {% else %}<th scope="col">Перевод</th>{% endif %}
             {% if show_cefr %}<th scope="col">CEFR</th>{% endif %}
           </tr>
         </thead>
@@ -72,11 +87,27 @@
           {% for row in rows %}
           <tr>
             <td class="num" data-label="Строка">{{ row.line }}</td>
+            {% if compared %}
+            <td data-label="Изменения">
+              {% if row.differences %}
+              <details><summary>{{ row.status }}</summary>
+                {% for field, old, new in row.differences %}
+                <p>{{ field }}<br><del>{{ old|default:"пусто" }}</del> → <ins>{{ new|default:"пусто" }}</ins></p>
+                {% endfor %}
+              </details>
+              {% else %}{{ row.status }}{% endif %}
+            </td>
+            {% endif %}
             <td data-label="Уровень">{{ row.level }}</td>
             <td data-label="Юнит">{{ row.unit }}</td>
             <td class="num" data-label="День">{{ row.day }}</td>
             <td lang="en" data-label="Слово"><span class="term">{{ row.word }}</span></td>
-            <td data-label="Перевод">{{ row.translation }}</td>
+            {% if is_v2 %}
+            <td data-label="Русский">{{ row.translation }}</td>
+            <td lang="uz" data-label="O‘zbekcha">{{ row.translations.uz.prompt }}</td>
+            <td lang="kaa" data-label="Qaraqalpaqsha">{{ row.translations.kaa.prompt }}</td>
+            <td lang="en" data-label="Часть речи">{{ row.part_of_speech }}</td>
+            {% else %}<td data-label="Перевод">{{ row.translation }}</td>{% endif %}
             {% if show_cefr %}<td data-label="CEFR">{{ row.cefr|default:"—" }}</td>{% endif %}
           </tr>
           {% endfor %}
@@ -103,7 +134,7 @@
 
   <section class="section" aria-labelledby="stats-heading">
     <div class="section-head">
-      <h2 id="stats-heading" class="section-title">Словарь по уровням и юнитам</h2>
+      <h2 id="stats-heading" class="section-title">Уровни и юниты</h2>
       <p class="meta tabular-nums">Слов всего: {{ vocabulary.total }}</p>
     </div>
     {% if vocabulary.units %}

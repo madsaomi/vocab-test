@@ -1,24 +1,25 @@
 {% extends "base.html" %}
 {% load staff_ui %}
+{% block body_class %}staff-space{% endblock %}
 {% block title %}Обзор — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<span>Менеджер</span>{% endblock %}
-{% block page_title %}Обзор{% endblock %}
+{% block page_title %}Обзор учеников{% endblock %}
 {% block topbar_actions %}
 {% if report %}<span class="meta tabular-nums">На <time datetime="{{ report.today }}">{{ today_label }}</time> по Ташкенту</span>{% endif %}
 <a href="{% url 'manager' %}" class="btn btn-primary btn-sm">Открыть должников</a>
 {% endblock %}
 
 {% block content %}
-<div class="page">
+<div class="page desk workbench">
   {% if report_error %}
   <div role="alert" class="notice notice-bad"><p>{{ report_error }}</p></div>
   {% endif %}
 
   {% if report %}
   {% if students %}
-  {% include "staff/_kpis.html" %}
+  {% include "staff/_report_metrics.html" %}
 
-  <div class="split">
+  <div class="split manager-priorities">
     <section class="section" aria-labelledby="top-debtors-heading">
       <div class="section-head">
         <h2 id="top-debtors-heading" class="section-title">Больше всего долгов</h2>
@@ -39,7 +40,7 @@
           <tbody>
             {% for learner in top_debtors %}
             <tr class="is-flagged">
-              <td class="wrap"><span class="term">{{ learner.name }}</span></td>
+              <td class="wrap"><span class="term person-link"><span class="person-letter" aria-hidden="true">{{ learner.name|first }}</span>{{ learner.name }}</span></td>
               <td data-label="Группа">{{ learner.groups_label|default:"—" }}</td>
               <td class="num" data-label="Просрочено"><span class="{% if learner.overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ learner.overdue }}</span></td>
               <td class="num" data-label="Повторение"><span class="{% if learner.review_overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ learner.review_overdue }}</span></td>
@@ -65,14 +66,14 @@
         <h2 id="telegram-heading" class="section-title">Родители в Telegram</h2>
         <a href="{% url 'manager_parents' %}" class="text-link">Все привязки →</a>
       </div>
-      <div class="panel panel-pad stack">
+      <div class="panel panel-pad stack link-progress">
         <p class="big-number tabular-nums">{{ telegram_share }}%</p>
         {% share_bar telegram_share "ok" %}
         <p class="meta tabular-nums">Привязано {{ linked_count }} из {{ students|length }} учеников</p>
       </div>
       {% if unlinked_students %}
       <h3 class="meta tabular-nums">Нужен код привязки: {{ unlinked_total }}</h3>
-      <ul class="row-list">
+      <ul class="row-list panel">
         {% for learner in unlinked_students %}
         <li class="row-item">
           <div class="row-main"><span class="row-title">{{ learner.name }}</span><span class="meta">{{ learner.telegram_label }}</span></div>
@@ -93,8 +94,10 @@
       <p class="meta tabular-nums">Всего {{ notification_stats.week_count }} · доставлено {{ notification_stats.week_sent }} · ошибок {{ notification_stats.week_failed }}</p>
     </div>
     <div class="panel panel-pad">
+      {% if notification_stats.week_count %}
       {% day_bars notification_stats.per_day %}
       <p class="meta">Зелёные столбики — доставлено, красные — не доставлено или в очереди. Данные по последним 30 записям.</p>
+      {% else %}<p class="meta">За последние 7 дней уведомлений не было.</p>{% endif %}
     </div>
   </section>
   {% else %}

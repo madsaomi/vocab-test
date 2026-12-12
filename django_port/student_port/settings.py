@@ -223,3 +223,5 @@ if not DEBUG:
 
 # API v1 contract, mounted read-only from the repository's openapi/ folder (compose.yaml).
 OPENAPI_PATH = os.environ.get("OPENAPI_PATH", "/legacy/openapi/v1.json")
+
+CSRF_FAILURE_VIEW = "student_port.errors.csrf_failure"

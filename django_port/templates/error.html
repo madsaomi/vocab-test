@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ error_code }} · {{ title }} — Stanford Vocabulary{% endblock %}
+{% block body_class %}auth{% endblock %}
+{% block site_header %}{% endblock %}
+{% block content %}
+<div class="page page-auth">
+  <header class="access-cover">
+    <div class="login-brand"><span class="login-mark" aria-hidden="true"></span>Stanford Vocabulary</div>
+    {% include "partials/lesson_art.html" %}
+  </header>
+  <section class="access-form">
+    <h1 class="page-title"><span class="sr-only">{{ error_code }}. </span>{{ title }}</h1>
+    <p class="system-detail">{{ detail }}</p>
+    <a class="btn btn-primary btn-full" href="{% url 'today' %}">Перейти в кабинет</a>
+  </section>
+</div>
+{% endblock %}

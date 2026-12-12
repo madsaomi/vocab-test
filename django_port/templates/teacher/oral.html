@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load staff_ui %}
+{% block body_class %}staff-space{% endblock %}
 {% block title %}Устные проверки{% if info %} — {{ info.student_name }}{% endif %} — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<a href="{% url 'teacher_overview' %}">Учитель</a><span class="crumb-sep">/</span><a href="{% url 'teacher_oral_list' %}">Устные проверки</a><span class="crumb-sep">/</span><span>{% if info %}{{ info.student_name }}{% else %}Ученик{% endif %}</span>{% endblock %}
 {% block page_title %}Устные проверки{% endblock %}
@@ -20,7 +21,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="page">
+<div class="page desk workbench">
   <a href="{{ student_url }}" class="back-link">← Карточка ученика</a>
   {% if info %}
   <p class="meta">{{ info.student_name }} · {{ info.group_name }}</p>

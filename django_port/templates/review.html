@@ -29,10 +29,8 @@
     {% include "partials/focus_exit.html" %}
 
     <section class="sheet s-result">
-      <p class="s-result-score big-count tabular-nums">{{ state.correct }} из {{ state.total }}</p>
-      <p class="s-result-phrase">{% if state.correct == state.total %}Без ошибок!{% else %}Хорошая работа!{% endif %}</p>
+      {% include "partials/score.html" with correct=state.correct passed=state.passed %}
       <h1 class="result-title {% if state.correct == state.total %}tone-ok{% endif %}">Повторение завершено</h1>
-      <p class="meta">Верных ответов</p>
 
       {% include "partials/missed_words.html" with words=state.missed %}
     </section>

@@ -1,0 +1,11 @@
+{% if kpis %}
+<div class="report-metrics">
+  {% include "staff/_kpis.html" with kpis=kpis|slice:":3" %}
+  {% if kpis|length > 3 %}
+  <details class="report-extra">
+    <summary>Другие показатели</summary>
+    {% include "staff/_kpis.html" with kpis=kpis|slice:"3:" %}
+  </details>
+  {% endif %}
+</div>
+{% endif %}

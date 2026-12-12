@@ -1,0 +1,16 @@
+<svg class="lesson-art" viewBox="0 0 206 160" fill="none" aria-hidden="true">
+  <g stroke="#111" stroke-width="3">
+    <rect x="19" y="51" width="130" height="92" rx="12" fill="#fff" transform="rotate(-16 19 51)"/>
+    <rect x="35" y="34" width="130" height="92" rx="12" fill="#fff" transform="rotate(-4 35 34)"/>
+    <g transform="rotate(10 114 92)">
+      <rect x="49" y="48" width="130" height="92" rx="12" fill="var(--yellow)"/>
+      {% if error_code %}
+      <text x="114" y="110" text-anchor="middle" fill="#111" stroke="none" font-size="50" font-weight="700">{{ error_code }}</text>
+      {% else %}
+      <path d="M76 111 92 73h5l16 38m-31-13h25" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M121 88c8-6 23-6 23 5v17m0-13c-30-5-27 23 0 9" stroke-width="6"/>
+      {% endif %}
+    </g>
+  </g>
+  <path d="M177 10q1 18 18 20-17 2-18 20-2-18-18-20 16-2 18-20ZM17 111q1 10 11 12-10 1-11 12-1-11-11-12 10-2 11-12Z" fill="var(--yellow)"/>
+</svg>

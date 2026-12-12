@@ -6,13 +6,86 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test import TestCase
 from django.urls import reverse
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 
 from student_port.models import Account
 from student_port.vocabulary_xlsx import VOCABULARY_HEADERS
 
 
 class AdminPagesTests(TestCase):
+    def _preview_dictionary(self, book):
+        stream = BytesIO()
+        book.save(stream)
+        upload = SimpleUploadedFile("dictionary.xlsx", stream.getvalue())
+        return self.client.post(reverse("admin_vocabulary"), {"action": "preview", "file": upload})
+
+    def _publish_dictionary(self, preview):
+        self.assertFalse(preview.context["errors"])
+        self.assertTrue(preview.context["import_id"])
+        return self.client.post(reverse("admin_vocabulary"),
+                                {"action": "publish", "id": preview.context["import_id"]})
+
+    def _export_dictionary(self):
+        response = self.client.get(reverse("admin_vocabulary_export"))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response["Cache-Control"])
+        return load_workbook(BytesIO(response.content))
+
+    def test_dictionary_round_trip(self):
+        url = reverse("admin_vocabulary_template")
+        self.login(self.teacher)
+        self.assertNotEqual(self.client.get(url).status_code, 200)
+        self.assertNotEqual(self.client.get(reverse("admin_vocabulary_export")).status_code, 200)
+        self.login(self.admin)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Stanford_Dictionary_v2.0.xlsx", response["Content-Disposition"])
+        book = load_workbook(BytesIO(response.content))
+        for col, value in enumerate(["Beginner", "Unit 1", 1, "book", "книга", "kitob", "kitap", "noun"], 1):
+            book.active.cell(2, col, value)
+        book.active["N2"] = "книжка"
+        book.active["P2"] = "kitap 2"
+        book.active["J2"] = "=literal"
+        book.active["J2"].data_type = "s"
+        response = self._preview_dictionary(book)
+        for text in ("книга", "kitob", "kitap", "Подтвердить импорт"):
+            self.assertContains(response, text)
+        for _ in range(2):
+            self.assertEqual(self._publish_dictionary(response).context["committed"], 1)
+        exported = self._export_dictionary()
+        self.assertEqual(exported.active["J2"].data_type, "s")
+        self.assertEqual(exported.active["N2"].value, "книжка")
+        self.assertEqual(exported.active["P2"].value, "kitap 2")
+        self.assertTrue(exported.active["Y2"].value)
+        self.assertTrue(exported.active["Z2"].value)
+        self.assertEqual(exported.active["AA2"].value, 1)
+        self.assertContains(self._preview_dictionary(exported), "Изменений нет")
+        exported.active["G2"] = "жаңа"
+        first = self._preview_dictionary(exported)
+        self.assertContains(first, "<del>kitap</del>")
+        exported.active["G2"] = "другой"
+        stale = self._preview_dictionary(exported)
+        self.assertEqual(self._publish_dictionary(first).context["committed"], 1)
+        self.assertContains(self._publish_dictionary(stale), "Версия слова изменилась")
+        self.assertContains(self._preview_dictionary(exported), "Текущая версия")
+        latest = self._export_dictionary().active
+        self.assertEqual(latest["AA2"].value, 2)
+        self.assertEqual(latest["G2"].value, "жаңа")
+        self.assertEqual(latest["F2"].value, "kitob")
+        with connection.cursor() as cursor:
+            cursor.execute("select count(*) from public.word_version_translations")
+            self.assertEqual(cursor.fetchone()[0], 6)
+
+        legacy = Workbook()
+        legacy.active.append(VOCABULARY_HEADERS)
+        legacy.active.append(["Beginner", "Unit 1", 1, "book", "книга (предмет)", "noun",
+                              "", "", "", "", "", "", latest["Y2"].value, latest["Z2"].value, ""])
+        self.assertEqual(self._publish_dictionary(self._preview_dictionary(legacy)).context["committed"], 1)
+        latest = self._export_dictionary().active
+        self.assertEqual(latest["G2"].value, "жаңа")
+        self.assertEqual(latest["P2"].value, "kitap 2")
+        self.assertEqual(latest["N2"].value, "книжка")
+
     @classmethod
     def _create_account(cls, cursor, tag, name, role):
         email = f"admin-{tag}@example.test"
@@ -201,6 +274,47 @@ class AdminPagesTests(TestCase):
                 where s.word_key = 'apple'
                 """
             )
+            self.assertEqual(cursor.fetchone()[0], 1)
+
+    def test_dictionary_legacy_round_trip_and_completion(self):
+        self.login(self.admin)
+        old = Workbook()
+        old.active.append(VOCABULARY_HEADERS)
+        for term in ("alpha", "beta"):
+            old.active.append(["Beginner", "U", 1, term, term, "noun", "keep", "", "", "", "", "", term, "s"])
+        self.assertEqual(self._publish_dictionary(self._preview_dictionary(old)).context["committed"], 2)
+        exported = self._export_dictionary()
+        self.assertContains(self._preview_dictionary(exported), "Изменений нет")
+        exported.active["F2"] = "uz"
+        self.assertContains(self._preview_dictionary(exported), "Translation KAA")
+        exported.active["G2"] = "kaa"
+        exported.active.delete_cols(10)
+        self.assertEqual(self._publish_dictionary(self._preview_dictionary(exported)).context["committed"], 1)
+        result = self._export_dictionary()
+        self.assertEqual(result.active["J2"].value, "keep")
+        self.assertEqual(result.active["AA3"].value, 1)
+        result.active["J2"] = None
+        self.assertEqual(self._publish_dictionary(self._preview_dictionary(result)).context["committed"], 1)
+        self.assertIsNone(self._export_dictionary().active["J2"].value)
+
+    def test_dictionary_conflict_rolls_back_entire_batch(self):
+        self.login(self.admin)
+        book = self._export_dictionary()
+
+        def fill(line, term, kaa):
+            for col, value in enumerate(["Beginner", "U", 1, term, term, term, kaa, "noun"], 1):
+                book.active.cell(line, col, value)
+
+        fill(2, "book", "kitap")
+        first = self._preview_dictionary(book)
+        fill(2, "water", "suw")
+        fill(3, "apple", "kitap")
+        second = self._preview_dictionary(book)
+        self.assertEqual(self._publish_dictionary(first).context["committed"], 1)
+        self.assertContains(self._publish_dictionary(second), "повторяется перевод")
+        self.assertContains(self._preview_dictionary(book), "Повтор перевода KAA")
+        with connection.cursor() as cursor:
+            cursor.execute("select count(*) from public.word_senses")
             self.assertEqual(cursor.fetchone()[0], 1)
 
     def test_invalid_xlsx_shows_error(self):

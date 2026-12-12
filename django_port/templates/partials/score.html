@@ -1,0 +1,13 @@
+<div class="score-band">
+  <div>
+    <p class="score-label">Верных ответов</p>
+    <p class="s-result-score big-count tabular-nums">{{ correct }} из {{ state.total }}</p>
+  </div>
+  {% if passed %}
+  <svg class="result-medal" viewBox="0 0 100 100" aria-hidden="true">
+    <path fill="white" d="M27 48 12 91l18-5 10 13 12-37 11 37 10-13 17 5-16-44Z"/>
+    <circle cx="50" cy="39" r="36" fill="var(--yellow)" stroke="var(--black)" stroke-width="3"/>
+    <path d="m33 40 11 11 23-25" fill="none" stroke="var(--black)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  {% endif %}
+</div>

@@ -1,10 +1,11 @@
-"""Port of src/server/vocabulary-xlsx.ts onto openpyxl.
+"""Validate legacy imports and three-language Stanford v2 workbooks.
 
-Same columns, checks and error texts. ``read_vocabulary`` raises
+``read_vocabulary`` raises
 ``VocabularyValidationError`` for file-level problems and otherwise returns
 ``{"rows": [...], "errors": [...]}`` with per-row validation messages.
 """
 from io import BytesIO
+from pathlib import Path
 import re
 import unicodedata
 import zipfile
@@ -32,9 +33,27 @@ _MAX_FILE = 2 * 1024 * 1024
 _MAX_EXPANDED = 12 * 1024 * 1024
 _MAX_ROWS = 1000
 _REQUIRED = ["Level", "Unit", "Day", "Word", "Translation", "Word ID", "Sense ID"]
+TEMPLATE = Path(__file__).with_name("Stanford_Dictionary_v2.0.xlsx")
+LANGUAGES = ("RU", "UZ", "KAA")
+V2_REQUIRED = ["Level", "Unit", "Day", "Word", *(f"Translation {lang}" for lang in LANGUAGES), "Part of Speech"]
+V2_DETAILS = ["IPA", "Forms", "Synonyms", "Antonyms", "Collocations"]
+V2_HEADERS = V2_REQUIRED + [
+    "Type", "Definition", "Example 1", "Example 2",
+    *(f"Alternative Answers {lang}" for lang in ("EN", *LANGUAGES)),
+    "CEFR", *V2_DETAILS, "Image", "Audio", "Word ID", "Sense ID", "Version",
+]
+V2_CHOICES = {
+    "Level": ("Beginner", "Elementary", "Pre-Intermediate", "Intermediate", "Upper-Intermediate",
+              "Advanced", "Proficiency"),
+    "Part of Speech": ("noun", "verb", "adjective", "adverb", "pronoun", "preposition",
+                       "conjunction", "determiner", "interjection", "numeral", "phrase"),
+    "Type": ("word", "phrase", "phrasal verb", "idiom", "collocation", "abbreviation"),
+}
 _LIMITS = {
     "Level": 60, "Unit": 120, "Word": 120, "Translation": 250, "Word ID": 120, "Sense ID": 120,
     "Part of Speech": 40, "Definition": 500, "Example 1": 300, "Example 2": 300,
+    **{f"Translation {lang}": 250 for lang in LANGUAGES},
+    **{field: 500 for field in V2_DETAILS},
 }
 _MULTILINE = frozenset({"Definition", "Example 1", "Example 2"})
 _ACTIVE_ARCHIVE = re.compile(
@@ -124,6 +143,42 @@ def _valid_https_url(value: str) -> bool:
     )
 
 
+def _variants(value):
+    return list(dict.fromkeys(part.strip() for part in value.split("|") if part.strip()))
+
+
+def _prompt_key(value, lang):
+    if lang == "KAA":
+        value = value.replace("I", "ı").replace("İ", "i")
+    value = value.translate(str.maketrans("’‘ʻʼ", "''''"))
+    return " ".join(value.casefold().split())
+
+
+def v2_publication_errors(values):
+    errors = [f"{header}: обязательное поле." for header in V2_REQUIRED if not values.get(header)]
+    for header, options in V2_CHOICES.items():
+        if values.get(header) and values[header] not in options:
+            errors.append(f"{header}: выберите значение из справочника.")
+    return errors
+
+
+def _validate_v2(values, errors):
+    # The export can contain unchanged Russian-only v1 records. Check those
+    # against the database before requiring the additional v2 fields.
+    if not values.get("Version"):
+        errors.extend(v2_publication_errors(values))
+    for lang in LANGUAGES:
+        if any(len(v) > 250 for v in _variants(values.get(f"Alternative Answers {lang}", ""))):
+            errors.append(f"Alternative Answers {lang}: каждый вариант не длиннее 250 символов.")
+    word, sense, version = (values.get(k) for k in ("Word ID", "Sense ID", "Version"))
+    if sense and not word:
+        errors.append("Укажите Word ID из выгрузки.")
+    if version and (not word or not sense or not re.fullmatch(r"[1-9][0-9]{0,9}", version)):
+        errors.append("Version: нужны оба ID и положительный целый номер версии.")
+    if word and sense and not version:
+        errors.append("Для изменения слова сохраните Version из выгрузки.")
+
+
 def read_vocabulary(data: bytes) -> dict:
     if not data or len(data) > _MAX_FILE:
         raise VocabularyValidationError("Допустим XLSX объёмом до 2 МБ.")
@@ -135,9 +190,25 @@ def read_vocabulary(data: bytes) -> dict:
         raise VocabularyValidationError(GENERIC_VOCABULARY_READ_ERROR) from None
 
     sheets = workbook.worksheets
-    if not sheets or len(sheets) != 1:
-        raise VocabularyValidationError("Поместите словарь на один лист.")
-    sheet = sheets[0]
+    v2 = len(sheets) == 3 and set(workbook.sheetnames) == {"Словарь", "Инструкция", "Справочники"}
+    if v2:
+        if workbook["Инструкция"]["A1"].value != "Stanford Dictionary v2.0":
+            raise VocabularyValidationError("Неизвестная версия. Скачайте шаблон Stanford Dictionary v2.0.")
+        for name in ("Инструкция", "Справочники"):
+            helper = workbook[name]
+            if helper.max_row > 1001 or helper.max_column > 64:
+                raise VocabularyValidationError("Превышен размер вспомогательного листа.")
+            if any(c.data_type == "f" for row in helper for c in row):
+                raise VocabularyValidationError(f"Лист «{name}»: формулы запрещены.")
+    elif len(sheets) != 1 or len(workbook.sheetnames) != 1:
+        raise VocabularyValidationError(
+            "Для v1 нужен один лист. Для v2 сохраните листы «Словарь», «Инструкция» и «Справочники»."
+        )
+    sheet = workbook["Словарь"] if v2 else sheets[0]
+    required = V2_REQUIRED if v2 else _REQUIRED
+    headers = V2_HEADERS if v2 else VOCABULARY_HEADERS
+    if sheet.max_column > 64:
+        raise VocabularyValidationError("Слишком много столбцов. Используйте исходный шаблон.")
 
     columns = {}
     errors = []
@@ -146,16 +217,16 @@ def read_vocabulary(data: bytes) -> dict:
             continue
         raw = cell.value
         header = raw.strip() if isinstance(raw, str) else None
-        if not header or header not in VOCABULARY_HEADERS or header in columns:
+        if not header or header not in headers or header in columns:
             errors.append(f"Строка 1, столбец {cell.column}: неизвестный или повторяющийся заголовок.")
         else:
             columns[header] = cell.column
 
-    for header in _REQUIRED:
+    for header in required:
         if header not in columns:
             errors.append(f"Строка 1: отсутствует столбец {header}.")
     if errors:
-        return {"rows": [], "errors": errors}
+        return {"rows": [], "errors": errors, **({"version": 2} if v2 else {})}
 
     if sheet.max_row > _MAX_ROWS + 1:
         raise VocabularyValidationError("Файл должен содержать не более 1 000 строк данных.")
@@ -166,30 +237,31 @@ def read_vocabulary(data: bytes) -> dict:
     prompts = {}
     set_sizes = {}
 
-    for row in sheet.iter_rows(min_row=2):
-        line = row[0].row
+    for line, row in enumerate(sheet.iter_rows(min_row=2), start=2):
+        if v2 and all(cell.value is None for cell in row):
+            continue
         row_errors = []
 
         for cell in row:
-            index = cell.column
             if cell.value is None:
                 continue
+            index = cell.column
             if index not in header_positions:
                 row_errors.append(f"Столбец {index} без заголовка.")
-            elif _cell_kind(cell) not in ("string", "number", "hyperlink"):
+            elif cell.data_type == "f" or _cell_kind(cell) not in ("string", "number", "hyperlink"):
                 row_errors.append(f"Столбец {index}: допустимы текст и числа. Формулы запрещены.")
 
         values = {}
         for header, index in columns.items():
             cell = sheet.cell(row=line, column=index)
-            if _is_number_cell(cell) and header not in ("Day", "Unit"):
+            if cell.value is not None and _is_number_cell(cell) and header not in ("Day", "Unit", "Version"):
                 row_errors.append(f"{header}: введите текст.")
             value = _read_cell_value(cell, header)
             if len(value) > (_LIMITS.get(header, 1000)):
                 row_errors.append(f"{header}: значение слишком длинное.")
             if has_unsafe_chars(value, allow_newlines=header in _MULTILINE):
                 row_errors.append(f"{header}: уберите управляющие и невидимые символы.")
-            if header in _REQUIRED and not value:
+            if not v2 and header in required and not value:
                 row_errors.append(f"{header}: обязательное поле.")
             values[header] = value
 
@@ -209,8 +281,10 @@ def read_vocabulary(data: bytes) -> dict:
             if value and not _valid_https_url(value):
                 row_errors.append(f"{header}: укажите корректную HTTPS-ссылку.")
 
-        if any(len(variant.strip()) > (_LIMITS.get("Word", 120))
-               for variant in get("Alternative Answers").split("|")):
+        if v2:
+            _validate_v2(values, row_errors)
+        answers = _variants(get("Alternative Answers EN" if v2 else "Alternative Answers"))
+        if any(len(variant) > 120 for variant in answers):
             row_errors.append("Alternative Answers: каждый вариант не длиннее 120 символов.")
 
         if not row_errors:
@@ -221,16 +295,12 @@ def read_vocabulary(data: bytes) -> dict:
                 "unit": get("Unit"),
                 "day": day,
                 "word": get("Word"),
-                "translation": get("Translation"),
+                "translation": get("Translation RU" if v2 else "Translation"),
                 "part_of_speech": get("Part of Speech"),
                 "definition": get("Definition"),
                 "example_1": get("Example 1"),
                 "example_2": get("Example 2"),
-                "alternative_answers": list(dict.fromkeys(
-                    variant.strip()
-                    for variant in get("Alternative Answers").split("|")
-                    if variant.strip()
-                )),
+                "alternative_answers": answers,
                 "image": get("Image"),
                 "audio": get("Audio"),
                 "word_key": get("Word ID"),
@@ -238,29 +308,44 @@ def read_vocabulary(data: bytes) -> dict:
             }
             if cefr:
                 item["cefr"] = cefr
+            if v2:
+                item["translations"] = {
+                    lang.lower(): {"prompt": get(f"Translation {lang}"),
+                                   "alternatives": _variants(get(f"Alternative Answers {lang}"))}
+                    for lang in LANGUAGES
+                }
+                item["type"] = get("Type") or "word"
+                item["version"] = int(get("Version")) if get("Version") else None
+                item.update({field.lower(): get(field) for field in V2_DETAILS})
 
             identity = (item["word_key"], item["sense_key"])
-            prompt = (item["level"], day, item["translation"].lower())
             set_key = (item["level"], day)
+            if v2:
+                keys = [
+                    (*set_key, lang, _prompt_key(get(f"Translation {lang}"), lang))
+                    for lang in LANGUAGES
+                    if get(f"Translation {lang}")
+                ]
+            else:
+                keys = [(*set_key, "", item["translation"].lower())]
 
-            previous_sense = senses.get(identity)
-            previous_prompt = prompts.get(prompt)
+            previous_sense = senses.get(identity) if all(identity) else None
             if previous_sense:
                 row_errors.append(f"Пара Word ID и Sense ID уже указана в строке {previous_sense}.")
-            if previous_prompt and not previous_sense:
-                row_errors.append(
-                    f"Перевод совпадает со строкой {previous_prompt} в том же дне и уровне."
-                )
+            for key in keys:
+                if key in prompts and not previous_sense:
+                    label = f"Перевод {key[2]}" if v2 else "Перевод"
+                    row_errors.append(f"{label} совпадает со строкой {prompts[key]} в том же дне и уровне.")
             if set_sizes.get(set_key, 0) >= 100:
                 row_errors.append("В одном учебном дне допускается до 100 слов.")
             if not row_errors:
                 rows.append(item)
                 senses[identity] = line
-                prompts[prompt] = line
+                prompts.update(dict.fromkeys(keys, line))
                 set_sizes[set_key] = set_sizes.get(set_key, 0) + 1
 
         errors.extend(f"Строка {line}: {error}" for error in row_errors)
 
     if not rows and not errors:
         errors.append("Добавьте хотя бы одну строку словаря.")
-    return {"rows": rows, "errors": errors}
+    return {"rows": rows, "errors": errors, **({"version": 2, "columns": list(columns)} if v2 else {})}

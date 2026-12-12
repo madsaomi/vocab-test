@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% load staff_ui %}
+{% block body_class %}admin-space{% endblock %}
 {% block title %}Настройки повторения — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<a href="{% url 'admin_overview' %}">Администратор</a><span class="crumb-sep">/</span><span>Повторение</span>{% endblock %}
 {% block page_title %}Повторение{% endblock %}
-{% block topbar_actions %}<span class="meta">Глобальные интервалы и шкала CEFR</span>{% endblock %}
+{% block topbar_actions %}<span class="meta">Для всех групп</span>{% endblock %}
 
 {% block content %}
-<div class="page">
+<div class="page desk desk-review">
   {% if rate_limited %}
   <div role="alert" class="notice notice-bad"><p>{{ rate_limited_message }}</p></div>
   {% elif status_message %}
@@ -18,29 +19,13 @@
   {% if not rate_limited %}
   {% if ladder %}
   <section class="section" aria-labelledby="ladder-heading">
-    <h2 id="ladder-heading" class="section-title">Лестница интервалов</h2>
-    <div class="panel table-wrap">
-      <table class="table">
-        <thead>
-          <tr>
-            <th scope="col">Ступень</th>
-            <th scope="col" class="num">Значение</th>
-            <th scope="col">Смысл</th>
-            <th scope="col">Относительно самой длинной</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for step in ladder %}
-          <tr>
-            <td>{{ step.step }}</td>
-            <td class="num" data-label="Значение">{{ step.value }}</td>
-            <td data-label="Смысл">{{ step.hint }}</td>
-            <td data-label="Относительно самой длинной">{% if step.share is not None %}<span class="cell-bar">{% share_bar step.share %}<span class="cell-bar-num">{{ step.share }}%</span></span>{% else %}<span class="tone-muted">—</span>{% endif %}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+    <h2 id="ladder-heading" class="section-title">График повторений</h2>
+    <ol class="review-track panel">
+      {% for step in ladder %}
+      <li><span class="step-label">{{ step.step }}</span><strong>{{ step.value }}</strong>
+        <span class="meta">{{ step.hint }}</span></li>
+      {% endfor %}
+    </ol>
   </section>
   {% endif %}
 
@@ -67,7 +52,7 @@
 
     <section class="section" aria-labelledby="mapping-heading">
       <h2 id="mapping-heading" class="section-title">Соответствие уровней CEFR</h2>
-      <p class="meta">Слова A1–B1 переходят в «Выучено» после месячной проверки. Если у слова нет CEFR, уровень берётся из столбца Level по этому списку. Пока соответствие не задано, такие слова повторяются каждые 60 дней. CEFR, указанный у слова, важнее списка. Чтобы удалить строку, оставьте CEFR пустым.</p>
+      <details class="desk-help"><summary>Как применяется шкала CEFR</summary><p class="meta">Слова A1–B1 переходят в «Выучено» после месячной проверки. Если у слова нет CEFR, уровень берётся из столбца Level по этому списку. Пока соответствие не задано, такие слова повторяются каждые 60 дней. CEFR, указанный у слова, важнее списка. Чтобы удалить строку, оставьте CEFR пустым.</p></details>
       {% if mapping_error %}
       <div role="alert" class="notice notice-bad"><p>{{ mapping_error }}</p></div>
       {% endif %}

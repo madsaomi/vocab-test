@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load staff_ui %}
+{% block body_class %}staff-space{% endblock %}
 {% block title %}Ученики — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<a href="{% url 'teacher_overview' %}">Учитель</a><span class="crumb-sep">/</span><span>Ученики</span>{% endblock %}
 {% block page_title %}Ученики{% endblock %}
@@ -12,8 +13,8 @@
 {% endblock %}
 
 {% block content %}
-<div class="page">
-  <p class="meta tabular-nums">Период {{ period_label }} по Ташкенту{% if has_groups %} · все ученики всех ваших групп{% endif %}</p>
+<div class="page desk workbench">
+  <p class="meta tabular-nums">Период {{ period_label }} по Ташкенту{% if has_groups %}{% endif %}</p>
 
   {% if rate_limited %}
   <div role="alert" class="notice notice-bad"><p>{{ rate_limited_message }}</p></div>
@@ -28,7 +29,7 @@
   <section class="section" aria-labelledby="students-heading">
     <div class="section-head">
       <h2 id="students-heading" class="section-title">Все ученики</h2>
-      <p class="meta">Сначала те, кому нужно внимание. Нажмите на заголовок столбца, чтобы отсортировать.</p>
+      <p class="meta">Сначала те, кому нужно внимание.</p>
     </div>
     {% include "staff/_list_toolbar.html" %}
     {% include "staff/_list_empty.html" %}

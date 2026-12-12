@@ -33,7 +33,7 @@
     <div class="s-deck-cards">
     {% for item in words %}
     <article id="word-{{ item.position }}" class="word-card" data-deck-card>
-      <p class="meta tabular-nums s-card-count">{{ item.position }} / {{ words|length }}</p>
+      <p class="meta tabular-nums s-card-count">Карточка {{ item.position }} из {{ words|length }}</p>
       <div class="s-card-head">
         <h3 lang="en" class="word-entry-term">
           {{ item.word }}{% if item.part_of_speech %}<span class="word-pos"><span class="sr-only">Часть речи: </span>{{ item.part_of_speech }}</span>{% endif %}

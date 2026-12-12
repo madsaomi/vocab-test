@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load staff_ui %}
+{% block body_class %}admin-space{% endblock %}
 {% block title %}Календарь группы «{{ group.name }}» — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<a href="{% url 'admin_overview' %}">Администратор</a><span class="crumb-sep">/</span><a href="{% url 'admin_groups' %}">Группы</a><span class="crumb-sep">/</span><span>{{ group.name }}</span>{% endblock %}
 {% block page_title %}Календарь группы «{{ group.name }}»{% endblock %}
@@ -75,7 +76,7 @@
       </form>
     </div>
     {% if preview_days %}
-    <div class="panel table-wrap">
+    <div class="panel table-wrap" role="region" aria-labelledby="preview-heading" tabindex="0">
       <table class="table">
         <thead>
           <tr>
@@ -109,7 +110,7 @@
   <section class="section" aria-labelledby="pauses-heading">
     <h2 id="pauses-heading" class="section-title">Праздники и паузы</h2>
     {% if pauses %}
-    <div class="panel table-wrap">
+    <div class="panel table-wrap" role="region" aria-labelledby="pauses-heading" tabindex="0">
       <table class="table">
         <thead>
           <tr>

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load staff_ui %}
+{% block body_class %}staff-space{% endblock %}
 {% block title %}Группы — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<a href="{% url 'teacher_overview' %}">Учитель</a><span class="crumb-sep">/</span><span>Группы</span>{% endblock %}
 {% block page_title %}Группы{% endblock %}
@@ -13,14 +14,14 @@
 {% endblock %}
 
 {% block content %}
-<div class="page">
+<div class="page desk workbench">
   {% if rate_limited %}
   <div role="alert" class="notice notice-bad">
     <p>{{ rate_limited_message }}</p>
   </div>
   {% elif groups %}
   <p class="meta tabular-nums">Период {{ period_label }} по Ташкенту</p>
-  {% include "staff/_kpis.html" %}
+  {% include "staff/_report_metrics.html" %}
   {% include "teacher/_groups_table.html" %}
   {% else %}
   <div class="empty">

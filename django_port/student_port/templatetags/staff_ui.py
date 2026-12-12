@@ -35,7 +35,7 @@ def icon(name, size=18):
 
 
 @register.simple_tag(takes_context=True)
-def sort_th(context, key, label, num=False, default_dir="asc"):
+def sort_th(context, key, label, num=False, default_dir="asc", link_only=False):
     """A sortable <th>: a GET link that toggles the direction of the active column."""
     request = context["request"]
     active = context.get("sort_key", "")
@@ -51,10 +51,10 @@ def sort_th(context, key, label, num=False, default_dir="asc"):
     url = query_string(request, sort=key, dir=next_dir, page=None)
     classes = "num" if num else ""
     suffix = format_html(' <span class="sort-mark" aria-hidden="true">{}</span>', mark) if mark else ""
-    return format_html(
-        '<th scope="col" class="{}" aria-sort="{}"><a class="sort-link" href="{}">{}{}</a></th>',
-        classes, aria, url, label, suffix,
-    )
+    link = format_html('<a class="sort-link" href="{}">{}{}</a>', url, label, suffix)
+    if link_only:
+        return link
+    return format_html('<th scope="col" class="{}" aria-sort="{}">{}</th>', classes, aria, link)
 
 
 def _num(value):

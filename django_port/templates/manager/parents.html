@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% load staff_ui %}
+{% block body_class %}staff-space{% endblock %}
 {% block title %}Родители — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<a href="{% url 'manager_overview' %}">Менеджер</a><span class="crumb-sep">/</span><span>Родители</span>{% endblock %}
 {% block page_title %}Родители{% endblock %}
-{% block topbar_actions %}<span class="meta">Привязка Telegram: сначала ученики без привязанного родителя.</span>{% endblock %}
+{% block topbar_actions %}{% if report and students %}<a class="btn btn-secondary btn-sm" href="#notifications">История уведомлений</a>{% endif %}{% endblock %}
 
 {% block content %}
-<div class="page">
+<div class="page desk workbench">
   {% if report_error %}
   <div role="alert" class="notice notice-bad">
     <p>{{ report_error }}</p>
@@ -33,7 +34,7 @@
 
   {% if report %}
   {% if students %}
-  {% include "staff/_kpis.html" %}
+  {% include "staff/_report_metrics.html" %}
 
   <section class="section" id="students" aria-labelledby="students-heading">
     <div class="section-head">

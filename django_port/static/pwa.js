@@ -2,6 +2,54 @@
 (function () {
   "use strict";
 
+  function bindInstall(install) {
+    if (!install) return;
+    var button = install.querySelector("[data-install-button]");
+    var help = install.querySelector("[data-install-help]");
+    install.hidden = window.matchMedia("(display-mode: standalone)").matches || !!navigator.standalone;
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+      help.textContent = "В Safari нажмите «Поделиться», затем «На экран Домой» и «Добавить».";
+    }
+    window.addEventListener("beforeinstallprompt", function (event) {
+      event.preventDefault();
+      help.hidden = true;
+      button.hidden = false;
+      button.onclick = async function () {
+        button.hidden = true;
+        try {
+          await event.prompt();
+          if ((await event.userChoice).outcome === "accepted") install.hidden = true;
+        } catch (error) {
+          // The browser can revoke the prompt. Keep manual instructions available.
+        } finally {
+          help.hidden = false;
+          button.onclick = null;
+        }
+      };
+    });
+    window.addEventListener("appinstalled", function () { install.hidden = true; });
+  }
+
+  function bindConnection(banner) {
+    if (!banner) return;
+    var dismiss;
+    function showConnection() {
+      window.clearTimeout(dismiss);
+      var offline = !navigator.onLine;
+      banner.hidden = false;
+      banner.textContent = offline ? "Нет сети. Проверьте подключение к интернету." : "Соединение восстановлено";
+      banner.classList.toggle("reconnected", !offline);
+      if (!offline) dismiss = window.setTimeout(function () { banner.hidden = true; }, 3500);
+    }
+    window.addEventListener("offline", showConnection);
+    window.addEventListener("online", showConnection);
+    if (!navigator.onLine) showConnection();
+  }
+
+  bindInstall(document.querySelector("[data-install]"));
+  bindConnection(document.querySelector("[data-connection]"));
+
   var DRAFT_PREFIXES = ["sv_offline_draft_v1:", "sv_typing_draft_v1:"];
   var CLEAR_TIMEOUT_MS = 500;
 
@@ -38,7 +86,9 @@
     }
     return window.caches.keys()
       .then(function (keys) {
-        return Promise.all(keys.map(function (key) { return window.caches.delete(key); }));
+        return Promise.all(keys
+          .filter(function (key) { return key.startsWith("stanford-vocab-") && !key.startsWith("stanford-vocab-shell-"); })
+          .map(function (key) { return window.caches.delete(key); }));
       })
       .catch(function () {});
   }
