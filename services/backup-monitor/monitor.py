@@ -18,14 +18,19 @@ def request(url, auth=None, data=None):
         return json.load(response)
 
 
-def versions():
+def authorize():
     pair = os.environ["B2_ID"] + ":" + os.environ["B2_KEY"]
     auth = request("https://api.backblazeb2.com/b2api/v2/b2_authorize_account",
                    "Basic " + base64.b64encode(pair.encode()).decode())
     scope = auth["allowed"]
     if scope["bucketName"] != BUCKET or scope["namePrefix"]:
         raise ValueError("wrong bucket scope")
-    query = {"bucketId": scope["bucketId"], "maxFileCount": 1000}
+    return auth
+
+
+def versions(auth=None):
+    auth = auth or authorize()
+    query = {"bucketId": auth["allowed"]["bucketId"], "maxFileCount": 1000}
     while True:
         page = request(auth["apiUrl"] + "/b2api/v2/b2_list_file_versions",
                        auth["authorizationToken"], query)
