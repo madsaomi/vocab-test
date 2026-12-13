@@ -4,6 +4,7 @@ from unittest.mock import patch
 import monitor
 
 
+@patch("monitor.authorize", new=lambda: {"accountId": "demo"})
 class MonitorTest(unittest.TestCase):
     now = datetime(2026, 12, 12, 22, 30, tzinfo=UTC)
 
@@ -35,3 +36,26 @@ class MonitorTest(unittest.TestCase):
     def test_missing_notifies(self, files, notify):
         monitor.main()
         notify.assert_called_once()
+
+    @patch("monitor.request")
+    def test_storage_totals_all_buckets_not_just_backups(self, request):
+        auth = dict(apiUrl="https://example.invalid", authorizationToken="test",
+                    accountId="demo", allowed=dict(bucketId=None, namePrefix=None,
+                    capabilities=["listFiles", "listBuckets"]))
+        request.side_effect = [
+            {"buckets": [{"bucketId":"a"}, {"bucketId":"b"}]},
+            {"files":[self.file(size=6_000_000_000)], "nextFileName":None},
+            {"files":[self.file(size=2_000_000_000)], "nextFileName":None},
+        ]
+        total = monitor.account_bytes(auth, "demo")
+        self.assertEqual(total, 8_000_000_000)
+        messages = monitor.alerts([], self.now, total)
+        self.assertEqual(len(messages), 2)
+        self.assertIn("8.00", messages[1])
+
+    def test_reject_partial_or_download_capable_usage_key(self):
+        for scope in [dict(bucketId="one"), dict(namePrefix="a"),
+                      dict(capabilities=["listFiles", "listBuckets", "readFiles"])]:
+            allowed = dict(bucketId=None, namePrefix=None, capabilities=["listFiles","listBuckets"])
+            with self.assertRaises(ValueError):
+                monitor.account_bytes(dict(allowed=allowed | scope, accountId="demo"), "demo")

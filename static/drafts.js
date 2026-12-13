@@ -215,6 +215,7 @@
   function saveOfflineDraft(input, storageArg) {
     assertNoAnswerKeys(input);
     var storage = storageArg === undefined ? defaultStorage() : storageArg;
+    if (!storage) return null;
     var roundNumber = normalizeRoundNumber(input.round_number);
     var ctx = {
       sessionKind: input.session_kind,
@@ -240,12 +241,10 @@
       saved_at: typeof input.saved_at === "string" ? input.saved_at : new Date().toISOString(),
     };
     assertNoAnswerKeys(draft);
-    if (storage) {
-      try {
-        storage.setItem(offlineDraftKey(ctx), JSON.stringify(draft));
-      } catch (_err) {
-        // Ignore storage quota errors cleanly.
-      }
+    try {
+      storage.setItem(offlineDraftKey(ctx), JSON.stringify(draft));
+    } catch (_err) {
+      return null;
     }
     return draft;
   }
@@ -483,6 +482,8 @@
       }
 
       var matchesActive = Boolean(activeFormCtrl && activeFormCtrl.key === key);
+      // A previous answer may still be queued if replacing it failed.
+      if (matchesActive && activeFormCtrl.saveFailed) return next();
       var formForDraft = matchesActive ? activeFormCtrl.form : null;
       var endpointPath = resolveFormEndpoint(formForDraft, draft);
 
@@ -583,6 +584,7 @@
       return;
     }
     void syncOfflineDrafts().then(function (result) {
+      if (activeFormCtrl && activeFormCtrl.saveFailed) return;
       if (result.shouldRefresh) {
         if (activeFormCtrl && result.syncedActive) {
           window.location.assign(result.nextUrl || window.location.pathname);
@@ -774,6 +776,7 @@
 
     activeFormCtrl = {
       key: slotKey,
+      saveFailed: false,
       ctx: ctx,
       form: form,
       showStatus: showStatus,
@@ -810,7 +813,7 @@
     if (input) {
       input.addEventListener("input", function () {
         saveTypingDraft(ctx, input.value);
-        if (statusTone === "bad") {
+        if (statusTone === "bad" && !activeFormCtrl.saveFailed) {
           clearStatus();
         }
       });
@@ -856,6 +859,11 @@
           step: step,
           answer: written,
         });
+        activeFormCtrl.saveFailed = !saved;
+        if (!saved) {
+          showStatus("Не удалось сохранить ответ. Не закрывайте вкладку. Проверьте соединение и отправьте ответ ещё раз.", "bad");
+          return;
+        }
         clientEventId = saved.client_event_id;
         removeTypingDraft(ctx);
         showStatus(message || OFFLINE_SAVED_MESSAGE, tone || "near");

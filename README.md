@@ -50,3 +50,19 @@ docker compose -f compose.yaml -f compose.test.yaml down
 - [Настройка Railway и пути сборки](docs/deployment/STAGING.md)
 
 В админке работают проверка, импорт и экспорт переводов RU, UZ и KAA. Учебные задания пока используют русские подсказки. Следующий этап — управление отдельными словами и историей версий.
+
+## Автоматические проверки
+
+[GitHub Actions](.github/workflows/checks.yml) запускает три задания при push, pull request и ручном запуске. Доступ к репозиторию только на чтение. Ключи production для тестов не нужны. Django и SQL используют временный PostgreSQL, мониторинг проверяется в контейнере без сети, браузерные тесты работают в Chromium на тестовых формах.
+
+Для локального запуска Django и SQL используйте команды выше. Из корня репозитория для остальных тестов выполните
+
+```sh
+docker build -t restore-tests -f services/backup-monitor/restore.Dockerfile services/backup-monitor
+docker run --rm --network none -v "${PWD}/services/backup-monitor:/check:ro" restore-tests python -B -m unittest discover
+npm install --ignore-scripts --no-save --no-package-lock playwright@1.66.0
+npx playwright install chromium
+node --test tests/browser/*.cjs
+```
+
+[Регламент резервного копирования и восстановления](services/backup-monitor/RESTORE.md)

@@ -7,3 +7,5 @@ __pycache__
 staticfiles
 *.dump
 *.bak
+
+node_modules/

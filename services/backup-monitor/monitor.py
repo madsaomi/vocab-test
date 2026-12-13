@@ -18,19 +18,23 @@ def request(url, auth=None, data=None):
         return json.load(response)
 
 
-def authorize():
-    pair = os.environ["B2_ID"] + ":" + os.environ["B2_KEY"]
-    auth = request("https://api.backblazeb2.com/b2api/v2/b2_authorize_account",
+def _login(prefix):
+    pair = os.environ[prefix + "_ID"] + ":" + os.environ[prefix + "_KEY"]
+    return request("https://api.backblazeb2.com/b2api/v2/b2_authorize_account",
                    "Basic " + base64.b64encode(pair.encode()).decode())
+
+
+def authorize():
+    auth = _login("B2")
     scope = auth["allowed"]
     if scope["bucketName"] != BUCKET or scope["namePrefix"]:
         raise ValueError("wrong bucket scope")
     return auth
 
 
-def versions(auth=None):
+def versions(auth=None, bucket_id=None):
     auth = auth or authorize()
-    query = {"bucketId": auth["allowed"]["bucketId"], "maxFileCount": 1000}
+    query = {"bucketId": bucket_id or auth["allowed"]["bucketId"], "maxFileCount": 1000}
     while True:
         page = request(auth["apiUrl"] + "/b2api/v2/b2_list_file_versions",
                        auth["authorizationToken"], query)
@@ -40,7 +44,18 @@ def versions(auth=None):
         query.update(startFileName=page["nextFileName"], startFileId=page["nextFileId"])
 
 
-def alerts(files, now):
+def account_bytes(auth, expected_account):
+    scope = auth["allowed"]
+    if (auth["accountId"] != expected_account or scope["bucketId"] or scope["namePrefix"]
+            or set(scope["capabilities"]) != {"listFiles", "listBuckets"}):
+        raise ValueError("Expected a metadata-only B2 usage key")
+    result = request(auth["apiUrl"] + "/b2api/v2/b2_list_buckets",
+                     auth["authorizationToken"], {"accountId": auth["accountId"]})
+    return sum(item["contentLength"] for bucket in result["buckets"]
+               for item in versions(auth, bucket["bucketId"]))
+
+
+def alerts(files, now, account_total=None):
     due = now.replace(hour=22, minute=0, second=0, microsecond=0)
     if now < due + timedelta(minutes=30):
         due -= timedelta(days=1)
@@ -57,8 +72,11 @@ def alerts(files, now):
     messages = []
     if not fresh:
         messages.append("После 03:00 по Ташкенту в B2 нет новой копии. Проверьте логи Railway backup.")
+    if account_total is not None:
+        used = account_total
     if used >= 8_000_000_000:
-        messages.append(f"В бакете резервных копий занято {used / 1e9:.2f} из 10 ГБ.")
+        where = "В аккаунте B2" if account_total is not None else "В бакете резервных копий"
+        messages.append(f"{where} занято {used / 1e9:.2f} из 10 ГБ.")
     return messages
 
 
@@ -72,8 +90,17 @@ def notify(messages):
 
 def main():
     failed = False
+    total = None
     try:
-        messages = alerts(versions(), datetime.now(UTC))
+        auth = authorize()
+        if os.getenv("B2_USAGE_ID") or os.getenv("B2_USAGE_KEY"):
+            try:
+                total = account_bytes(_login("B2_USAGE"), auth["accountId"])
+            except Exception:
+                failed = True
+        messages = alerts(versions(auth), datetime.now(UTC), total)
+        if failed:
+            messages.append("Не удалось подсчитать объём всех бакетов B2. Проверьте ключ учёта места.")
     except Exception:
         failed = True
         messages = ["Не удалось проверить резервные копии и место в B2. Проверьте доступ backup-monitor."]

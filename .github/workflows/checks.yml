@@ -1,0 +1,59 @@
+name: Vocabulary checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  django:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COMPOSE_FILE: compose.yaml:compose.test.yaml
+      COMPOSE_PROJECT_NAME: vocabulary-ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker compose build web
+      - name: Django checks, PostgreSQL and application tests
+        run: |
+          docker compose run --rm web python manage.py check
+          docker compose run --rm web python manage.py makemigrations --check --dry-run
+          docker compose run --rm web
+      - if: always()
+        run: docker compose down --volumes
+  monitoring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Backup scripts and isolated monitor tests
+        run: |
+          bash -n deploy/backup.sh
+          docker build -t restore-tests -f services/backup-monitor/restore.Dockerfile services/backup-monitor
+          docker run --rm --network none -v "$PWD/services/backup-monitor:/check:ro" restore-tests python -B -m unittest discover -v
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          for file in static/*.js; do node --check "$file"; done
+          npm install --ignore-scripts --no-save --no-package-lock playwright@1.66.0
+          npx playwright install --with-deps chromium
+          node --test tests/browser/*.cjs

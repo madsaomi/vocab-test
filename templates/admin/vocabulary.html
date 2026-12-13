@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load staff_ui %}
+{% load staff_ui static %}
 {% block body_class %}admin-space{% endblock %}
 {% block title %}Импорт словаря — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<a href="{% url 'admin_overview' %}">Администратор</a><span class="crumb-sep">/</span><span>Словарь</span>{% endblock %}
@@ -20,6 +20,7 @@
         <div class="field-group">
           <label class="field-label" for="vocab-file">Выберите файл словаря (.xlsx)</label>
           <input class="text-input" id="vocab-file" type="file" name="file" accept=".xlsx" required>
+          <script src="{% static 'file-status.js' %}" defer></script>
         </div>
         <div class="actions">
           <button type="submit" class="btn {% if import_id %}btn-secondary{% else %}btn-primary{% endif %}">Предпросмотр →</button>

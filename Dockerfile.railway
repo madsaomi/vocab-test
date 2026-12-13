@@ -20,6 +20,7 @@ COPY config/ config/
 COPY static/ static/
 COPY templates/ templates/
 COPY deploy/ deploy/
+COPY services/backup-monitor/integrity.py services/backup-monitor/
 COPY database/compat/ database/compat/
 COPY database/sql/ database/sql/
 COPY database/migrations/ /legacy/migrations/

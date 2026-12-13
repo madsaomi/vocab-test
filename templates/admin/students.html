@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load staff_ui %}
+{% load staff_ui static %}
 {% block body_class %}admin-space{% endblock %}
 {% block title %}Ученики — Stanford Vocabulary{% endblock %}
 {% block breadcrumbs %}<a href="{% url 'admin_overview' %}">Администратор</a><span class="crumb-sep">/</span><span>Ученики</span>{% endblock %}
@@ -54,6 +54,7 @@
       <a class="text-link" href="?template=xlsx">Скачать шаблон Excel</a>
       <p>На одном листе укажите в A1 «Имя», в B1 «Логин». Пустые логины заполнятся автоматически. При ошибке весь импорт отменится.</p>
       <input type="file" id="sheet" name="file" accept=".xlsx" required>
+      <script src="{% static 'file-status.js' %}" defer></script>
       <button class="btn btn-primary">Загрузить и выдать пароли</button>
     </form>
   </details>

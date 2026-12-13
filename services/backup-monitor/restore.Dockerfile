@@ -6,6 +6,6 @@ RUN echo 'create_main_cluster = false' > /tmp/createcluster.conf \
     && rm -rf /var/lib/apt/lists/*
 ENV PATH="/usr/lib/postgresql/17/bin:${PATH}"
 WORKDIR /check
-COPY monitor.py heartbeat.py restore.py ./
+COPY monitor.py heartbeat.py restore.py integrity.py ./
 USER postgres
-CMD ["python", "-u", "restore.py"]
+CMD ["timeout", "-k", "1m", "50m", "python", "-u", "restore.py"]

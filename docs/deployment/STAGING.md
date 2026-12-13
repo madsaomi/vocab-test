@@ -171,45 +171,19 @@ DATABASE_URL="$OWNER_DATABASE_URL" python manage.py create_admin you@example.com
 
 ## 6. Сервис `backup` (ночной бэкап во внешнее хранилище)
 
-### 6.1 Хранилище (пример для Cloudflare R2)
-1. Cloudflare → R2 → **Create bucket** `vocab-backups` (Location: Automatic).
-2. R2 → **Manage API tokens** → Create token с правом **Object Read & Write** только на этот бакет.
-   Сохраните Access Key ID, Secret Access Key и S3 endpoint вида
-   `https://<account-id>.r2.cloudflarestorage.com`.
-3. Рекомендуется включить в бакете правило удаления объектов старше 30 дней (Object lifecycle rules).
+### 6.1 Хранилище
 
-### 6.2 Сервис
-1. **+ Create** → имя `backup`, **Config file:** `/deploy/railway.backup.json`.
-   Расписание `0 22 * * *` (UTC), то есть 03:00 по Ташкенту.
-2. Variables:
+Для production используется приватный бакет Backblaze B2. Для staging создайте отдельный бакет и независимые ключи. Не подключайте к staging переменные рабочей базы. Расписание backup — 22:00 UTC (03:00 в Ташкенте). Сервис использует Dockerfile.railway и запускает bash /app/deploy/backup.sh.
 
-```
-BACKUP_DATABASE_URL=${{Postgres.DATABASE_URL}}
-BACKUP_PASSPHRASE=<секрет 5>
-BACKUP_S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
-BACKUP_S3_BUCKET=vocab-backups
-BACKUP_S3_REGION=auto
-BACKUP_S3_ACCESS_KEY_ID=<из R2>
-BACKUP_S3_SECRET_ACCESS_KEY=<из R2>
-```
+Для S3 задайте BACKUP_S3_ENDPOINT (HTTPS-адрес региона бакета), BACKUP_S3_REGION, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY_ID и BACKUP_S3_SECRET_ACCESS_KEY. Отдельно нужны BACKUP_DATABASE_URL и BACKUP_PASSPHRASE. Сохраните копию пароля шифрования вне Railway. Срок хранения всех версий не ограничен.
 
-3. **Run now** → в логе не должно быть ошибок, а в бакете должен появиться файл
-   `vocab-<дата>-….dump.gz.enc`. Если загрузка падает с ошибкой подписи (`SignatureDoesNotMatch` или
-   похожей), пришлите мне текст: подпись S3 у нас ещё не проверялась на настоящем хранилище.
+### 6.2 Проверка и восстановление
 
-### 6.3 Учебное восстановление (обязательно один раз на staging)
-Скачайте файл из бакета в текущую папку и выполните команду. openssl попросит `BACKUP_PASSPHRASE`,
-вводимые символы не отображаются:
-
-```powershell
-docker run --rm -it -v "${PWD}:/w" postgres:17-alpine sh -c "openssl enc -d -aes-256-cbc -pbkdf2 -in /w/<файл>.dump.gz.enc | gunzip > /w/restore.dump && pg_restore --list /w/restore.dump | head"
-```
-
-Если появился список объектов (таблицы, функции), бэкап читается. Полное восстановление в пустую
-базу сделаем вместе, когда дойдём до production.
+1. После успешной загрузки найдите в бакете новый зашифрованный архив. По умолчанию backup-monitor контролирует все версии одного бакета, порог 8 ГБ. Для учёта всего аккаунта задайте только этому сервису B2_USAGE_ID и B2_USAGE_KEY от ключа без ограничений по бакету и префиксу, ровно с правами listBuckets и listFiles. Не выдавайте ему право скачивания файлов других бакетов. Проверьте, что этот ключ относится к тому же аккаунту.
+2. Следуйте [инструкции B2 по полному восстановлению](../../services/backup-monitor/RESTORE.md). Восстановление выполняется на временном PostgreSQL. Для старых архивов без контрольных данных сверка количества записей с оригиналом недоступна.
+3. Убедитесь в успешном завершении pg_restore, проверок схемы и pg_amcheck, а также в удалении временной базы. Просмотр оглавления архива не проверяет восстановление данных.
 
 ---
-
 ## 7. Что проверить на staging (чек-лист)
 
 - [ ] `/healthz` → 200, сайт открывается по HTTPS, а по `http://` перенаправляет на HTTPS

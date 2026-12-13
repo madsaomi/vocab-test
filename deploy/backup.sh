@@ -12,15 +12,22 @@ umask 077
 
 archive=$(mktemp)
 raw_dump=$(mktemp)
-trap 'rm -f -- "$archive" "$raw_dump"' EXIT
+manifest=$(mktemp)
+trap 'rm -f -- "$archive" "$raw_dump" "$manifest"' EXIT
+export PYTHONPATH="$(dirname "$0")/../services/backup-monitor${PYTHONPATH:+:$PYTHONPATH}"
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
 dump_database() {
-    python - <<'PY'
+    python - "$manifest" <<'PY'
+import json
 import os
+import subprocess
+import sys
 
+import psycopg
 from psycopg.conninfo import conninfo_to_dict
+from integrity import SUMMARY_SQL
 
 try:
     options = conninfo_to_dict(os.environ["BACKUP_DATABASE_URL"])
@@ -52,7 +59,19 @@ env.update({variables[key]: value for key, value in options.items()})
 env.pop("BACKUP_DATABASE_URL", None)
 env.pop("BACKUP_PASSPHRASE", None)
 try:
-    os.execvpe("pg_dump", ["pg_dump", "-w", "-Fc"], env)
+    # Keep the exporting transaction alive until pg_dump finishes importing it.
+    with psycopg.connect(**options) as db:
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        db.execute("SET LOCAL row_security = off")
+        snapshot = db.execute("SELECT pg_export_snapshot()").fetchone()[0]
+        summary = db.execute(SUMMARY_SQL).fetchone()[0]
+        subprocess.run(["pg_dump", "-w", "-Fc", "--snapshot=" + snapshot], env=env, check=True)
+        with open(sys.argv[1], "w") as file:
+            json.dump(summary, file)
+except psycopg.Error:
+    raise SystemExit("Database snapshot capture failed.") from None
+except subprocess.CalledProcessError:
+    raise SystemExit("pg_dump failed.") from None
 except OSError:
     raise SystemExit("pg_dump could not be started.") from None
 PY
@@ -72,14 +91,19 @@ if [ "$dump_bytes" -lt "$min_dump_bytes" ] || [ "$(head -c 5 "$raw_dump")" != "P
     exit 1
 fi
 
-if ! gzip -c <"$raw_dump" | openssl enc -aes-256-cbc -pbkdf2 \
+if ! gzip -nc <"$raw_dump" | python -c '
+import json, sys
+from integrity import add_manifest
+with open(sys.argv[1]) as file:
+    add_manifest(json.load(file), sys.stdin.buffer, sys.stdout.buffer)
+' "$manifest" | openssl enc -aes-256-cbc -pbkdf2 \
     -salt -pass env:BACKUP_PASSPHRASE -out "$archive"; then
     printf '%s\n' 'Database backup encryption failed.' >&2
     exit 1
 fi
 rm -f -- "$raw_dump"
 
-object_name="vocab-$(date -u +%Y%m%dT%H%M%SZ)-${archive##*/}.dump.gz.enc"
+object_name="vocab-$(date -u +%Y%m%dT%H%M%SZ)-v1.${archive##*/}.dump.gz.enc"
 target="${BACKUP_S3_ENDPOINT%/}/${BACKUP_S3_BUCKET}/${object_name}"
 case $target in
     *[[:cntrl:]]*)

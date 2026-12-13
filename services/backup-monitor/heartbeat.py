@@ -1,6 +1,7 @@
 """Weekly restore heartbeat. UTC Saturday 23:00 is Sunday 04:00 in Tashkent."""
 import base64
 import hashlib
+import json
 import os
 from datetime import UTC, datetime, timedelta
 from urllib.request import Request, urlopen
@@ -8,6 +9,9 @@ from urllib.request import Request, urlopen
 import monitor
 
 FIRST_CHECK = datetime(2026, 12, 19, 23, 30, tzinfo=UTC)
+PREFIX = "vocab-restore-start/"
+START_WINDOW = timedelta(minutes=30)
+FINISH_WINDOW = timedelta(minutes=90)
 
 
 def scheduled(now):
@@ -17,22 +21,29 @@ def scheduled(now):
 
 
 def marker(start):
-    return f"vocab-restore-start/{start:%Y%m%dT%H%MZ}.txt"
+    return f"{PREFIX}{start:%Y%m%dT%H%MZ}.txt"
 
 
 def record(now):
     start = scheduled(now)
-    if now >= start + timedelta(minutes=30):
+    if now >= start + START_WINDOW:
         print("Outside the scheduled window")
         return
-    # One tiny file per week, distinct from the .dump.gz.enc archive prefix/suffix.
+    return upload(marker(start), now)
+
+
+def finish(run_id, status):
+    if run_id:
+        upload(f"{PREFIX}{run_id}.{status}.txt", datetime.now(UTC))
+
+
+def upload(name, now):
     pair = os.environ["START_ID"] + ":" + os.environ["START_KEY"]
     auth = monitor.request("https://api.backblazeb2.com/b2api/v2/b2_authorize_account",
                            "Basic " + base64.b64encode(pair.encode()).decode())
     scope = auth["allowed"]
-    name = marker(start)
-    if scope["bucketName"] != monitor.BUCKET or not name.startswith(scope["namePrefix"] or ""):
-        raise ValueError("wrong bucket")
+    if scope["bucketName"] != monitor.BUCKET or scope["namePrefix"] != PREFIX:
+        raise ValueError("wrong marker key scope")
     target = monitor.request(auth["apiUrl"] + "/b2api/v2/b2_get_upload_url",
                              auth["authorizationToken"], {"bucketId": scope["bucketId"]})
     body = now.isoformat().encode()
@@ -41,23 +52,46 @@ def record(now):
     with urlopen(Request(target["uploadUrl"], data=body, headers=headers), timeout=15) as response:
         if response.status != 200:
             raise RuntimeError("upload failed")
-    print("Restore start recorded")
+        file_id = json.load(response)["fileId"]
+    print("Restore marker recorded")
+    return file_id
 
 
-def check(now):
+def check(now, mode="start"):
     start = scheduled(now)
-    if now < start + timedelta(minutes=30):
+    if mode not in ("start", "finish"):
+        raise ValueError("invalid WATCH_MODE")
+    if now < start + (START_WINDOW if mode == "start" else FINISH_WINDOW):
         raise ValueError("too early")
     label = (start + timedelta(hours=5)).strftime("%d.%m.%Y")
+    # B2 lists versions by filename. A completion can appear before its start.
+    runs = []
+    outcomes = {}
     try:
-        found = any(f["fileName"] == marker(start) and f["action"] == "upload"
-                    and f["contentLength"] > 0 and start.timestamp()*1000 <= f["uploadTimestamp"]
-                    <= (start + timedelta(minutes=30)).timestamp()*1000 for f in monitor.versions())
+        for f in monitor.versions():
+            name = f["fileName"]
+            if not name.startswith(PREFIX) or f["action"] != "upload" or f["contentLength"] <= 0:
+                continue
+            stamp = f["uploadTimestamp"]
+            if not start.timestamp()*1000 <= stamp <= (start + FINISH_WINDOW).timestamp()*1000:
+                continue
+            if name == marker(start) and stamp <= (start + START_WINDOW).timestamp()*1000:
+                if mode == "start":
+                    return
+                runs.append((f["fileId"], stamp))
+            elif name.endswith((".ok.txt", ".notified.txt")):
+                outcomes[name] = max(stamp, outcomes.get(name, 0))
     except Exception:
-        return f"{label}: не удалось проверить запуск restore-check. Проверьте B2 и Railway restore-watch."
-    if not found:
+        phase, service = ("запуск", "restore-watch") if mode == "start" else ("завершение", "restore-finish")
+        return f"{label}: не удалось проверить {phase} restore-check. Проверьте B2 и Railway {service}."
+    if mode == "start":
         return (f"{label}: нет отметки запуска restore-check с 04:00 до 04:30 по Ташкенту. "
                 "Проверьте расписание и логи Railway, а также запись отметки в B2.")
+    for run_id, stamp in runs:
+        if not any(outcomes.get(f"{PREFIX}{run_id}.{status}.txt", 0) >= stamp
+                   for status in ("ok", "notified")):
+            return (f"{label}: нет отметки завершения restore-check к 05:30 по Ташкенту. "
+                    "Проверьте логи Railway и запись отметок в B2.")
 
 
 def main():
@@ -65,7 +99,8 @@ def main():
     if now < FIRST_CHECK:
         print("First monitored run is 2026-12-20 in Tashkent")
         return
-    message = check(now)
+    mode = os.environ.get("WATCH_MODE", "start")
+    message = check(now, mode)
     if message:
         try:
             monitor.notify([message])
@@ -73,7 +108,7 @@ def main():
             raise SystemExit("Owner alert failed") from None
         print("Owner notified")
     else:
-        print("Restore start confirmed")
+        print("No restore alert:", mode)
 
 
 if __name__ == "__main__":

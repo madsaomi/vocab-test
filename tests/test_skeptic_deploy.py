@@ -1257,6 +1257,31 @@ class BackupScriptTests(SimpleTestCase):
         self.bin.mkdir()
         self.dump_file = self.tmp / "dump.bin"
         self.dump_file.write_bytes(self.DUMP)
+        # Keep libpq URL parsing real, replace only the external database.
+        (self.bin / "sitecustomize.py").write_text("""
+import os
+import psycopg
+
+class Snapshot:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        pass
+
+    def execute(self, sql):
+        self.sql = sql
+        if os.getenv('FAIL_SNAPSHOT'):
+            raise psycopg.DatabaseError('private diagnostic')
+        return self
+
+    def fetchone(self):
+        if 'pg_export_snapshot' in self.sql:
+            return ('0001-0002-1',)
+        return ({'counts': {'public.profiles': 7}, 'migrations': ['student_port.0001_initial']},)
+
+psycopg.connect = lambda *args, **kwargs: Snapshot()
+""")
         write_executable(self.bin, "pg_dump", (
             'echo "$*" > "$TESTDIR/pg_dump.argv"\nenv | grep -E "^(PG|BACKUP)" | sort > "$TESTDIR/pg_dump.env"\n'
             'cat "$DUMP_FILE"\nexit "${PGDUMP_RC:-0}"\n'))
@@ -1267,6 +1292,7 @@ class BackupScriptTests(SimpleTestCase):
         self.base_env = {
             "PATH": f"{self.bin}:{os.environ['PATH']}", "TESTDIR": str(self.tmp), "TMPDIR": str(self.work),
             "DUMP_FILE": str(self.dump_file),
+            "PYTHONPATH": str(self.bin),
             "BACKUP_DATABASE_URL": "postgresql://backup_user:" + quote("D@ta/B:ase%Pw", safe="") + "@db.internal:5432/railway?sslmode=require",
             "BACKUP_PASSPHRASE": "pass phrase with spaces -and-dash",
             "BACKUP_S3_ENDPOINT": "https://s3.eu-west.example.test/", "BACKUP_S3_BUCKET": "vocab-backups",
@@ -1302,8 +1328,21 @@ class BackupScriptTests(SimpleTestCase):
         everything = result.stdout + result.stderr + self.read("curl.argv") + self.read("pg_dump.argv")
         for secret in ("sEcReT", "AKIAEXAMPLEKEYID", "pass phrase", "D@ta", "D%40ta", "Pw"):
             self.assertNotIn(secret, everything, secret)
-        self.assertEqual(self.read("pg_dump.argv").split(), ["-w", "-Fc"])
+        self.assertEqual(self.read("pg_dump.argv").split(), ["-w", "-Fc", "--snapshot=0001-0002-1"])
+        self.assertIn("-v1.", self.read("curl.argv"))
+        packed = subprocess.run(
+            ["openssl", "enc", "-d", "-aes-256-cbc", "-pbkdf2", "-pass", "env:PP"],
+            input=uploaded, capture_output=True, env={**os.environ, "PP": self.base_env["BACKUP_PASSPHRASE"]},
+            check=True,
+        ).stdout
+        self.assertEqual(json.loads(packed[10:].split(b"\0", 1)[0])["counts"], {"public.profiles": 7})
         self.assertEqual(list(self.work.iterdir()), [], "temporary archive must be removed")
+
+    def test_failed_snapshot_is_never_uploaded(self):
+        result = self.run_script(FAIL_SNAPSHOT="yes")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("private diagnostic", result.stderr)
+        self.assertFalse((self.tmp / "curl.argv").exists())
 
     def test_credentials_travel_only_through_curl_stdin_and_are_quoted(self):
         self.assertEqual(self.run_script().returncode, 0)
