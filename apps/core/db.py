@@ -68,12 +68,16 @@ def rpc_sync(user_id, session_id, name: str, /, **params) -> Any:
     })
 
     try:
+        # SET LOCAL expires on commit or rollback. A savepoint inside a caller's
+        # transaction needs explicit restoration on success.
+        owns_transaction = transaction.get_autocommit()
         with transaction.atomic(), connection.cursor() as cursor:
-            cursor.execute(
-                "select current_setting('role'), "
-                "current_setting('request.jwt.claims', true)"
-            )
-            previous_role, previous_claims = cursor.fetchone()
+            if not owns_transaction:
+                cursor.execute(
+                    "select current_setting('role'), "
+                    "current_setting('request.jwt.claims', true)"
+                )
+                previous_role, previous_claims = cursor.fetchone()
             cursor.execute("set local role authenticated")
             cursor.execute("select set_config('request.jwt.claims', %s, true)", [claims])
             cursor.execute(f"select public.{name}({', '.join(arguments)})", values)
@@ -83,11 +87,12 @@ def rpc_sync(user_id, session_id, name: str, /, **params) -> Any:
             if cursor.description[0].type_code == 3802 and isinstance(result, str):
                 result = json.loads(result)
 
-            cursor.execute(
-                "select set_config('request.jwt.claims', %s, true)",
-                [previous_claims or ""],
-            )
-            cursor.execute("select set_config('role', %s, true)", [previous_role])
+            if not owns_transaction:
+                cursor.execute(
+                    "select set_config('request.jwt.claims', %s, true)",
+                    [previous_claims or ""],
+                )
+                cursor.execute("select set_config('role', %s, true)", [previous_role])
             return result
     except (DatabaseError, Error) as exc:
         _map_sql_error(exc)

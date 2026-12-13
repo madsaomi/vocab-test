@@ -14,7 +14,6 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
 from apps.core.db import RateLimited, StateConflict, rpc
-from apps.accounts.roles import first_staff_role
 from apps.pronunciation.service import step_context
 from apps.core.validation import InputError, clean_answer, clean_int
 
@@ -529,21 +528,6 @@ def _today_plan(todays: list[dict], overdue: list[dict], review: dict | None) ->
     return main, rest
 
 
-async def _staff_home(request, role):
-    """`/` for staff opens their workspace instead of a page of links."""
-    if role == "admin":
-        return redirect("admin_groups")
-    if role == "manager":
-        return redirect("manager")
-    try:
-        groups = await rpc(request, "list_teacher_groups") or []
-    except RateLimited:
-        groups = []
-    if len(groups) == 1:
-        return redirect("teacher_group", group_id=groups[0]["id"])
-    return redirect("teacher_groups")
-
-
 REVIEW_EMPTY_NOTICE = "review_empty"
 
 
@@ -551,10 +535,6 @@ REVIEW_EMPTY_NOTICE = "review_empty"
 @require_GET
 async def today(request):
     user = await request.auser()
-    held = await sync_to_async(user.roles)()
-    staff_role = first_staff_role(held)
-    if staff_role and "student" not in held:
-        return await _staff_home(request, staff_role)
 
     rate_limited = request.GET.get("notice") == RATE_LIMITED_NOTICE
     review_empty = request.GET.get("notice") == REVIEW_EMPTY_NOTICE

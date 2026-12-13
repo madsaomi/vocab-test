@@ -64,7 +64,7 @@ def first_staff_role(held):
 
 async def root(request):
     """`/`: staff go to the «Обзор» of their first role, everybody else gets the student page."""
-    from apps.learning import views  # late import: views imports this module
+    from apps.learning import views
 
     user = await request.auser()
     if user.is_authenticated:
@@ -72,6 +72,9 @@ async def root(request):
         role = first_staff_role(held)
         if role and "student" not in held:
             return redirect(STAFF_HOME[role])
+        # Django resolves request.user separately from auser(). Share the account
+        # and its request-local roles with synchronous template processors.
+        request.user = user
     return await views.today(request)
 
 

@@ -114,6 +114,14 @@ if not DEBUG:
     # A dead database must fail /healthz and requests fast instead of hanging on connect.
     DATABASES["default"].setdefault("OPTIONS", {}).setdefault("connect_timeout", 5)
 
+if os.environ.get("DJANGO_WEB_POOL") == "1":
+    from config.capacity import web_capacity
+
+    pool, _ = web_capacity(os.environ)
+    DATABASES["default"].setdefault("OPTIONS", {})["pool"] = pool
+    DATABASES["default"]["CONN_MAX_AGE"] = 0
+    DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
+
 AUTH_USER_MODEL = "student_port.Account"
 # Requires an active profile and a role in public.user_roles on top of the password.
 AUTHENTICATION_BACKENDS = ["apps.accounts.backends.AccountBackend"]
