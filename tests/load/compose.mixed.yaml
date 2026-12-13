@@ -1,0 +1,9 @@
+services:
+  web:
+    image: vocab-pool:qa
+    environment:
+      PRONUNCIATION_PROVIDER: vosk
+      VOSK_SERVICE_URL: http://mixed-voice:8000
+      VOSK_SERVICE_TOKEN: disposable-test-only-local-voice-1312
+      BENCH_DISPOSABLE: 'yes'
+      PYTHONPATH: /app

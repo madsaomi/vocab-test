@@ -122,6 +122,12 @@ if os.environ.get("DJANGO_WEB_POOL") == "1":
     DATABASES["default"]["CONN_MAX_AGE"] = 0
     DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 
+# Allow one warm dashboard per student during a school-wide burst.
+CACHES = {"default": {
+    "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+    "OPTIONS": {"MAX_ENTRIES": 2048},
+}}
+
 AUTH_USER_MODEL = "student_port.Account"
 # Requires an active profile and a role in public.user_roles on top of the password.
 AUTHENTICATION_BACKENDS = ["apps.accounts.backends.AccountBackend"]

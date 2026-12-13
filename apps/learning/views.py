@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from asgiref.sync import sync_to_async
 from django.contrib.auth.decorators import login_required
 from django.contrib.staticfiles import finders
+from django.core.cache import cache
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -531,6 +532,20 @@ def _today_plan(todays: list[dict], overdue: list[dict], review: dict | None) ->
 REVIEW_EMPTY_NOTICE = "review_empty"
 
 
+async def _dashboard_progress(request, student_id, review):
+    if not review:
+        return await rpc(request, "my_progress_overview")
+    # The live review query includes the durations used for progress labels.
+    minutes = ",".join(str(item["minutes"]) for item in review.get("intervals") or [])
+    key = f"progress:v1:{student_id}:{review['progress_day']}:{review['progress_revision']}:{minutes}"
+    progress = await cache.aget(key)
+    if progress is None:
+        progress = await rpc(request, "my_progress_overview")
+        if isinstance(progress, dict):
+            await cache.aset(key, progress, timeout=60)
+    return progress
+
+
 @login_required
 @require_GET
 async def today(request):
@@ -551,7 +566,7 @@ async def today(request):
 
     if not not_student and not rate_limited:
         try:
-            review_raw = await rpc(request, "review_overview")
+            review_raw = await rpc(request, "dashboard_review")
         except RateLimited:
             rate_limited = True
         except Http404:
@@ -560,7 +575,7 @@ async def today(request):
     progress_raw = None
     if not not_student and not rate_limited:
         try:
-            progress_raw = await rpc(request, "my_progress_overview")
+            progress_raw = await _dashboard_progress(request, user.pk, review_raw)
         except RateLimited:
             rate_limited = True
         except Http404:

@@ -1,7 +1,7 @@
 """Self-hosted speech recognition for pronunciation checks (SPEC §6).
 
 Receives a short 16 kHz mono 16-bit PCM WAV and the expected English word, runs Vosk offline and returns
-the recognized words with per-word confidence. The pass/issue decision lives in the Next.js adapter, so
+the recognized words with per-word confidence. The pass/issue decision lives in the Django adapter, so
 thresholds stay configurable there. Audio is processed in memory and never stored or logged.
 """
 
@@ -73,7 +73,19 @@ def read_pcm(body: bytes) -> bytes:
         raise HTTPException(status_code=415, detail="unsupported_audio") from error
 
 
-def decode(model: Model, pcm: bytes) -> dict:
+def trim_padding(pcm: bytes) -> bytes:
+    """Keep 250 ms of trailing digital silence for acoustic context."""
+    end = len(pcm.rstrip(b"\x00"))
+    if not end:
+        return b""
+    # A quiet final sample can have a zero high byte. Keep both bytes.
+    return pcm[:end + end % 2 + SAMPLE_RATE * 2 // 4]
+
+
+def decode(model: Model, pcm: bytes) -> list[dict]:
+    pcm = trim_padding(pcm)
+    if not pcm:
+        return []
     recognizer = KaldiRecognizer(model, SAMPLE_RATE)
     recognizer.SetWords(True)
     words = []
