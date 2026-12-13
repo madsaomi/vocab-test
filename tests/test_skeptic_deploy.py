@@ -1362,6 +1362,7 @@ psycopg.connect = lambda *args, **kwargs: Snapshot()
         self.assertIn("PGSSLMODE=require", environment)
         self.assertNotIn("BACKUP_PASSPHRASE", environment)
         self.assertNotIn("BACKUP_DATABASE_URL", environment)
+        self.assertNotIn("BACKUP_S3_SECRET_ACCESS_KEY", environment)
 
     def test_failed_pg_dump_is_never_uploaded_even_with_partial_output(self):
         for rc in ("1", "2", "141"):

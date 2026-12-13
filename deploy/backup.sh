@@ -52,15 +52,15 @@ variables = {
 if options.keys() - variables.keys() or not options.get("dbname"):
     raise SystemExit("BACKUP_DATABASE_URL has an unsupported or missing connection parameter.")
 
-env = os.environ.copy()
+# Match the libpq defaults used by both clients and keep upload credentials
+# out of pg_dump. This environment is private to the Python subprocess.
 for name in variables.values():
-    env.pop(name, None)
-env.update({variables[key]: value for key, value in options.items()})
-env.pop("BACKUP_DATABASE_URL", None)
-env.pop("BACKUP_PASSPHRASE", None)
+    os.environ.pop(name, None)
+os.environ.update({variables[key]: value for key, value in options.items()})
+env = {k: v for k, v in os.environ.items() if not k.startswith("BACKUP_")}
 try:
     # Keep the exporting transaction alive until pg_dump finishes importing it.
-    with psycopg.connect(**options) as db:
+    with psycopg.connect() as db:
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         db.execute("SET LOCAL row_security = off")
         snapshot = db.execute("SELECT pg_export_snapshot()").fetchone()[0]
