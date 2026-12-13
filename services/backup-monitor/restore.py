@@ -11,6 +11,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 import monitor
+import heartbeat
 
 
 def latest(files, now):
@@ -75,6 +76,11 @@ def restore(root):
 
 
 def main():
+    try:
+        heartbeat.record(datetime.now(UTC))
+    except Exception as exc:
+        # Keep the restore independent from the heartbeat. The watcher reports missing markers.
+        print("Start marker failed:", type(exc).__name__)
     stage = "подготовка"
     try:
         with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
