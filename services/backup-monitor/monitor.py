@@ -2,6 +2,8 @@
 import base64
 import json
 import os
+import subprocess
+from xml.etree import ElementTree
 from datetime import UTC, datetime, timedelta
 from urllib.request import Request, urlopen
 
@@ -55,6 +57,22 @@ def account_bytes(auth, expected_account):
                for item in versions(auth, bucket["bucketId"]))
 
 
+def unmetered_buckets():
+    # B2 exposes listAllBucketNames through S3 even for a prefix-restricted key.
+    key = os.environ["B2_INVENTORY_ID"] + ":" + os.environ["B2_INVENTORY_KEY"]
+    if any(c in key for c in '\r\n"\\'):
+        raise ValueError("invalid inventory credentials")
+    result = subprocess.run(
+        ["curl", "-q", "--fail", "--silent", "--config", "-", "--aws-sigv4",
+         "aws:amz:eu-central-003:s3", "https://s3.eu-central-003.backblazeb2.com/"],
+        input=f'user = "{key}"\n', text=True, capture_output=True, check=True, timeout=30,
+    )
+    names = {e.text for e in ElementTree.fromstring(result.stdout).findall(".//{*}Bucket/{*}Name")}
+    if BUCKET not in names:
+        raise ValueError("backup bucket missing")
+    return names != {BUCKET}
+
+
 def alerts(files, now, account_total=None):
     due = now.replace(hour=22, minute=0, second=0, microsecond=0)
     if now < due + timedelta(minutes=30):
@@ -101,6 +119,13 @@ def main():
         messages = alerts(versions(auth), datetime.now(UTC), total)
         if failed:
             messages.append("Не удалось подсчитать объём всех бакетов B2. Проверьте ключ учёта места.")
+        elif total is None and (os.getenv("B2_INVENTORY_ID") or os.getenv("B2_INVENTORY_KEY")):
+            try:
+                if unmetered_buckets():
+                    messages.append("В B2 есть другие бакеты. Учтены только резервные копии. Подключите ключ B2_USAGE для общего лимита.")
+            except Exception:
+                failed = True
+                messages.append("Не удалось проверить список бакетов B2. Проверьте ключ инвентаризации.")
     except Exception:
         failed = True
         messages = ["Не удалось проверить резервные копии и место в B2. Проверьте доступ backup-monitor."]

@@ -59,3 +59,14 @@ class MonitorTest(unittest.TestCase):
             allowed = dict(bucketId=None, namePrefix=None, capabilities=["listFiles","listBuckets"])
             with self.assertRaises(ValueError):
                 monitor.account_bytes(dict(allowed=allowed | scope, accountId="demo"), "demo")
+
+    @patch.dict("os.environ", B2_INVENTORY_ID="demo", B2_INVENTORY_KEY="test")
+    @patch("subprocess.run")
+    def test_inventory_detects_unmetered_buckets(self, run):
+        run.return_value.stdout = "<Buckets xmlns='urn:s3'><Bucket><Name>" + monitor.BUCKET + "</Name></Bucket></Buckets>"
+        self.assertFalse(monitor.unmetered_buckets())
+        run.return_value.stdout = run.return_value.stdout.replace("</Buckets>", "<Bucket><Name>extra</Name></Bucket></Buckets>")
+        self.assertTrue(monitor.unmetered_buckets())
+        run.return_value.stdout = "<Error/>"
+        with self.assertRaises(ValueError):
+            monitor.unmetered_buckets()
