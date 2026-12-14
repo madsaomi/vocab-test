@@ -573,6 +573,7 @@ def _student_row(entry, group_id, link_query):
         "active_label": _duration_label(active_seconds),
         "away_label": _duration_label(away_seconds) if away_seconds > 0 else None,
         "first_ratio": first_ratio,
+        "first_counts": f"{first_correct} из {first_total}",
         "first_pct": first_pct,
         "first_pct_label": _pct_label(first_pct),
         "first_tone": _accuracy_tone(first_pct),
@@ -950,6 +951,7 @@ async def student(request, group_id, student_id):
                 "word": attempt.get("word", ""),
                 "translation": attempt.get("translation", ""),
                 "answer": attempt.get("answer") or "—",
+                "incorrect": verdict == "incorrect",
                 "verdict_label": VERDICT_LABELS.get(verdict, "Нет результата") if verdict else "Нет результата",
                 "verdict_tone": VERDICT_TONES.get(verdict, "muted") if verdict else "muted",
                 "pronunciation_label": PRONUNCIATION_REPORT_LABELS.get(pron) if pron else None,
@@ -1061,7 +1063,9 @@ async def student(request, group_id, student_id):
             "last_date": last["date_label"] if last else None,
             "last_iso": last["date"] if last else None,
         })
-    attempts_page, attempts_pager = paginate(attempts, request, param="page", per_page=15, fragment="#attempts")
+    errors_only = request.GET.get("answers") == "incorrect"
+    shown_attempts = [a for a in attempts if a["incorrect"]] if errors_only else attempts
+    attempts_page, attempts_pager = paginate(shown_attempts, request, param="page", per_page=15, fragment="#attempts")
     events_page, events_pager = paginate(focus_events, request, param="epage", per_page=10, fragment="#events")
 
     group_url = f"{reverse('teacher_group', args=[group_id])}?{_report_search(filters)}"
@@ -1092,6 +1096,7 @@ async def student(request, group_id, student_id):
         "attempt_bars": attempt_bars,
         "review_bars": review_bars,
         "accuracy_bars": accuracy_bars,
+        "errors_only": errors_only,
         "attempts_page": attempts_page,
         "attempts_pager": attempts_pager,
         "events_page": events_page,

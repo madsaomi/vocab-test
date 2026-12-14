@@ -47,7 +47,7 @@
     {% include "staff/_list_empty.html" %}
     {% if parent_rows %}
     <div class="panel table-wrap">
-      <table class="table">
+      <table data-report class="table">
         <thead>
           <tr>
             <th scope="col">Ученик</th>
@@ -135,7 +135,7 @@
     </div>
     {% if notifications %}
     <div class="panel table-wrap" tabindex="0" role="region" aria-label="История уведомлений родителям">
-      <table class="table">
+      <table data-report class="table">
         <thead>
           <tr>
             <th scope="col">Родитель</th>

@@ -20,6 +20,12 @@
 
   {% if kpis %}{% include "staff/_kpis.html" %}{% endif %}
 
+  <nav class="report-jumps admin-jumps" aria-label="Разделы календаря">
+    <a href="#settings-heading">Учебные дни</a>
+    <a href="#preview-heading">Расписание</a>
+    <a href="#pauses-heading">Паузы</a>
+    <a href="#add-pause-heading">Добавить паузу</a>
+  </nav>
   <div class="split">
     <section class="section" aria-labelledby="settings-heading">
       <h2 id="settings-heading" class="section-title">Учебные дни</h2>
@@ -65,7 +71,7 @@
   <section class="section" aria-labelledby="preview-heading">
     <div class="section-head">
       <h2 id="preview-heading" class="section-title">Ближайшие 14 дней</h2>
-      <form method="get" action="{% url 'admin_group_calendar' group_id %}" class="toolbar">
+      <form method="get" action="{% url 'admin_group_calendar' group_id %}#preview-heading" class="toolbar">
         <div class="field-group">
           <label class="field-label" for="preview-from">Показать с даты</label>
           <input class="text-input" id="preview-from" type="date" name="from" value="{{ from_day }}" required min="2020-01-01" max="2100-12-31">
@@ -77,7 +83,7 @@
     </div>
     {% if preview_days %}
     <div class="panel table-wrap" role="region" aria-labelledby="preview-heading" tabindex="0">
-      <table class="table">
+      <table class="table calendar-preview">
         <thead>
           <tr>
             <th scope="col">Дата</th>
@@ -88,7 +94,7 @@
         </thead>
         <tbody>
           {% for day in preview_days %}
-          <tr>
+          <tr{% if not day.study_day %} class="no-study"{% endif %}>
             <td class="nowrap"><time datetime="{{ day.calendar_date }}">{{ day.date_label }}</time></td>
             <td data-label="Статус">
               {% if day.study_day %}

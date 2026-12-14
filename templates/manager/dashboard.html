@@ -57,7 +57,7 @@
     {% endif %}
     {% if visible_students %}
     <div class="panel table-wrap">
-      <table class="table">
+      <table data-report class="table">
         <thead>
           <tr>
             {% sort_th "name" "Ученик" %}
@@ -84,12 +84,12 @@
             <td class="num" data-label="Просрочено">
               <span class="{% if learner.overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ learner.overdue }}</span>
             </td>
-            <td class="num" data-label="В сроке">{{ learner.pending }}</td>
-            <td class="num" data-label="С опозданием">{{ learner.late }}</td>
+            <td class="num" data-label="В сроке" data-extra>{{ learner.pending }}</td>
+            <td class="num" data-label="С опозданием" data-extra>{{ learner.late }}</td>
             <td class="num" data-label="Долги по повторению">
               <span class="{% if learner.review_overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ learner.review_overdue }}</span>
             </td>
-            <td class="num" data-label="Заданий">{{ learner.total_tasks }}</td>
+            <td class="num" data-label="Заданий" data-extra>{{ learner.total_tasks }}</td>
             <td data-label="Telegram"><span class="status {{ learner.telegram_tone }}">{{ learner.telegram_label }}</span></td>
             <td class="col-action">
               {% if not learner.telegram_linked %}

@@ -112,6 +112,29 @@ test("a failed replacement never auto-submits the older answer from this tab", a
   assert.equal(await page.inputValue("input"), "pear");
 });
 
+test("staff rows keep linked tasks, reveal details and restore desktop columns", async t => {
+  const rows = Array.from({length: 7}, (_, i) =>
+    `<tr><td>Student ${i}</td><td data-extra>Time</td></tr>
+     <tr class="row-detail"><td colspan="2">Tasks ${i}</td></tr>`).join("");
+  const page = await openForm(t, `<div class="workbench"><div class="table-wrap">
+    <table class="table" data-report><tbody>${rows}</tbody></table></div></div>`);
+  await page.addStyleTag({path: "static/app.css"});
+  await page.setViewportSize({width: 320, height: 700});
+  const count = () => page.locator("tr:visible").count();
+  assert.equal(await count(), 14);
+  await page.addScriptTag({path: "static/reports.js"});
+  assert.equal(await count(), 10);
+  const cell = page.locator("[data-extra]").first();
+  assert.equal(await cell.isVisible(), false);
+  await page.locator(".report-toggle").first().click();
+  assert.equal(await cell.isVisible(), true);
+  await page.getByText(/Показать ещё/).click();
+  assert.equal(await count(), 14);
+  await page.setViewportSize({width: 1440, height: 900});
+  assert.equal(await page.locator("[data-extra]:visible").count(), 7);
+  assert.equal(await page.locator(".report-toggle:visible").count(), 0);
+});
+
 test("word list returns focus to the selected card and collapses", async t => {
   const page = await openForm(t, `<section data-deck>
     <article data-deck-card></article><article data-deck-card></article>

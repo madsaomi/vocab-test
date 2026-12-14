@@ -379,6 +379,16 @@ class TeacherListPagesTests(TestCase):
 
     # --- student card ----------------------------------------------------------------------
 
+    def test_attempt_filter_keeps_report_and_resets_page(self):
+        self.login(self.teacher)
+        url = reverse("teacher_student", args=[self.group_a, self.issue_student])
+        page = self.client.get(url, {"answers": "incorrect", "page": 2})
+        self.assertTrue(page.context["errors_only"])
+        self.assertTrue(page.context["attempts"])
+        self.assertEqual(page.context["attempts_page"],
+                         [a for a in page.context["attempts"] if a["verdict_label"] == "Неверно"])
+        self.assertContains(page, '?answers=all#attempts')
+
     def test_student_card_pronunciation_section(self):
         self.login(self.teacher)
         page = self.client.get(reverse("teacher_student", args=[self.group_a, self.issue_student]))

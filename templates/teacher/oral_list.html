@@ -31,7 +31,7 @@
     </div>
     {% if recommended %}
     <div class="panel table-wrap">
-      <table class="table">
+      <table data-report class="table">
         <thead>
           <tr>
             <th scope="col">Ученик</th>
@@ -48,9 +48,9 @@
           <tr class="is-flagged">
             <td class="wrap"><span class="term">{{ row.name }}</span></td>
             <td data-label="Группа">{{ row.group_name }}</td>
-            <td class="num" data-label="Прерывания">{{ row.interruptions }}</td>
-            <td class="num" data-label="Вставки"><span class="{% if row.paste_attempts %}tone-bad{% else %}tone-muted{% endif %}">{{ row.paste_attempts }}</span></td>
-            <td class="num" data-label="Активное время">{{ row.active_label }}</td>
+            <td class="num" data-label="Прерывания" data-extra>{{ row.interruptions }}</td>
+            <td class="num" data-label="Вставки" data-extra><span class="{% if row.paste_attempts %}tone-bad{% else %}tone-muted{% endif %}">{{ row.paste_attempts }}</span></td>
+            <td class="num" data-label="Активное время" data-extra>{{ row.active_label }}</td>
             <td data-label="Причины"><span class="cell-flags">{% for flag in row.flags %}<span class="status tone-{{ flag.tone }}">{{ flag.text }}</span>{% endfor %}</span></td>
             <td class="col-action"><a href="{{ row.oral_url }}" class="btn btn-secondary btn-sm">Открыть</a></td>
           </tr>
@@ -68,7 +68,7 @@
   <section class="section" aria-labelledby="others-title">
     <h2 id="others-title" class="section-title">Все остальные ученики ({{ others_total }})</h2>
     <div class="panel table-wrap">
-      <table class="table">
+      <table data-report class="table">
         <thead>
           <tr>
             <th scope="col">Ученик</th>
@@ -86,7 +86,7 @@
             <td data-label="Группа">{{ row.group_name }}</td>
             <td class="num" data-label="Долги"><span class="{% if row.overdue %}tone-bad{% else %}tone-muted{% endif %}">{{ row.overdue }}</span></td>
             <td class="num" data-label="Точность 1-я"><span class="tone-{{ row.first_tone }}">{{ row.first_pct_label }}</span></td>
-            <td class="num" data-label="Прерывания">{{ row.interruptions }}</td>
+            <td class="num" data-label="Прерывания" data-extra>{{ row.interruptions }}</td>
             <td class="col-action"><a href="{{ row.oral_url }}" class="btn btn-secondary btn-sm">Открыть</a></td>
           </tr>
           {% endfor %}

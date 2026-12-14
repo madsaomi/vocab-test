@@ -19,6 +19,10 @@
   {% if students %}
   {% include "staff/_report_metrics.html" %}
 
+  <nav class="report-jumps manager-jumps" aria-label="Разделы обзора">
+    <a href="#top-debtors-heading">Долги</a>
+    <a href="#telegram-heading">Родители в Telegram</a>
+  </nav>
   <div class="split manager-priorities">
     <section class="section" aria-labelledby="top-debtors-heading">
       <div class="section-head">
@@ -27,7 +31,7 @@
       </div>
       {% if top_debtors %}
       <div class="panel table-wrap">
-        <table class="table">
+        <table data-report class="table">
           <thead>
             <tr>
               <th scope="col">Ученик</th>

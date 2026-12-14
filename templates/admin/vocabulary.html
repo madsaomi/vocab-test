@@ -10,6 +10,9 @@
 <div class="page desk">
   {% if kpis %}{% include "staff/_kpis.html" %}{% endif %}
 
+  {% if errors or rows %}
+  <a class="text-link" href="{% if errors %}#file-errors{% else %}#preview-table-heading{% endif %}">{% if errors %}Перейти к ошибкам{% else %}Перейти к предпросмотру{% endif %} ↓</a>
+  {% endif %}
   <div class="split upload-grid">
     <section class="section" aria-labelledby="upload-heading">
       <h2 id="upload-heading" class="section-title">Загрузка файла</h2>
@@ -46,7 +49,7 @@
   </div>
 
   {% if errors %}
-  <section class="section" aria-label="Ошибки в файле">
+  <section class="section" id="file-errors" aria-label="Ошибки в файле">
     <h2 class="section-title">Ошибки в файле</h2>
     <ul role="alert" class="notice notice-bad">
       {% for error in errors %}

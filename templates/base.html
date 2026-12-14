@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="{% static 'app.css' %}">
   {% block student_css %}{% endblock %}
   <script src="{% static 'pwa.js' %}" defer></script>
+  {% if staff_shell %}<script src="{% static 'reports.js' %}" defer></script>{% endif %}
   {% if state.question or pronunciation %}
   <script src="{% static 'session.js' %}" defer></script>
   {% endif %}

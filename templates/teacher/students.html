@@ -35,7 +35,7 @@
     {% include "staff/_list_empty.html" %}
     {% if rows %}
     <div class="panel table-wrap">
-      <table class="table table-wide">
+      <table data-report class="table table-wide">
         <thead>
           <tr>
             {% sort_th "name" "Ученик" %}
@@ -57,11 +57,11 @@
               <span class="cell-bar"><span>{{ row.completed }} / {{ row.assigned }}</span>{% if row.assigned %}{% share_bar row.completed_share "ok" %}{% endif %}</span>
             </td>
             <td class="num" data-label="Долги"><span class="{% if row.overdue > 0 %}tone-bad{% else %}tone-muted{% endif %}">{{ row.overdue }}</span></td>
-            <td class="num" data-label="Точность 1-я">
+            <td class="num" data-label="Точность 1-я" data-extra>
               {% if row.first_pct is not None %}<span class="cell-bar"><span class="tone-{{ row.first_tone }}">{{ row.first_pct_label }}</span>{% share_bar row.first_pct row.first_tone %}</span>{% else %}<span class="tone-muted">—</span>{% endif %}
             </td>
-            <td class="num" data-label="Повторение"><span class="tone-{{ row.review_tone }}">{{ row.review_pct_label }}</span></td>
-            <td class="num" data-label="Произношение">{% include "teacher/_pron_cell.html" %}</td>
+            <td class="num" data-label="Повторение" data-extra><span class="tone-{{ row.review_tone }}">{{ row.review_pct_label }}</span></td>
+            <td class="num" data-label="Произношение" data-extra>{% include "teacher/_pron_cell.html" %}</td>
             <td data-label="Заметки">
               {% if row.flags %}
               <span class="cell-flags">{% for flag in row.flags %}<span class="status tone-{{ flag.tone }}">{{ flag.text }}</span>{% endfor %}</span>

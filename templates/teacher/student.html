@@ -24,7 +24,7 @@
   {% endif %}
 
   {% if report %}
-  <nav class="report-jumps" aria-label="Разделы отчёта">
+  <nav id="sections" class="report-jumps" aria-label="Разделы отчёта">
     <a href="#assignments">Задания</a>
     <a href="#pronunciation">Произношение</a>
     <a href="#problems-title">Сложные слова</a>
@@ -53,7 +53,7 @@
       {% endfor %}
     </ul>
     <div class="panel table-wrap" tabindex="0" role="region" aria-label="Календарь заданий">
-      <table class="table">
+      <table data-report class="table">
         <thead>
           <tr>
             <th scope="col">День</th>
@@ -73,13 +73,13 @@
               <span class="cell-sub"><time datetime="{{ item.date }}">{{ item.date_label }}</time></span>
             </td>
             <td data-label="Статус"><span class="status tone-{{ item.status_tone }}">{{ item.status_label }}</span></td>
-            <td class="num" data-label="Срок"><time datetime="{{ item.deadline_at }}">{{ item.deadline_label }}</time></td>
-            <td class="num" data-label="Выполнено">
+            <td class="num" data-label="Срок" data-extra><time datetime="{{ item.deadline_at }}">{{ item.deadline_label }}</time></td>
+            <td class="num" data-label="Выполнено" data-extra>
               {% if item.completed_label %}<time datetime="{{ item.completed_at }}">{{ item.completed_label }}</time>{% else %}<span class="tone-muted">—</span>{% endif %}
             </td>
-            <td class="num" data-label="1-я точность"><span class="tone-{{ item.first_tone }}">{{ item.first_ratio }}</span></td>
-            <td class="num" data-label="Итоговая"><span class="tone-{{ item.final_tone }}">{{ item.final_ratio }}</span></td>
-            <td class="num" data-label="Проверок">{{ item.attempts }}</td>
+            <td class="num" data-label="1-я точность" data-extra><span class="tone-{{ item.first_tone }}">{{ item.first_ratio }}</span></td>
+            <td class="num" data-label="Итоговая" data-extra><span class="tone-{{ item.final_tone }}">{{ item.final_ratio }}</span></td>
+            <td class="num" data-label="Проверок" data-extra>{{ item.attempts }}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -116,7 +116,7 @@
     <h3 class="section-subtitle">Слова с трудностями{% if pron_words %} ({{ pron_words|length }}){% endif %}</h3>
     {% if pron_words %}
     <div class="panel table-wrap" tabindex="0" role="region" aria-label="Слова с трудностями в произношении">
-      <table class="table">
+      <table data-report class="table">
         <thead>
           <tr>
             <th scope="col">Слово</th>
@@ -148,7 +148,7 @@
     <h2 id="problems-title" class="section-title">Проблемные слова{% if problem_words %} ({{ problem_words|length }}){% endif %}</h2>
     {% if problem_words %}
     <div class="panel table-wrap">
-      <table class="table">
+      <table data-report class="table">
         <thead>
           <tr>
             <th scope="col">Слово</th>
@@ -185,7 +185,7 @@
         <p class="meta">Сколько слов наступит к повторению по дням.</p>
       </div>
       <div class="panel table-wrap" tabindex="0" role="region" aria-label="Ближайшие повторения">
-        <table class="table">
+        <table data-report class="table">
           <thead>
             <tr>
               <th scope="col">Слово</th>
@@ -233,7 +233,7 @@
 
     {% if focus_events %}
     <div class="panel table-wrap" tabindex="0" role="region" aria-label="Зафиксированные события фокуса">
-      <table class="table">
+      <table data-report class="table">
         <thead>
           <tr>
             <th scope="col">Время</th>
@@ -265,8 +265,14 @@
   <section class="section" id="attempts" aria-labelledby="attempts-title">
     <h2 id="attempts-title" class="section-title">История попыток{% if attempts %} ({{ attempts|length }}){% endif %}</h2>
     {% if attempts %}
+    <nav class="report-jumps" aria-label="Фильтр ответов">
+      <a href="{% querystring answers='all' page=None %}#attempts"{% if not errors_only %} aria-current="page"{% endif %}>Все ответы</a>
+      <a href="{% querystring answers='incorrect' page=None %}#attempts"{% if errors_only %} aria-current="page"{% endif %}>Только неверные</a>
+    </nav>
+    {% endif %}
+    {% if attempts_page %}
     <div class="panel table-wrap" tabindex="0" role="region" aria-label="История попыток">
-      <table class="table">
+      <table data-report class="table">
         <thead>
           <tr>
             <th scope="col">Слово</th>
@@ -279,22 +285,25 @@
         <tbody>
           {% for attempt in attempts_page %}
           <tr>
-            <td class="wrap"><span lang="en" class="term">{{ attempt.word }}</span> — {{ attempt.translation }}</td>
+            <td class="wrap"><span><span lang="en" class="term">{{ attempt.word }}</span> — {{ attempt.translation }}</span></td>
             <td data-label="Ответ"><span lang="en">{{ attempt.answer }}</span></td>
             <td data-label="Результат">
               <span class="status tone-{{ attempt.verdict_tone }}">{{ attempt.verdict_label }}</span>{% if attempt.pronunciation_label %}<span class="cell-sub">{{ attempt.pronunciation_label }}</span>{% endif %}
             </td>
-            <td data-label="Источник">{{ attempt.source_label }}</td>
-            <td class="num" data-label="Время"><time datetime="{{ attempt.date }}">{{ attempt.date_label }}</time></td>
+            <td data-label="Источник" data-extra>{{ attempt.source_label }}</td>
+            <td class="num" data-label="Время" data-extra><time datetime="{{ attempt.date }}">{{ attempt.date_label }}</time></td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
     {% include "staff/_pager.html" with pager=attempts_pager %}
+    {% elif errors_only %}
+    <p class="meta">Неверных ответов за период нет.</p>
     {% else %}
     <p class="meta">За выбранный период ответов нет.</p>
     {% endif %}
+    <a class="text-link" href="#sections">↑ К разделам отчёта</a>
   </section>
   {% endif %}
 </div>

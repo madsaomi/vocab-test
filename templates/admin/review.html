@@ -17,6 +17,11 @@
   {% if kpis %}{% include "staff/_kpis.html" %}{% endif %}
 
   {% if not rate_limited %}
+  <nav class="report-jumps admin-jumps" aria-label="Настройки повторения">
+    <a href="#intervals-heading">Изменить интервалы</a>
+    <a href="#mapping-heading">Уровни CEFR</a>
+    {% if cefr_summary %}<a href="#cefr-heading">Сводка</a>{% endif %}
+  </nav>
   {% if ladder %}
   <section class="section" aria-labelledby="ladder-heading">
     <h2 id="ladder-heading" class="section-title">График повторений</h2>
