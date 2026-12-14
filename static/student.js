@@ -55,7 +55,13 @@
       dots.removeAttribute("hidden");
     }
 
-    function show(next, moveFocus) {
+    function setHidden(element, isHidden) {
+      if (!element) return;
+      if (isHidden) element.setAttribute("hidden", "");
+      else element.removeAttribute("hidden");
+    }
+
+    function show(next) {
       index = Math.max(0, Math.min(cards.length - 1, next));
       Array.prototype.forEach.call(cards, function (card, n) {
         if (n === index) {
@@ -70,17 +76,13 @@
         });
       }
       var last = index === cards.length - 1;
-      if (nextBtn) { if (last) nextBtn.setAttribute("hidden", ""); else nextBtn.removeAttribute("hidden"); }
-      if (finish) { if (last) finish.removeAttribute("hidden"); else finish.setAttribute("hidden", ""); }
-      if (prevBtn) { if (index === 0) prevBtn.setAttribute("hidden", ""); else prevBtn.removeAttribute("hidden"); }
-      if (moveFocus) {
-        var target = last ? finish : nextBtn;
-        if (target && typeof target.focus === "function") target.focus({ preventScroll: true });
-      }
+      setHidden(nextBtn, last);
+      setHidden(finish, !last);
+      setHidden(prevBtn, index === 0);
     }
 
-    if (nextBtn) nextBtn.addEventListener("click", function () { show(index + 1, false); window.scrollTo(0, 0); });
-    if (prevBtn) prevBtn.addEventListener("click", function () { show(index - 1, false); window.scrollTo(0, 0); });
+    if (nextBtn) nextBtn.addEventListener("click", function () { show(index + 1); window.scrollTo(0, 0); });
+    if (prevBtn) prevBtn.addEventListener("click", function () { show(index - 1); window.scrollTo(0, 0); });
 
     var links = document.querySelectorAll("[data-deck-goto]");
     Array.prototype.forEach.call(links, function (link) {
@@ -88,7 +90,7 @@
         var pos = parseInt(link.getAttribute("data-deck-goto"), 10);
         if (!Number.isInteger(pos)) return;
         event.preventDefault();
-        show(pos - 1, false);
+        show(pos - 1);
         window.scrollTo(0, 0);
       });
     });
@@ -97,12 +99,12 @@
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
       var tag = event.target && event.target.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (event.key === "ArrowRight") { show(index + 1, false); }
-      else if (event.key === "ArrowLeft") { show(index - 1, false); }
+      if (event.key === "ArrowRight") { show(index + 1); }
+      else if (event.key === "ArrowLeft") { show(index - 1); }
     });
 
     var hash = /^#word-(\d+)$/.exec(window.location.hash || "");
-    show(hash ? parseInt(hash[1], 10) - 1 : 0, false);
+    show(hash ? parseInt(hash[1], 10) - 1 : 0);
   }
 
   function init() {

@@ -374,11 +374,12 @@ body.focus .site-header { background: transparent; border-bottom: 0; }
 .student .progress-bar,
 .student .s-progress {
   flex: 1;
-  height: 14px;
   min-width: 0;
   border-radius: 999px;
   background: var(--gray-300);
 }
+.student .progress-bar { height: 14px; }
+.student .s-progress { height: 9px; }
 .student .progress-bar::-webkit-progress-bar { background: var(--gray-300); border-radius: 999px; }
 .student .progress-bar::-webkit-progress-value {
   background: var(--yellow);
@@ -403,6 +404,7 @@ body.focus .site-header { background: transparent; border-bottom: 0; }
 }
 .student .answer-input:focus {
   border-color: var(--black);
+  box-shadow: 0 0 0 3px var(--yellow);
 }
 .student .enter-hint { font-size: 13px; color: var(--gray-600); }
 @media (hover: none) { .student .enter-hint { display: none; } }
@@ -441,7 +443,8 @@ body.focus .site-header { background: transparent; border-bottom: 0; }
   border-top: 0;
   animation: s-slide-up 200ms ease-out;
 }
-.student .s-feedback[data-verdict="spelling"] {
+.student .s-feedback[data-verdict="spelling"],
+.student .s-feedback[data-verdict="neutral"] {
   --fb-ink: var(--black);
   --fb-btn: var(--yellow);
   --fb-edge: var(--yellow-edge);
@@ -456,13 +459,6 @@ body.focus .site-header { background: transparent; border-bottom: 0; }
   --fb-edge: var(--s-bad-edge);
   --fb-on: #fff;
   background: var(--bad-soft);
-}
-.student .s-feedback[data-verdict="neutral"] {
-  --fb-ink: var(--black);
-  --fb-btn: var(--yellow);
-  --fb-edge: var(--yellow-edge);
-  --fb-on: var(--black);
-  background: var(--yellow-soft);
 }
 @keyframes s-slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
 
@@ -567,6 +563,7 @@ body.focus .site-header { background: transparent; border-bottom: 0; }
   padding: 0;
   border-radius: 0;
   background: none;
+  font-size: 17px;
   font-weight: 700;
   color: var(--black);
 }
@@ -605,14 +602,10 @@ body.focus .site-header { background: transparent; border-bottom: 0; }
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
 }
-.student .word-card {
-  padding: 24px;
-  border: 2px solid var(--gray-300);
-  border-radius: 16px;
-  margin-top: 12px;
-  background: #fff;
+.student .s-card-head {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 12px 0 24px; gap: 24px;
 }
-.student .s-card-head { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .student .s-card-count { font-size: 14px; text-align: center; }
 .student .word-entry-term { font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
 .student .word-pos { display: block; margin: 4px 0 0; font-size: 15px; font-weight: 500; color: var(--gray-600); }
@@ -683,7 +676,6 @@ body.student { background: var(--gray-50); }
 }
 .student .brand::before { content: ""; }
 .student .focus-exit { margin: 0 0 0 auto; order: 3; background: white; border: 1px solid var(--line-soft); border-radius: 50%; }
-.student .s-progress { height: 9px; }
 .student .page-title, .student .prompt-word, .student .big-count, .student .word-entry-term { letter-spacing: -.035em; }
 .student .btn { border-radius: 13px; font-weight: 650; }
 .student .btn-primary, .student .s-btn-main, .student .main-task .btn-primary { box-shadow: none; }
@@ -725,7 +717,6 @@ body.student { background: var(--gray-50); }
 }
 .student .word-card { margin: 0; gap: 22px; }
 .student .s-card-count { font-weight: 500; }
-.student .s-card-head { padding: 12px 0 24px; gap: 24px; }
 .student .word-entry-term { font-size: clamp(40px, 6vw, 64px); max-width: 100%; }
 .student .word-pos { margin-top: 12px; }
 .student .word-translation { font-size: 24px; padding: 6px 16px; border-radius: 10px; background: var(--yellow-soft); font-weight: 600; }
@@ -771,13 +762,11 @@ body.student { background: var(--gray-50); }
   border-radius: 50%; background: var(--bad); margin-right: 8px;
 }
 .student .s-mic-btn[data-recording="1"] { box-shadow: 0 0 0 10px var(--yellow-soft); }
-.student .pronunciation-status { font-size: 17px; }
 .student .s-feedback .verdict-title { font-weight: 650; }
 .student .s-feedback .verdict-pair { overflow-wrap: anywhere; }
 .student .prompt-word { font-size: clamp(34px, 5vw, 48px); }
 .student .prompt-hint { font-weight: 500; }
 .student .answer-input { border-radius: 12px; text-align: center; }
-.student .answer-input:focus { box-shadow: 0 0 0 3px var(--yellow); }
 .student .answer-input::placeholder { font-size: 17px; }
 .student .sheet:has(> .lesson-art) { text-align: center; align-items: center; }
 .student .sheet > .lesson-art { background: var(--black); border-radius: 18px; padding: 12px; width: 144px; }
