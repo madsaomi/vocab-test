@@ -1,0 +1,17 @@
+<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Отчёты · До и после</title>
+<style>body{background:#f7f7f5;color:#181818;margin:24px auto;max-width:1400px;padding:0 16px;font:16px/1.5 system-ui}select{font:inherit;background:white;border:1px solid #aaa;border-radius:8px;padding:9px;margin:3px}section{display:flex;justify-content:center;gap:16px}a{min-width:0;color:inherit}img{width:100%;display:block;margin:12px 0;border:1px solid #ddd}h1{font-size:26px}strong{background:#ffba08;padding:3px 10px;border-radius:5px}</style>
+<h1>Stanford Vocabulary · Отчёты сотрудников</h1>
+<select id="screen" aria-label="Экран"></select><select id="widthPick" aria-label="Ширина"><option>390</option><option>320</option><option>1440</option></select>
+<label><input type="checkbox" id="tall"> Вся страница</label>
+<p>Нажмите на снимок, чтобы увидеть его в исходном размере. Данные тестовые, при повторной генерации отдельные показатели изменились.</p>
+<section><a id="prior" target="_blank">До<img alt="До"></a><a id="post" target="_blank"><strong>После</strong><img alt="После"></a></section>
+<script>
+const names={history:'История попыток',filters:'Фильтры группы',group:'Группа',profile:'Карточка ученика',pupils:'Ученики',teacher:'Обзор преподавателя',oralList:'Устные проверки',manager:'Обзор менеджера',debtors:'Должники',parents:'Родители',notifications:'Уведомления'};
+const pick=document.getElementById('screen');
+for(let [k,v] of Object.entries(names))pick.add(new Option(v,k));
+function show(){
+tall.disabled=widthPick.value==='320'||['history','filters','notifications'].includes(pick.value);
+const file=pick.value+widthPick.value+(tall.checked&&!tall.disabled?'full':'')+'.jpg';
+for(const a of [prior,post]){a.href=(a===prior?'../visual-1412/':'')+file;a.querySelector('img').src=a.href}}
+document.onchange=show;show();
+</script></html>

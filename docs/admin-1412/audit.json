@@ -1,0 +1,1157 @@
+[
+  {
+    "key": "admin",
+    "width": 1440,
+    "overflow": 0,
+    "height": 1216,
+    "small": [
+      [
+        "Новая группа",
+        110,
+        32
+      ],
+      [
+        "Группы",
+        63,
+        19
+      ],
+      [
+        "Слов в словаре",
+        116,
+        19
+      ],
+      [
+        "Изменить",
+        86,
+        32
+      ],
+      [
+        "Изменить",
+        86,
+        32
+      ],
+      [
+        "К словарю →",
+        80,
+        20
+      ]
+    ],
+    "scroll": [],
+    "axe": []
+  },
+  {
+    "key": "admin",
+    "width": 390,
+    "overflow": 0,
+    "height": 2224,
+    "small": [
+      [
+        "Группы",
+        58,
+        17
+      ],
+      [
+        "Слов в словаре",
+        108,
+        17
+      ],
+      [
+        "К словарю →",
+        80,
+        20
+      ],
+      [
+        "Все группы →",
+        84,
+        20
+      ],
+      [
+        "Beginner B",
+        79,
+        21
+      ],
+      [
+        "Beginner А",
+        80,
+        21
+      ]
+    ],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "",
+        106
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "admin",
+    "width": 320,
+    "overflow": 0,
+    "height": 2282,
+    "small": [
+      [
+        "Группы",
+        58,
+        17
+      ],
+      [
+        "Слов в словаре",
+        108,
+        17
+      ],
+      [
+        "К словарю →",
+        80,
+        20
+      ],
+      [
+        "Все группы →",
+        84,
+        20
+      ],
+      [
+        "Beginner B",
+        79,
+        21
+      ],
+      [
+        "Beginner А",
+        80,
+        21
+      ]
+    ],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "",
+        106
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "students",
+    "width": 1440,
+    "overflow": 0,
+    "height": 2084,
+    "small": [
+      [
+        "Администратор",
+        93,
+        20
+      ],
+      [
+        "К группам",
+        113,
+        32
+      ]
+    ],
+    "scroll": [
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "students",
+    "width": 390,
+    "overflow": 0,
+    "height": 2828,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "students",
+    "width": 320,
+    "overflow": 0,
+    "height": 2915,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "edit",
+    "width": 1440,
+    "overflow": 0,
+    "height": 2186,
+    "small": [
+      [
+        "Администратор",
+        93,
+        20
+      ],
+      [
+        "К группам",
+        113,
+        32
+      ]
+    ],
+    "scroll": [
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "edit",
+    "width": 390,
+    "overflow": 0,
+    "height": 2930,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "edit",
+    "width": 320,
+    "overflow": 0,
+    "height": 3017,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "disable",
+    "width": 1440,
+    "overflow": 0,
+    "height": 2274,
+    "small": [
+      [
+        "Администратор",
+        93,
+        20
+      ],
+      [
+        "К группам",
+        113,
+        32
+      ]
+    ],
+    "scroll": [
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "disable",
+    "width": 390,
+    "overflow": 0,
+    "height": 3045,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "disable",
+    "width": 320,
+    "overflow": 0,
+    "height": 3155,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "reset",
+    "width": 1440,
+    "overflow": 0,
+    "height": 2274,
+    "small": [
+      [
+        "Администратор",
+        93,
+        20
+      ],
+      [
+        "К группам",
+        113,
+        32
+      ]
+    ],
+    "scroll": [
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "reset",
+    "width": 390,
+    "overflow": 0,
+    "height": 3045,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "reset",
+    "width": 320,
+    "overflow": 0,
+    "height": 3155,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "groups",
+    "width": 1440,
+    "overflow": 0,
+    "height": 1064,
+    "small": [
+      [
+        "Администратор",
+        93,
+        20
+      ],
+      [
+        "К ученикам",
+        121,
+        32
+      ],
+      [
+        "Beginner B",
+        79,
+        21
+      ],
+      [
+        "Изменить",
+        86,
+        32
+      ],
+      [
+        "Beginner А",
+        80,
+        21
+      ],
+      [
+        "Изменить",
+        86,
+        32
+      ]
+    ],
+    "scroll": [],
+    "axe": []
+  },
+  {
+    "key": "groups",
+    "width": 390,
+    "overflow": 0,
+    "height": 1800,
+    "small": [
+      [
+        "Beginner B",
+        79,
+        21
+      ],
+      [
+        "Beginner А",
+        80,
+        21
+      ],
+      [
+        "Английский A1",
+        113,
+        21
+      ],
+      [
+        "Beginner Б",
+        79,
+        21
+      ]
+    ],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "groups",
+    "width": 320,
+    "overflow": 0,
+    "height": 1820,
+    "small": [
+      [
+        "Beginner B",
+        79,
+        21
+      ],
+      [
+        "Beginner А",
+        80,
+        21
+      ],
+      [
+        "Английский A1",
+        113,
+        21
+      ],
+      [
+        "Beginner Б",
+        79,
+        21
+      ]
+    ],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "calendar",
+    "width": 1440,
+    "overflow": 0,
+    "height": 1932,
+    "small": [
+      [
+        "Администратор",
+        93,
+        20
+      ],
+      [
+        "Группы",
+        44,
+        20
+      ],
+      [
+        "← Группы",
+        60,
+        32
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ]
+    ],
+    "scroll": [],
+    "axe": []
+  },
+  {
+    "key": "calendar",
+    "width": 390,
+    "overflow": 0,
+    "height": 2964,
+    "small": [
+      [
+        "← Группы",
+        60,
+        32
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ]
+    ],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "",
+        88
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "calendar",
+    "width": 320,
+    "overflow": 0,
+    "height": 3002,
+    "small": [
+      [
+        "← Группы",
+        60,
+        32
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ]
+    ],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "",
+        88
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "dates",
+    "width": 1440,
+    "overflow": 0,
+    "height": 1932,
+    "small": [
+      [
+        "Администратор",
+        93,
+        20
+      ],
+      [
+        "Группы",
+        44,
+        20
+      ],
+      [
+        "← Группы",
+        60,
+        32
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ]
+    ],
+    "scroll": [],
+    "axe": []
+  },
+  {
+    "key": "dates",
+    "width": 390,
+    "overflow": 0,
+    "height": 2964,
+    "small": [
+      [
+        "← Группы",
+        60,
+        32
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ]
+    ],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "",
+        88
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "dates",
+    "width": 320,
+    "overflow": 0,
+    "height": 3002,
+    "small": [
+      [
+        "← Группы",
+        60,
+        32
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ]
+    ],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "",
+        88
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "pause",
+    "width": 1440,
+    "overflow": 0,
+    "height": 1932,
+    "small": [
+      [
+        "Администратор",
+        93,
+        20
+      ],
+      [
+        "Группы",
+        44,
+        20
+      ],
+      [
+        "← Группы",
+        60,
+        32
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ]
+    ],
+    "scroll": [],
+    "axe": []
+  },
+  {
+    "key": "pause",
+    "width": 390,
+    "overflow": 0,
+    "height": 2964,
+    "small": [
+      [
+        "← Группы",
+        60,
+        32
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ]
+    ],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "",
+        88
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "pause",
+    "width": 320,
+    "overflow": 0,
+    "height": 3002,
+    "small": [
+      [
+        "← Группы",
+        60,
+        32
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ],
+      [
+        "weekdays",
+        16,
+        16
+      ]
+    ],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "",
+        88
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "dictionary",
+    "width": 1440,
+    "overflow": 0,
+    "height": 1177,
+    "small": [
+      [
+        "Администратор",
+        93,
+        20
+      ]
+    ],
+    "scroll": [],
+    "axe": []
+  },
+  {
+    "key": "dictionary",
+    "width": 390,
+    "overflow": 0,
+    "height": 2416,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "",
+        106
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "dictionary",
+    "width": 320,
+    "overflow": 0,
+    "height": 2509,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "",
+        106
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "settings",
+    "width": 1440,
+    "overflow": 0,
+    "height": 1388,
+    "small": [
+      [
+        "Администратор",
+        93,
+        20
+      ]
+    ],
+    "scroll": [],
+    "axe": []
+  },
+  {
+    "key": "settings",
+    "width": 390,
+    "overflow": 0,
+    "height": 2556,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "",
+        105
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "settings",
+    "width": 320,
+    "overflow": 0,
+    "height": 2594,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "",
+        105
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "intervals",
+    "width": 1440,
+    "overflow": 0,
+    "height": 1388,
+    "small": [
+      [
+        "Администратор",
+        93,
+        20
+      ]
+    ],
+    "scroll": [],
+    "axe": []
+  },
+  {
+    "key": "intervals",
+    "width": 390,
+    "overflow": 0,
+    "height": 2556,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "",
+        105
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "intervals",
+    "width": 320,
+    "overflow": 0,
+    "height": 2594,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "",
+        105
+      ]
+    ],
+    "axe": []
+  }
+]

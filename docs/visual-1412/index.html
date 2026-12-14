@@ -1,0 +1,72 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stanford Vocabulary · Визуальный аудит</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#191919;font:16px/1.45 system-ui}header{background:#111;color:white;padding:20px 4%}b{color:#ffbd1c}main{max-width:1420px;margin:auto;padding:0 4% 40px}h1{font-size:clamp(26px,4vw,46px);letter-spacing:-.04em;margin-bottom:8px}p{max-width:880px}nav{display:flex;gap:8px;flex-wrap:wrap}a{color:inherit;text-underline-offset:4px}nav a,button,select{padding:10px 14px;background:white;border:1px solid #aaa;border-radius:8px;color:#151515;font:inherit;cursor:pointer;max-width:100%}nav a{text-decoration:none}nav a:hover,button:hover{background:#ffbd1c}.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:24px 0 12px;border-top:1px solid #bbb;padding-top:20px}select{font-weight:600}#note{font-size:19px;margin:12px 0}#grid{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(0,1fr);gap:18px}img{width:100%;display:block;border:1px solid #ccc;margin-top:8px}small{color:#535353}details{margin:20px 0}summary{cursor:pointer}li{padding:5px} @media(max-width:780px){#grid{grid-template-columns:1fr}#grid a:last-child{grid-row:1;max-width:390px}}
+</style>
+<header><b>Stanford Vocabulary</b>　/　14 декабря 2026</header>
+<main><h1>Визуальный аудит</h1>
+<p>44 экрана и состояния · Chrome · 1440 × 900, 390 × 844 и 320 × 700. Данные учебные. Нажмите на снимок для просмотра в исходном размере.</p>
+<nav><a href="#group">Таблица группы</a><a href="#filters">Перенос слова</a><a href="#history">50 попыток</a><a href="#edit">Доступ ученика</a><a href="#debtors">Должники</a><a href="#question">Ввод ответа</a></nav>
+<div class="tools"><button id="prev" aria-label="Предыдущий экран">←</button><select id="pick" aria-label="Экран"></select><button id="next" aria-label="Следующий экран">→</button><select id="size" aria-label="Ширина телефона"><option>390</option><option>320</option></select><label><input id="full" type="checkbox"> Вся страница, если доступна</label></div>
+<small id="meta"></small><p id="note"></p><div id="grid"></div>
+<details><summary>Все экраны и рекомендации</summary><ol id="list"></ol></details>
+<p>Проверка на локальном стенде Django с 24 синтетическими учениками сверх демоданных. Включены прямые снимки интерфейса и отдельно обозначенные примеры, отрисованные из шаблонов с тестовыми данными. Меню раскрыто только на мобильных ширинах. Снимки длинных страниц доступны для основных маршрутов.</p>
+<p>Проверены 132 сочетания. Горизонтальной прокрутки всей страницы не обнаружено. Автоматическая проверка axe по тегам wcag2a, wcag2aa и wcag21aa на 1440 и 390 не выявила нарушений в финальной выборке. Это не полная проверка доступности. Реальные устройства, экранная клавиатура, обработка звука, установка PWA и все варианты данных не проверялись. Статусы уведомлений демонстрационные.</p>
+<script>
+const rows=`
+login|Вход|Сохранить простой вход. На телефоне блок установки приложения стоит после формы и не мешает входу.
+password|Смена пароля|Увеличить область нажатия «Назад» с 32 до 44 пикселей по высоте.
+home|Ученик · Сегодня|Заменить «Начать» на «Учить слова». Рядом уже есть «Начать проверку», поэтому важно уточнить разницу.
+study|Изучение|Оставить крупную карточку и счётчик. Для длинных слов дополнительно проверить переносы.
+words|Список слов|После раскрытия добавить явный возврат к текущей карточке, если список длинный.
+check|Старт проверки|Добавить количество вопросов рядом с описанием, чтобы ученик понимал объём работы.
+question|Письменный ответ|На телефоне скрыть «Enter — проверить», когда нет аппаратной клавиатуры. Основная кнопка уже подписана.
+voice|Произношение|Микрофон заметен. До начала попытки пояснить, как остановить запись и что делать при отказе в доступе.
+feedback|Неверный ответ|Нижняя плашка отделена от задания большим промежутком. На узком экране приблизить ответ к слову. «Понятно» сделать нейтральным.
+result|Результат ниже порога|Сократить заголовок до «Нужно ещё одно верное слово» только при таком результате. Для общего случая вывести, сколько не хватило.
+passed|Успешная проверка|Сохранить крупный счёт и одно главное действие.
+correction|Работа над ошибками|В шапке явно назвать этап, чтобы отличить исправление от первой проверки.
+retake|Повторная проверка|Рядом с кнопкой напомнить проходной балл.
+review|Повторение · переход|В этой сессии /review/ вернул на главную к #review. Проверить, что при пустой очереди причина перехода понятна.
+repeat|Повторение · вопрос|Визуально похоже на первую проверку. Сохранять короткое название режима рядом со счётчиком.
+admin|Администратор · Обзор|Оставить приоритет проблемных групп. Увеличить высоту коротких текстовых ссылок на телефоне.
+menu|Меню сотрудников|На телефоне меню закрывает часть страницы. Сохранить заметный способ закрытия и выделение активного раздела.
+students|Администратор · Ученики|Для длинных логинов сохранить полное значение в раскрытой записи. В свёрнутой строке можно уплотнить вторую строку.
+add|Добавление ученика|В форме ясно указано, что произойдёт после создания. Сохранить.
+excel|Загрузка учеников|Сохранить отдельный режим импорта и доступ к шаблону.
+edit|Управление доступом|«Выдать новый пароль» и «Закрыть доступ» оформлены одинаково. Отделить блокировку от сброса и обозначить её последствия.
+groups|Администратор · Группы|«Календарь и паузы» имеет высоту около 20 пикселей. Увеличить область касания без увеличения шрифта.
+calendar|Календарь группы|На 390 пикселях страница высотой 3756 пикселей. Добавить переходы к датам и паузам после сводки.
+dictionary|Импорт словаря|Сделать скачивание шаблона частью первого шага перед выбором файла. Экспорт оставить отдельным действием.
+settings|Настройки повторения|Добавить переход от графика к редактированию интервалов. На телефоне страница занимает почти три экрана.
+teacher|Преподаватель · Обзор|В списке внимания показывать сначала имя и причину, затем показатели по запросу.
+classes|Преподаватель · Группы|Увеличить область перехода с названия группы до всей строки заголовка.
+pupils|Преподаватель · Ученики|На телефоне список занимает 8290 пикселей. Показать в свёрнутой строке имя, выполнение и причину внимания.
+group|Отчёт группы|На 1440 таблица шире панели на 17 пикселей. Убрать повтор процента в «Точность 1-я», перенести вторичные столбцы в детали и разрешить перенос заметок.
+filters|Фильтры группы|На 320 последняя буква «Произношение» остаётся одна. Перестроить сетку в один столбец при нехватке места.
+profile|Карточка ученика|Высота 12 743 пикселя при ширине 390. Сохранить якоря сверху и добавить возврат к разделам внизу.
+history|История попыток|В профиле сразу показано 50 попыток. Выводить последние 5–10, добавить «Показать ещё» и фильтр ошибок.
+oralList|Устные проверки|После рекомендованных учеников свернуть остальной список. Сейчас он растягивает страницу до 6693 пикселей.
+oral|Устная проверка ученика|Для пустой истории компактно показать «Проверок пока нет» и действие формирования набора. Часть показателей с нулями можно скрыть.
+manager|Менеджер · Обзор|Сохранить переход к должникам. На телефоне добавить быстрый переход к блоку Telegram.
+debtors|Должники|Высота 9538 пикселей. Оставить имя, величину долга и следующее действие. Контакт и дополнительные показатели раскрывать по нажатию.
+parents|Родители|Высота 7978 пикселей. Разделить привязки и историю на два представления с сохранением поиска.
+notifications|История уведомлений|Статусы занимают несколько строк. Сделать счётчики фильтрами и дать быстрый доступ к ошибкам.
+400|Неверный запрос|Короткий текст и действие возврата читаются на всех ширинах.
+403|Нет доступа|Сохранить объяснение и безопасный переход в кабинет.
+404|Страница не найдена|Сохранить короткий текст и общий стиль страницы входа.
+500|Ошибка сервера|Сохранить предупреждение о повторной отправке данных.
+csrf|Истекла сессия формы|Заголовок предлагает обновить страницу, кнопка ведёт в кабинет. Согласовать инструкцию и действие.
+offline|Нет сети|Сохранить явную кнопку повтора. Проверено оформление автономного шаблона.
+`.trim().split('\n').map(x=>x.split('|'));
+const files=["4001440.jpg","400320.jpg","400390.jpg","4031440.jpg","403320.jpg","403390.jpg","4041440.jpg","404320.jpg","404390.jpg","5001440.jpg","500320.jpg","500390.jpg","add1440.jpg","add320.jpg","add390.jpg","admin1440.jpg","admin1440full.jpg","admin320.jpg","admin390.jpg","admin390full.jpg","calendar1440.jpg","calendar1440full.jpg","calendar320.jpg","calendar390.jpg","calendar390full.jpg","check1440.jpg","check320.jpg","check390.jpg","classes1440.jpg","classes320.jpg","classes390.jpg","classes390full.jpg","correction1440.jpg","correction320.jpg","correction390.jpg","csrf1440.jpg","csrf320.jpg","csrf390.jpg","debtors1440.jpg","debtors1440full.jpg","debtors320.jpg","debtors390.jpg","debtors390full.jpg","dictionary1440.jpg","dictionary1440full.jpg","dictionary320.jpg","dictionary390.jpg","dictionary390full.jpg","edit1440.jpg","edit320.jpg","edit390.jpg","excel1440.jpg","excel320.jpg","excel390.jpg","feedback1440.jpg","feedback320.jpg","feedback390.jpg","filters1440.jpg","filters320.jpg","filters390.jpg","group1440.jpg","group1440full.jpg","group320.jpg","group390.jpg","group390full.jpg","groups1440.jpg","groups1440full.jpg","groups320.jpg","groups390.jpg","groups390full.jpg","history1440.jpg","history320.jpg","history390.jpg","home1440.jpg","home320.jpg","home390.jpg","login1440.jpg","login320.jpg","login390.jpg","manager1440.jpg","manager1440full.jpg","manager320.jpg","manager390.jpg","manager390full.jpg","menu1440.jpg","menu320.jpg","menu390.jpg","notifications1440.jpg","notifications320.jpg","notifications390.jpg","offline1440.jpg","offline320.jpg","offline390.jpg","oral1440.jpg","oral320.jpg","oral390.jpg","oralList1440.jpg","oralList1440full.jpg","oralList320.jpg","oralList390.jpg","oralList390full.jpg","parents1440.jpg","parents1440full.jpg","parents320.jpg","parents390.jpg","parents390full.jpg","passed1440.jpg","passed320.jpg","passed390.jpg","password1440.jpg","password320.jpg","password390.jpg","profile1440.jpg","profile1440full.jpg","profile320.jpg","profile390.jpg","profile390full.jpg","pupils1440.jpg","pupils1440full.jpg","pupils320.jpg","pupils390.jpg","pupils390full.jpg","question1440.jpg","question320.jpg","question390.jpg","repeat1440.jpg","repeat320.jpg","repeat390.jpg","result1440.jpg","result320.jpg","result390.jpg","retake1440.jpg","retake320.jpg","retake390.jpg","review1440.jpg","review320.jpg","review390.jpg","settings1440.jpg","settings1440full.jpg","settings320.jpg","settings390.jpg","settings390full.jpg","students1440.jpg","students1440full.jpg","students320.jpg","students390.jpg","students390full.jpg","study1440.jpg","study320.jpg","study390.jpg","teacher1440.jpg","teacher1440full.jpg","teacher320.jpg","teacher390.jpg","teacher390full.jpg","voice1440.jpg","voice320.jpg","voice390.jpg","words1440.jpg","words320.jpg","words390.jpg"];
+const $=id=>document.getElementById(id),pick=$('pick'),size=$('size');
+rows.forEach(([k,t,n],i)=>{pick.add(new Option((i+1)+' · '+t,k));$('list').insertAdjacentHTML('beforeend','<li><a href="#'+k+'">'+t+'</a> — '+n+'</li>')});
+function show(){
+const [k,t,n]=rows[pick.selectedIndex];$('note').textContent=n;
+$('meta').textContent=(['400','403','404','500','csrf','offline','question','voice','feedback','result','passed','correction','retake','repeat'].includes(k)?'Шаблон с тестовыми данными':'Локальный интерфейс')+' · '+t;
+$('grid').innerHTML=[1440,size.value].map(w=>{let src=k+w+($('full').checked&&files.includes(k+w+'full.jpg')?'full':'')+'.jpg';return '<a target="_blank" href="'+src+'">'+w+' px<img src="'+src+'" alt="'+t+' · '+w+'"></a>'}).join('')}
+function go(){pick.value=location.hash.slice(1)||'filters';if(pick.selectedIndex<0)pick.selectedIndex=0;size.value=pick.value==='filters'?'320':'390';show()}
+window.onhashchange=go;pick.onchange=()=>location.hash=pick.value;size.onchange=$('full').onchange=show;
+$('prev').onclick=()=>location.hash=rows[(pick.selectedIndex+rows.length-1)%rows.length][0];$('next').onclick=()=>location.hash=rows[(pick.selectedIndex+1)%rows.length][0];go()
+</script></html>

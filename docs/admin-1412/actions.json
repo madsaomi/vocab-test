@@ -1,0 +1,209 @@
+[
+  {
+    "key": "edit",
+    "width": 1440,
+    "overflow": 0,
+    "height": 2186,
+    "small": [
+      [
+        "Администратор",
+        93,
+        20
+      ],
+      [
+        "К группам",
+        113,
+        32
+      ]
+    ],
+    "scroll": [
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "edit",
+    "width": 390,
+    "overflow": 0,
+    "height": 2930,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "edit",
+    "width": 320,
+    "overflow": 0,
+    "height": 3017,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "disable",
+    "width": 1440,
+    "overflow": 0,
+    "height": 2274,
+    "small": [
+      [
+        "Администратор",
+        93,
+        20
+      ],
+      [
+        "К группам",
+        113,
+        32
+      ]
+    ],
+    "scroll": [
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "disable",
+    "width": 390,
+    "overflow": 0,
+    "height": 3045,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "disable",
+    "width": 320,
+    "overflow": 0,
+    "height": 3155,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "reset",
+    "width": 1440,
+    "overflow": 0,
+    "height": 2274,
+    "small": [
+      [
+        "Администратор",
+        93,
+        20
+      ],
+      [
+        "К группам",
+        113,
+        32
+      ]
+    ],
+    "scroll": [
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "reset",
+    "width": 390,
+    "overflow": 0,
+    "height": 3045,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  },
+  {
+    "key": "reset",
+    "width": 320,
+    "overflow": 0,
+    "height": 3155,
+    "small": [],
+    "scroll": [
+      [
+        "mobile-menu-body",
+        41
+      ],
+      [
+        "side-user-name",
+        63
+      ],
+      [
+        "sr-only",
+        102
+      ]
+    ],
+    "axe": []
+  }
+]

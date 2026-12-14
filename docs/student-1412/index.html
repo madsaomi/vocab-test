@@ -1,0 +1,13 @@
+<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stanford Vocabulary · Ученик</title>
+<style>body{margin:24px auto;max-width:1420px;background:#f7f7f5;padding:0 16px;font:16px/1.5 system-ui;color:#151515}select{font:inherit;padding:10px;background:white;border:1px solid #999;border-radius:8px;max-width:100%;margin-bottom:8px}main{display:grid;grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr);gap:16px}a{color:inherit}img{display:block;width:100%;border:1px solid #ddd;margin-top:8px}h1{font-size:26px}@media(max-width:750px){main{grid-template-columns:1fr}a:last-child{grid-row:1;max-width:390px}}</style>
+<h1>Stanford Vocabulary · Кабинет ученика</h1>
+<select aria-label="Раздел" id="pick"></select>
+<select aria-label="Ширина телефона" id="phone"><option>390</option><option>320</option></select>
+<p>Локальный стенд. Урок и кабинет открыты в приложении. Состояния проверки показаны на тестовых данных, запись выполнена виртуальным микрофоном, сбой сервиса имитирован. Нажмите на изображение для просмотра в исходном размере.</p>
+<main><a id="pc" target="_blank">Компьютер · 1440 px<img alt="Компьютер"></a><a id="mobile" target="_blank">Телефон<img alt="Телефон"></a></main>
+<script>
+const names={home:'Сегодня',study:'Изучение',list:'Все слова',last:'Последняя карточка',check:'Начало проверки',question:'Ввод ответа',voice:'Микрофон',recording:'Запись',retry:'Повтор отправки',feedback:'Обратная связь',result:'Результат ниже порога',correction:'Разбор ошибок',retake:'Повторная проверка',passed:'Успешный результат',repeat:'Повторение'};
+for(const [key,title] of Object.entries(names))pick.add(new Option(title,key));
+function show(){for(const a of [pc,mobile]){a.href=pick.value+(a===pc?'1440':phone.value)+'.jpg';a.querySelector('img').src=a.href}}
+document.onchange=show;show();
+</script></html>
