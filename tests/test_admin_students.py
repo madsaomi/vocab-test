@@ -23,6 +23,14 @@ class StudentManagement(TestCase):
         self.client.force_login(self.admin)
         self.url = reverse("admin_students")
 
+    def test_sensitive_actions_require_explicit_disclosure(self):
+        self.post({"action": "create", "name": "Алия", "login": "aliya-1"})
+        page = self.client.get(self.url)
+        self.assertContains(page, "Старый пароль перестанет работать")
+        self.assertContains(page, "Алия потеряет доступ")
+        for action in ("reset", "disable"):
+            self.assertRegex(page.content.decode(), rf'<details class="access-{action}"[^>]*>[^<]*<summary[^>]*>[^<]*</summary>[^<]*<p>[^<]*</p>[^<]*<button[^>]*value="{action}"')
+
     def post(self, data):
         data["submission"] = self.client.get(self.url).context["submission"]
         return self.client.post(self.url, data)

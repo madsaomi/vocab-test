@@ -130,6 +130,10 @@ test("staff rows keep linked tasks, reveal details and restore desktop columns",
   assert.equal(await cell.isVisible(), true);
   await page.getByText(/Показать ещё/).click();
   assert.equal(await count(), 14);
+  assert.match(await page.locator("tr:focus").innerText(), /Student 5/);
+  await page.locator(".report-more").click();
+  assert.equal(await count(), 10);
+  assert.match(await page.locator("tr:focus").innerText(), /Student 0/);
   await page.setViewportSize({width: 1440, height: 900});
   assert.equal(await page.locator("[data-extra]:visible").count(), 7);
   assert.equal(await page.locator(".report-toggle:visible").count(), 0);

@@ -15,7 +15,7 @@
     <div class="table-wrap"><table class="table">
       <thead><tr><th>Имя</th><th>Логин</th><th>Пароль</th></tr></thead>
       <tbody>{% for name, login, password in credentials %}
-        <tr><td>{{ name }}</td><td>{{ login }}</td><td><code>{{ password }}</code></td></tr>
+        <tr><td>{{ name }}</td><td data-label="Логин">{{ login }}</td><td data-label="Пароль"><code>{{ password }}</code></td></tr>
       {% endfor %}</tbody>
     </table></div>
     <a class="btn btn-primary" href="{% url 'admin_students' %}">Готово, скрыть пароли</a>
@@ -74,9 +74,16 @@
             <input type="hidden" name="id" value="{{ id }}">
             <input type="hidden" name="submission" value="{{ submission }}">
             {% if active %}
-              <p>Оба действия завершат сеансы ученика.</p>
-              <button class="btn btn-secondary btn-sm" name="action" value="reset">Выдать новый пароль</button>
-              <button class="btn btn-secondary btn-sm" name="action" value="disable">Закрыть доступ</button>
+              <details class="access-reset" name="access-{{ id }}">
+                <summary>Выдать новый пароль</summary>
+                <p>Старый пароль перестанет работать. Все сеансы ученика {{ name }} завершатся.</p>
+                <button type="submit" class="btn btn-primary" name="action" value="reset">Подтвердить смену пароля</button>
+              </details>
+              <details class="access-disable" name="access-{{ id }}">
+                <summary>Закрыть доступ</summary>
+                <p>{{ name }} потеряет доступ к кабинету. Все текущие сеансы завершатся.</p>
+                <button type="submit" class="btn btn-danger" name="action" value="disable">Подтвердить блокировку</button>
+              </details>
             {% else %}
               <button class="btn btn-secondary btn-sm" name="action" value="enable">Открыть доступ</button>
             {% endif %}

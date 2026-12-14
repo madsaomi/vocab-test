@@ -174,12 +174,7 @@
     }
 
     function setHidden(el, isHidden) {
-      if (!el) return;
-      if (isHidden) {
-        el.setAttribute("hidden", "");
-      } else {
-        el.removeAttribute("hidden");
-      }
+      if (el) el.toggleAttribute("hidden", isHidden);
     }
 
     function syncUi() {
