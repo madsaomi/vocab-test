@@ -474,7 +474,7 @@ class StudentTodayPriorityTests(SkepticBase):
         resp = self.today_ctx(self.s_lesson)
         self.assertEqual(resp.context["main_task"]["kind"], "lesson")
         self.assertEqual(resp.context["more_tasks"], [])
-        self.assertContains(resp, ">Начать</a>")
+        self.assertContains(resp, ">Учить слова</a>")
 
     def test_debt_is_main_when_no_lesson(self):
         resp = self.today_ctx(self.s_debt)
@@ -484,7 +484,7 @@ class StudentTodayPriorityTests(SkepticBase):
     def test_review_is_main_when_only_review_due(self):
         resp = self.today_ctx(self.s_review)
         self.assertEqual(resp.context["main_task"]["kind"], "review")
-        self.assertContains(resp, ">Начать</button>")
+        self.assertContains(resp, ">Начать повторение</button>")
 
     def test_review_main_block_is_reachable_by_review_anchor(self):
         # review_start() and the review session close link redirect to /#review.

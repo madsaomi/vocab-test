@@ -15,7 +15,7 @@
 
   {% if state %}
     {% if phase == "question" or phase == "pronunciation" or phase == "feedback" %}
-    {% include "partials/question_header.html" %}
+    {% include "partials/question_header.html" with counter_prefix="Повторение" progress_label="Ход повторения" %}
 
     {% if phase == "question" %}
     {% include "partials/written_question.html" %}

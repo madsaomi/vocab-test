@@ -153,6 +153,13 @@ def _plural_ru(count: int, one: str, few: str, many: str) -> str:
     return f"{count} {form}"
 
 
+def _missing_answers(state, correct):
+    if not state or state.get("phase") != "result" or state.get("passed"):
+        return None
+    missing = int(state.get("required") or 0) - int(correct or 0)
+    return _plural_ru(missing, "ответа", "ответов", "ответов") if missing > 0 else None
+
+
 def _word_count(count: int) -> str:
     return _plural_ru(count, "слово", "слова", "слов")
 
@@ -761,6 +768,7 @@ async def check(request, assignment_id):
         "progress": progress,
         "close_url": reverse("today"),
         "progress_label": "Ход проверки",
+        "missing_answers": _missing_answers(state, state.get("correct")) if state else None,
         "include_round": False,
         "write_step": "write",
         "skip_step": "skip",
@@ -912,6 +920,7 @@ async def followup(request, assignment_id):
         "spelling_diff": spelling_diff,
         "feedback_audio": feedback_audio,
         "result_correct": result_correct,
+        "missing_answers": _missing_answers(state, result_correct),
         "has_next_round": has_next_round,
     }
     return await sync_to_async(render)(request, "followup.html", context)

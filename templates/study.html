@@ -100,7 +100,7 @@
   <div class="s-dock">
     <div class="s-dock-inner">
       <button type="button" class="btn btn-full s-btn-main" data-deck-next hidden>Дальше</button>
-      <a href="{% url 'check' assignment_id %}" class="btn btn-primary btn-full" data-deck-finish>Перейти к проверке</a>
+      <a href="{% url 'check' assignment_id %}" class="btn btn-primary btn-full" data-deck-finish>Перейти к проверке · {{ word_count_label }}</a>
       <button type="button" class="btn btn-ghost btn-full" data-deck-prev hidden>Назад</button>
     </div>
   </div>

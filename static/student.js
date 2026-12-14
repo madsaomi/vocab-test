@@ -91,6 +91,10 @@
         if (!Number.isInteger(pos)) return;
         event.preventDefault();
         show(pos - 1);
+        var list = link.closest("details");
+        if (list) list.open = false;
+        cards[index].tabIndex = -1;
+        cards[index].focus({ preventScroll: true });
         window.scrollTo(0, 0);
       });
     });

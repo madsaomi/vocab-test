@@ -111,3 +111,15 @@ test("a failed replacement never auto-submits the older answer from this tab", a
   assert.deepEqual(posted, []);
   assert.equal(await page.inputValue("input"), "pear");
 });
+
+test("word list returns focus to the selected card and collapses", async t => {
+  const page = await openForm(t, `<section data-deck>
+    <article data-deck-card></article><article data-deck-card></article>
+    </section><details open><summary>Список</summary>
+    <a href="#word-2" data-deck-goto="2">tree</a></details>`);
+  await page.addScriptTag({path: "static/student.js"});
+  await page.locator("[data-deck-goto]").click();
+  assert.equal(await page.locator("details").evaluate(el => el.open), false);
+  assert.equal(await page.locator("[data-deck-card]").last().evaluate(el =>
+    el.dataset.active === "1" && el === document.activeElement), true);
+});

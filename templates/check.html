@@ -20,7 +20,7 @@
     <section class="sheet">
       {% include "partials/lesson_art.html" %}
       <h1 class="page-title">Проверка слов</h1>
-      <p class="meta">Вспомните английское слово по русскому переводу и введите его с клавиатуры.</p>
+      <p class="meta">Напишите слово по-английски, затем произнесите его в микрофон.</p>
     </section>
 
     <div class="s-dock">
@@ -35,7 +35,7 @@
     </div>
 
     {% elif phase == "question" or phase == "pronunciation" or phase == "feedback" %}
-    {% include "partials/question_header.html" %}
+    {% include "partials/question_header.html" with counter_prefix="Проверка слов" %}
 
     {% if phase == "question" %}
     {% include "partials/written_question.html" %}
@@ -51,8 +51,9 @@
     <section class="sheet s-result">
       {% include "partials/score.html" with correct=state.correct passed=state.passed %}
       <h1 class="result-title {% if state.passed %}tone-ok{% else %}tone-near{% endif %}">
-        {% if state.passed %}Задание выполнено{% else %}Порог не набран — задание остаётся открытым{% endif %}
+        {% if state.passed %}Задание выполнено{% else %}Порог не набран{% endif %}
       </h1>
+      {% if missing_answers %}<p class="result-gap">Не хватило {{ missing_answers }}.</p>{% endif %}
       <p class="meta tabular-nums">
         Первая проверка. Порог — {{ state.required }} из {{ state.total }}.
       </p>

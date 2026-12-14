@@ -407,7 +407,7 @@ body.focus .site-header { background: transparent; border-bottom: 0; }
   box-shadow: 0 0 0 3px var(--yellow);
 }
 .student .enter-hint { font-size: 13px; color: var(--gray-600); }
-@media (hover: none) { .student .enter-hint { display: none; } }
+@media (hover: none), (max-width: 600px) { .student .enter-hint { display: none; } }
 .student .sheet > .page-title { font-size: 28px; font-weight: 800; }
 
 /* ---------- Нижняя панель действий ---------- */
@@ -455,7 +455,7 @@ body.focus .site-header { background: transparent; border-bottom: 0; }
 .student .s-feedback[data-verdict="skipped"],
 .student .s-feedback[data-verdict="unknown"] {
   --fb-ink: var(--s-bad-edge);
-  --fb-btn: var(--bad);
+  --fb-btn: var(--black);
   --fb-edge: var(--s-bad-edge);
   --fb-on: #fff;
   background: var(--bad-soft);
@@ -569,14 +569,6 @@ body.focus .site-header { background: transparent; border-bottom: 0; }
 }
 .student .pronunciation-status[data-tone="info"] { color: var(--black); }
 .student .pronunciation-status[data-tone="recording"] { color: var(--black); font-weight: 800; }
-.student .pronunciation-status[data-tone="recording"]::after {
-  content: "Скажите слово и нажмите кнопку ещё раз";
-  display: block;
-  margin-top: 4px;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--gray-600);
-}
 .student .pronunciation-status[data-tone="near"],
 .student .pronunciation-status[data-tone="bad"],
 .student .pronunciation-status[data-tone="ok"] {
@@ -822,4 +814,15 @@ body.student { background: var(--gray-50); }
   .student .prompt-block { gap: 6px; }
   .student .prompt-word { font-size: 28px; }
   .student .s-top { margin-bottom: 0; }
+}
+.student .mic-hint { max-width: 36ch; margin: 0 auto; text-wrap: balance; }
+.student .pronunciation-status[data-tone] + .mic-hint,
+.student .s-mic:has(button:disabled) .mic-hint { display: none; }
+.student .s-kicker { text-align: center; margin: 0; }
+.student .result-gap { font-weight: 600; text-wrap: balance; }
+.student .word-card:focus-visible { outline: 2px solid var(--black); outline-offset: 3px; }
+@media (max-width: 759px) {
+  .student.has-dock .site-main:has(.s-feedback) { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .student .s-dock.s-feedback { position: static; padding: 18px 16px; border-radius: 16px; }
+  .student .s-mic { gap: 12px; }
 }

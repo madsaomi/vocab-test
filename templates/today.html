@@ -47,7 +47,7 @@
       {% else %}
       <form method="post" action="{% url 'review' %}">
         {% csrf_token %}
-        <button type="submit" class="btn btn-primary">Начать</button>
+        <button type="submit" class="btn btn-primary">Начать повторение</button>
       </form>
       {% endif %}
     </div>
@@ -72,7 +72,7 @@
       <li class="{% if item.assessment_finished %}is-done{% endif %}">Произношение</li>
     </ol>
     <div class="actions">
-      <a href="{{ item.primary.href }}" class="btn btn-primary">{% if item.primary.label == "Изучить слова" %}Начать{% else %}{{ item.primary.label }}{% endif %}</a>
+      <a href="{{ item.primary.href }}" class="btn btn-primary">{% if item.primary.label == "Изучить слова" %}Учить слова{% else %}{{ item.primary.label }}{% endif %}</a>
       {% if item.secondary %}
       <a href="{{ item.secondary.href }}" class="btn btn-secondary">{{ item.secondary.label }}</a>
       {% endif %}
@@ -111,7 +111,7 @@
           {% else %}
           <form method="post" action="{% url 'review' %}">
             {% csrf_token %}
-            <button type="submit" class="btn btn-secondary btn-sm">Начать</button>
+            <button type="submit" class="btn btn-secondary btn-sm">Начать повторение</button>
           </form>
           {% endif %}
         </div>

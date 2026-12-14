@@ -20,8 +20,9 @@
     <section class="sheet s-result">
       {% include "partials/score.html" with correct=result_correct passed=state.passed %}
       <h1 class="result-title {% if state.passed %}tone-ok{% else %}tone-near{% endif %}">
-        {% if state.passed %}Задание выполнено{% else %}Порог не набран — задание остаётся открытым{% endif %}
+        {% if state.passed %}Задание выполнено{% else %}Порог не набран{% endif %}
       </h1>
+      {% if missing_answers %}<p class="result-gap">Не хватило {{ missing_answers }}.</p>{% endif %}
       {% if state.passed %}
       <p class="meta">Слова переходят в интервальное повторение.</p>
       {% else %}
@@ -85,7 +86,7 @@
 
     <section class="sheet">
       <h1 class="page-title">Повторная проверка</h1>
-      <p class="meta">Вспомните все слова задания по русским переводам.</p>
+      <p class="meta">Пройдите задание ещё раз.{% if state.required and state.total %} Нужно верных ответов — {{ state.required }} из {{ state.total }}.{% endif %}</p>
     </section>
 
     <div class="s-dock">

@@ -316,7 +316,7 @@
         if (response.status === 503) {
           if (audioBlob) pendingRetry = { blob: audioBlob, attemptKey: key };
           setStatus(
-            "Сервис оценки произношения временно недоступен. Повторите отправку или продолжите без оценки произношения.",
+            "Сервис временно недоступен. Повторите отправку.",
             "near",
           );
           return;
@@ -475,7 +475,7 @@
           recordingTimer = window.setTimeout(stopRecording, MAX_RECORDING_MS);
         }
         recording = true;
-        setStatus("Идёт запись", "recording");
+        setStatus("Идёт запись. Нажмите ещё раз, чтобы остановить и проверить.", "recording");
         syncUi();
       } catch (_err) {
         stopTracks(stream);
