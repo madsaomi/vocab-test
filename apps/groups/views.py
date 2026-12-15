@@ -9,7 +9,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 from psycopg import Error as PsycopgError
-from apps.core.db import InvalidInput, RateLimited, query, rpc
+from apps.core.db import InvalidInput, RateLimited, StateConflict, query, rpc
 from apps.core.validation import GROUP_TITLE_MAX, LEVEL_MAX, REASON_MAX, InputError, clean_date, clean_text
 from apps.accounts.roles import role_required
 from apps.core.staff_ui import kpi, pct, sort_rows
@@ -23,6 +23,10 @@ ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 GROUPS_MESSAGES = {
     "saved": "Группа сохранена.",
+    "transferred": "Ученик переведён в другую группу.",
+    "transfer_invalid": "Выберите активного ученика и другую группу с активными преподавателем и менеджером.",
+    "transfer_conflict": "Состав групп уже изменился. Проверьте, в какой группе ученик сейчас.",
+    "transfer_error": "Перевод не выполнен. Состав групп не изменился.",
     "invalid": "Проверьте дату, название, уровень и роли выбранных участников.",
     "duplicate": "Эта форма уже была отправлена. Проверьте список групп.",
     "error": "Сохранение не удалось. Откройте группу и попробуйте снова.",
@@ -347,6 +351,8 @@ async def overview(request):
 async def groups(request):
     user = await request.auser()
     if request.method == "POST":
+        if request.POST.get("action") == "transfer":
+            return await _groups_transfer(request)
         return await _groups_post(request, user)
     return await _groups_get(request, user)
 
@@ -383,7 +389,41 @@ async def _groups_get(request, user):
     }
 
     context = _groups_context(request, user, data, form, {}, status, rate_limited)
+    if edit_group is not None:
+        teachers = {row["id"] for row in data["teachers"]}
+        managers = {row["id"] for row in data["managers"]}
+        context["transfer_students"] = [item for item in context["students"] if item["checked"]]
+        context["transfer_groups"] = [
+            group for group in data["raw_groups"]
+            if group["id"] != edit_group["id"] and group["manager_id"] in managers
+            and data["teacher_by_group"].get(group["id"]) in teachers
+        ]
     return await sync_to_async(render)(request, "admin/groups.html", context)
+
+
+async def _groups_transfer(request):
+    source = request.POST.get("id", "").strip()
+    destination = request.POST.get("destination", "").strip()
+    pupil = request.POST.get("student", "").strip()
+    edit = source if UUID_RE.fullmatch(source) else ""
+    if not edit or not UUID_RE.fullmatch(destination) or not UUID_RE.fullmatch(pupil):
+        status = "transfer_invalid"
+    else:
+        try:
+            await rpc(request, "transfer_student", source_group=(source, "uuid"),
+                      destination_group=(destination, "uuid"), pupil=(pupil, "uuid"))
+        except InvalidInput:
+            status = "transfer_invalid"
+        except StateConflict:
+            status = "transfer_conflict"
+        except (DatabaseError, PsycopgError):
+            status = "transfer_error"
+        else:
+            status = "transferred"
+    params = {"status": status}
+    if edit:
+        params["edit"] = edit
+    return redirect(f"{reverse('admin_groups')}?{urlencode(params)}")
 
 
 async def _groups_post(request, user):

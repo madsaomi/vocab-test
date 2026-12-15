@@ -11,7 +11,7 @@
   {% if rate_limited %}
   <div role="alert" class="notice notice-bad"><p>{{ rate_limited_message }}</p></div>
   {% elif status_message %}
-  <div role="status" class="notice{% if status == 'saved' %} notice-ok{% else %} notice-bad{% endif %}"><p>{{ status_message }}</p></div>
+  <div role="status" class="notice{% if status == 'saved' or status == 'transferred' %} notice-ok{% else %} notice-bad{% endif %}"><p>{{ status_message }}</p></div>
   {% endif %}
 
   {% include "staff/_kpis.html" %}
@@ -86,6 +86,30 @@
           {% if editing %}<a href="{% url 'admin_groups' %}" class="btn btn-secondary">Отмена</a>{% endif %}
         </div>
       </form>
+      {% if transfer_students and transfer_groups %}
+      <details class="disclosure" id="student-transfer">
+        <summary>Перевести в другую группу</summary>
+        <form method="post" class="panel panel-pad stack">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="transfer">
+          <input type="hidden" name="id" value="{{ form.id }}">
+          <p class="meta">Ученик будет исключён из этой группы и добавлен в выбранную. Его аккаунт сохранится.</p>
+          <div class="form-grid">
+            <div class="field-group"><label class="field-label" for="transfer-pupil">Ученик</label>
+              <select class="text-input" name="student" id="transfer-pupil" required>
+                <option value="">Выберите ученика</option>
+                {% for pupil in transfer_students %}<option value="{{ pupil.id }}">{{ pupil.name }}</option>{% endfor %}
+              </select></div>
+            <div class="field-group"><label class="field-label" for="transfer-group">Новая группа</label>
+              <select class="text-input" name="destination" id="transfer-group" required>
+                <option value="">Выберите группу</option>
+                {% for group in transfer_groups %}<option value="{{ group.id }}">{{ group.name }} · {{ group.level }} · {{ group.starts_on|date:"d.m.Y" }}</option>{% endfor %}
+              </select></div>
+          </div>
+          <button class="btn btn-primary" type="submit">Перевести ученика</button>
+        </form>
+      </details>
+      {% endif %}
     </div>
   </details></div>
 
