@@ -226,6 +226,15 @@ def _time_label(iso_ts: str | datetime | None) -> str:
     return dt.strftime("%d.%m.%Y, %H:%M")
 
 
+def _deadline_label(iso_ts: str | datetime | None) -> str:
+    label = _time_label(iso_ts)
+    if not label.endswith(", 00:00"):
+        return label
+    # Midnight is exclusive: name the last day the work is still accepted.
+    last_day = datetime.strptime(label, "%d.%m.%Y, %H:%M") - timedelta(days=1)
+    return f"до конца дня {last_day:%d.%m.%Y}"
+
+
 def _ratio_parts(correct, total) -> tuple[str, int | None]:
     if total is None or correct is None:
         return "Нет данных", None
@@ -865,7 +874,7 @@ async def student(request, group_id, student_id):
                 "date_label": _date_label(item.get("date")),
                 "study_day": item.get("study_day"),
                 "deadline_at": item.get("deadline_at", ""),
-                "deadline_label": _time_label(item.get("deadline_at")),
+                "deadline_label": _deadline_label(item.get("deadline_at")),
                 "completed_at": item.get("completed_at"),
                 "completed_label": _time_label(item.get("completed_at")) if item.get("completed_at") else None,
                 "status": status_key,

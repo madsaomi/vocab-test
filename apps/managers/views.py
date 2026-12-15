@@ -60,6 +60,14 @@ def _time_label(value):
     return f"{_date_label(local.date())}, {local:%H:%M}"
 
 
+def _deadline_label(value):
+    local = _local_time(value)
+    if (local.hour, local.minute) == (0, 0):
+        # Midnight is exclusive: name the last day the work is still accepted.
+        return f"до конца дня {_date_label(local.date() - timedelta(days=1))}"
+    return _time_label(value)
+
+
 def _period(params):
     parsed = []
     for key in ("from", "to"):
@@ -109,7 +117,7 @@ def _decorate_assignment(task):
         "status_label": label,
         "tone": tone,
         "date_label": _date_label(task["date"]),
-        "deadline_label": _time_label(task["deadline_at"]),
+        "deadline_label": _deadline_label(task["deadline_at"]),
         "completed_label": _time_label(completed_at) if completed_at else None,
         "score": score,
     }
