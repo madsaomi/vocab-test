@@ -5,6 +5,7 @@ from django.test import Client
 from django.urls import reverse
 
 from apps.learning.views import MONTHS_GEN_RU
+from apps.managers.views import MONTHS as MANAGER_MONTHS
 from . import test_skeptic_redesign as fixture
 
 
@@ -51,8 +52,26 @@ class DeadlineJourneyTests(fixture.SkepticBase):
                 self.assertEqual(main["kind"],"debt" if date_back else "lesson")
                 if date_back:
                     self.assertContains(pupil_page,"Просрочено")
-                expected=f"до 00:00 {deadline.day} {MONTHS_GEN_RU[deadline.month]}"
+                expected=f"до конца дня {assigned.day} {MONTHS_GEN_RU[assigned.month]} {assigned.year} г."
                 self.assertContains(pupil_page,expected)
+
+    def test_staff_see_the_last_accepted_day_and_exact_other_times(self):
+        assigned,_=self.deadline()
+        month=MANAGER_MONTHS[assigned.month-1]
+        manager=Client()
+        manager.force_login(self.manager)
+        with connection.cursor() as c:
+            c.execute("insert into public.manager_students (manager_id, student_id) values (%s, %s)",
+                [self.manager.pk, self.pupil.pk])
+        self.assertEqual(self.teacher_assignment()["deadline_label"],f"до конца дня {assigned:%d.%m.%Y}")
+        self.assertContains(manager.get(reverse("manager")+"?show=all"),
+            f"до конца дня {assigned.day} {month} {assigned.year} г.")
+        with connection.cursor() as c:
+            c.execute("update public.assignments set deadline_at=deadline_at-interval '30 minutes' where id=%s",
+                [self.assignment])
+        self.assertEqual(self.teacher_assignment()["deadline_label"],f"{assigned:%d.%m.%Y}, 23:30")
+        self.assertContains(manager.get(reverse("manager")+"?show=all"),
+            f"{assigned.day} {month} {assigned.year} г., 23:30")
 
     def test_teacher_exact_offset_boundary_and_completed_late_total(self):
         outsider=Client()

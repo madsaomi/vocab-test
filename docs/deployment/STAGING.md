@@ -46,9 +46,9 @@ $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create
 
 ## 1. Откуда Railway возьмёт код
 
-Ветка `main` пока есть только на вашем компьютере. Варианты:
+Код лежит на GitHub, staging собирается из ветки `main`. Варианты для нового окружения:
 
-- **A. GitHub (удобнее).** Запушить ветку `main` в репозиторий, подключить его в Railway и
+- **A. GitHub (удобнее).** Подключить репозиторий в Railway и
   указать ветку `main`. Railway будет пересобирать сайт после каждого пуша. Пуш делаю только
   по вашей команде.
 - **B. Railway CLI без GitHub.** Установить CLI (`npm i -g @railway/cli`), выполнить `railway login`, затем
