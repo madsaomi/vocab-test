@@ -51,7 +51,7 @@ class DeadlineJourneyTests(fixture.SkepticBase):
                 self.assertEqual(main["kind"],"debt" if date_back else "lesson")
                 if date_back:
                     self.assertContains(pupil_page,"Просрочено")
-                expected=f"до 00:00 {deadline.day} {MONTHS_GEN_RU[deadline.month]}"
+                expected=f"до конца дня {assigned.day} {MONTHS_GEN_RU[assigned.month]} {assigned.year} г."
                 self.assertContains(pupil_page,expected)
 
     def test_teacher_exact_offset_boundary_and_completed_late_total(self):

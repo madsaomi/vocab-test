@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import difflib
 import math
 from pathlib import Path
@@ -216,6 +216,10 @@ def _format_tashkent_deadline(iso_ts: str | datetime | None) -> str | None:
             dt = dt.astimezone(TASHKENT_TZ)
     except (TypeError, ValueError):
         return None
+    if (dt.hour, dt.minute) == (0, 0):
+        # Midnight is exclusive: name the last day the work is still accepted.
+        dt -= timedelta(days=1)
+        return f"до конца дня {dt.day} {MONTHS_GEN_RU[dt.month]} {dt.year} г."
     # Name the local date as well as the hour, including on an overdue assignment.
     return f"до {dt:%H:%M} {dt.day} {MONTHS_GEN_RU[dt.month]} {dt.year} г."
 
