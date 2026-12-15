@@ -33,6 +33,7 @@ STAFF_SECTIONS = (
         ("admin_overview", "Обзор", "overview"),
         ("admin_students", "Ученики", "student"),
         ("admin_groups", "Группы", "groups"),
+        ("admin_staff", "Сотрудники", "groups"),
         ("admin_vocabulary", "Словарь", "book"),
         ("admin_review", "Повторение", "repeat"),
     )),

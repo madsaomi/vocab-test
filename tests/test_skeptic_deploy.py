@@ -708,6 +708,7 @@ ALLOWED_COLUMN_SELECT_ONLY = {"public.profiles": {"id", "active"}, "public.user_
 ALLOWED_FUNCTIONS = {
     "auth.jwt", "auth.role", "auth.uid", "private.login_blocked", "private.register_login_failure",
     "private.manage_student",
+    "private.manage_staff",
     "private.reset_enrollment_date",
 }
 

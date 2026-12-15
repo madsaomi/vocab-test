@@ -3,6 +3,7 @@ from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.urls import include, path
 
 from apps.accounts import views as account_views
+from apps.accounts import staff_admin
 from apps.students import views as admin_students
 from apps.groups import views as group_views
 from apps.dictionary import views as dictionary_views
@@ -37,6 +38,7 @@ urlpatterns = [
     path("manager/guardian-link/", manager_views.guardian_link, name="manager_guardian_link"),
     path("admin/", group_views.overview, name="admin_overview"),
     path("admin/students/", admin_students.students, name="admin_students"),
+    path("admin/staff/", staff_admin.staff, name="admin_staff"),
     path("admin/groups/", group_views.groups, name="admin_groups"),
     path("admin/groups/<uuid:group_id>/calendar/", group_views.calendar, name="admin_group_calendar"),
     path("admin/vocabulary/", dictionary_views.vocabulary, name="admin_vocabulary"),
