@@ -41,3 +41,4 @@ grant usage on schema private to vocab_app;
 grant execute on function private.login_blocked(text, integer, interval) to vocab_app;
 grant execute on function private.register_login_failure(text) to vocab_app;
 grant execute on function private.manage_student(uuid,uuid,uuid,text,text,text,text) to vocab_app;
+grant execute on function private.manage_staff(uuid,uuid,uuid,text,text,text,text,text) to vocab_app;

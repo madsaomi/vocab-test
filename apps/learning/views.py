@@ -199,7 +199,7 @@ def _format_tashkent_dt(iso_ts: str | None) -> str | None:
     return f"{dt.day} {MONTHS_SHORT_RU[dt.month]} {dt.year} г., {dt:%H:%M}"
 
 
-def _format_tashkent_time(iso_ts: str | datetime | None) -> str | None:
+def _format_tashkent_deadline(iso_ts: str | datetime | None) -> str | None:
     if not iso_ts:
         return None
     try:
@@ -216,10 +216,8 @@ def _format_tashkent_time(iso_ts: str | datetime | None) -> str | None:
             dt = dt.astimezone(TASHKENT_TZ)
     except (TypeError, ValueError):
         return None
-    if (dt.hour, dt.minute) == (0, 0):
-        # Deadlines are exclusive local midnights; "до 00:00" reads as the start of the day.
-        return "до конца дня"
-    return f"до {dt:%H:%M}"
+    # Name the local date as well as the hour, including on an overdue assignment.
+    return f"до {dt:%H:%M} {dt.day} {MONTHS_GEN_RU[dt.month]} {dt.year} г."
 
 
 def _append_diff_part(parts: list[dict], text: str, changed: bool) -> None:
@@ -326,7 +324,7 @@ def _decorate_assignment(item: dict) -> dict:
 
     short_date = _format_short_date(item.get("date", ""))
     deadline_at = item.get("deadline") or item.get("deadline_at")
-    deadline_time = _format_tashkent_time(deadline_at)
+    deadline_time = _format_tashkent_deadline(deadline_at)
 
     return {
         "id": assignment_id,

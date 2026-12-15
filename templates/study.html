@@ -28,6 +28,9 @@
     <p>Сейчас эти слова проверяются в другом задании или в повторении. Карточки откроются после ответа.</p>
   </div>
   {% elif words %}
+  {% if assignment.prompt_language_fallback %}
+  <p class="notice notice-near" role="status">В этом задании подсказки на русском: не для всех слов готов перевод на язык группы.</p>
+  {% endif %}
   <section aria-labelledby="cards-title" class="section" data-deck>
     <h2 id="cards-title" class="section-title">Карточки</h2>
     <div class="s-deck-cards">

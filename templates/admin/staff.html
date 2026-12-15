@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block body_class %}admin-space{% endblock %}
+{% block title %}Сотрудники - Stanford Vocabulary{% endblock %}
+{% block breadcrumbs %}<a href="{% url 'admin_overview' %}">Администратор</a><span class="crumb-sep">/</span><span>Сотрудники</span>{% endblock %}
+{% block page_title %}Сотрудники{% endblock %}
+{% block content %}
+<div class="page">
+  {% if error %}<div role="alert" class="notice notice-bad">{{ error }}</div>{% endif %}
+  {% if credentials %}
+  <section class="panel panel-pad stack">
+    <h2>Данные для входа</h2>
+    <p role="status" class="notice notice-near">Сохраните пароль сейчас. Он показывается только один раз.</p>
+    <p>{{ credentials.0 }} · {{ credentials.1 }}</p>
+    <p>Пароль: <code>{{ credentials.2 }}</code></p>
+    <a class="btn btn-primary" href="{% url 'admin_staff' %}">Вернуться к сотрудникам</a>
+  </section>
+  {% else %}
+  <details class="enrollment"{% if error %} open{% endif %}>
+    <summary class="btn btn-primary">Добавить сотрудника</summary>
+    <form method="post" class="panel panel-pad stack">
+      {% csrf_token %}
+      <input type="hidden" name="submission" value="{{ submission }}">
+      <input type="hidden" name="action" value="create">
+      <div class="form-grid">
+        <div class="field-group"><label class="field-label" for="staff-name">Имя и фамилия</label>
+          <input class="text-input" name="name" id="staff-name" maxlength="120" required></div>
+        <div class="field-group"><label class="field-label" for="staff-email">Email для входа</label>
+          <input class="text-input" id="staff-email" name="email" type="email" maxlength="150" required></div>
+        <div class="field-group"><label class="field-label" for="staff-role">Роль</label>
+          <select class="text-input" id="staff-role" name="role" required>
+            <option value="">Выберите роль</option>
+            <option value="teacher">Учитель</option><option value="manager">Менеджер</option>
+          </select></div>
+      </div>
+      <button class="btn btn-primary">Создать и показать пароль</button>
+    </form>
+  </details>
+  <section class="roster" aria-label="Список сотрудников">
+    {% for id, name, email, role, active in staff %}
+    <details class="roster-row">
+      <summary class="roster-line">
+        <span class="roster-person">{{ name }} · {% if role == 'teacher' %}Учитель{% else %}Менеджер{% endif %}</span>
+        <span class="roster-login">{{ email }}</span>
+        <span class="roster-status{% if active %} is-active{% endif %}">{{ active|yesno:"Активен,Отключён" }}</span>
+        <span class="roster-arrow" aria-hidden="true"></span>
+      </summary>
+      <div class="panel-pad stack">
+        <p class="meta">Назначения в группах сохраняются. Сброс пароля и отключение завершают действующие сеансы.</p>
+        <form method="post" class="stack">
+          {% csrf_token %}
+          <input type="hidden" name="id" value="{{ id }}">
+          <input type="hidden" name="submission" value="{{ submission }}">
+          {% if active %}<details class="access-disable"><summary>Отключить вход</summary><p>Сотрудник потеряет доступ. Если он назначен на группу, для изменения этой группы нужно будет включить его вход или выбрать другого сотрудника.</p><button class="btn btn-danger" name="action" value="disable">Подтвердить отключение</button></details>
+          {% else %}<button class="btn btn-secondary" name="action" value="enable">Включить вход</button>{% endif %}
+          <details class="access-reset"><summary>Сбросить пароль</summary><p>Старый пароль перестанет работать.</p><button class="btn btn-primary" name="action" value="reset">Подтвердить сброс</button></details>
+        </form>
+      </div>
+    </details>
+    {% empty %}<p>Пока нет сотрудников с отдельной ролью учителя или менеджера.</p>{% endfor %}
+  </section>
+  {% if staff.has_other_pages %}
+  <nav class="pager" aria-label="Страницы сотрудников">
+    {% if staff.has_previous %}<a href="?page={{ staff.previous_page_number }}">Назад</a>{% endif %}
+    <span>{{ staff.number }} / {{ staff.paginator.num_pages }}</span>
+    {% if staff.has_next %}<a href="?page={{ staff.next_page_number }}">Далее</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
