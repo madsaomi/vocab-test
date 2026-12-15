@@ -110,7 +110,7 @@ WEEKDAY_SHORT = ("Пн", "Вт", "Ср", "Чт", "Пт")
 async def _load_groups_data(request):
     raw_groups = await query(
         request,
-        "select id, name, level, starts_on, manager_id, words_per_day, teaching_days "
+        "select id, name, level, starts_on, manager_id, words_per_day, teaching_days, prompt_language, prompt_language_enabled "
         "from public.groups order by starts_on, name",
     )
     enrolled_rows = await query(
@@ -386,10 +386,17 @@ async def _groups_get(request, user):
         "teacher": str(teacher_id) if teacher_id else "",
         "manager": str(edit_group["manager_id"]) if edit_group and edit_group["manager_id"] else "",
         "student_ids": {str(s) for s in enrolled},
+        "prompt_language": edit_group["prompt_language"] if edit_group else "ru",
+        "prompt_language_pending": bool(
+            edit_group and edit_group["prompt_language"] != "ru" and not edit_group["prompt_language_enabled"]
+        ),
     }
 
     context = _groups_context(request, user, data, form, {}, status, rate_limited)
     if edit_group is not None:
+        context["prompt_fallback_count"] = await rpc(
+            request, "group_prompt_fallback_count", target=(str(edit_group["id"]), "uuid"),
+        )
         teachers = {row["id"] for row in data["teachers"]}
         managers = {row["id"] for row in data["managers"]}
         context["transfer_students"] = [item for item in context["students"] if item["checked"]]
@@ -435,10 +442,13 @@ async def _groups_post(request, user):
     start_date = request.POST.get("start", "").strip()
     raw_name = request.POST.get("name", "")
     raw_level = request.POST.get("level", "")
+    language = request.POST.get("prompt_language") or None
     group_name = _text_or_none(raw_name, GROUP_TITLE_MAX)
     group_level = _text_or_none(raw_level, LEVEL_MAX)
 
     errors = {}
+    if language is not None and language not in ("ru", "uz", "kaa"):
+        errors["prompt_language"] = "Выберите один из языков подсказок."
     if not UUID_RE.fullmatch(target):
         errors["id"] = "Некорректный идентификатор группы."
     if group_name is None:
@@ -480,12 +490,13 @@ async def _groups_post(request, user):
             "id": target, "mode": "update" if not creating else "create",
             "name": group_name, "level": group_level, "start": start_date,
             "teacher": teacher, "manager": manager, "student_ids": set(students),
+            "prompt_language": language if "prompt_language" not in errors else "ru",
         }, errors)
 
     try:
         await rpc(
             request,
-            "save_group",
+            "save_group_with_prompt_language",
             target=(target, "uuid"),
             creating=creating,
             group_name=group_name,
@@ -494,6 +505,7 @@ async def _groups_post(request, user):
             teacher=(teacher, "uuid"),
             manager=(manager, "uuid"),
             students=_pg_array(students),
+            language=language,
         )
     except RateLimited:
         return redirect(f"{reverse('admin_groups')}?notice={RATE_LIMITED_NOTICE}")

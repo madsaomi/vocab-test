@@ -67,6 +67,22 @@
           </div>
         </div>
 
+        <div class="field-group">
+          <label class="field-label" for="group-prompt-language">Язык подсказок для всей группы</label>
+          <select class="text-input" id="group-prompt-language" name="prompt_language">
+            {% if form.prompt_language_pending %}<option value="" selected>Без изменений: русский</option>{% endif %}
+            <option value="ru"{% if form.prompt_language == "ru" and not form.prompt_language_pending %} selected{% endif %}>Русский</option>
+            <option value="uz"{% if form.prompt_language == "uz" and not form.prompt_language_pending %} selected{% endif %}>O‘zbekcha</option>
+            <option value="kaa"{% if form.prompt_language == "kaa" and not form.prompt_language_pending %} selected{% endif %}>Qaraqalpaqsha</option>
+          </select>
+          {% if errors.prompt_language %}<p class="field-error">{{ errors.prompt_language }}</p>{% endif %}
+          <p class="meta">Выбор действует только для новых заданий. Если в наборе не хватает перевода, все подсказки этого задания будут на русском. Ответы остаются на английском, личное интервальное повторение — на русском.</p>
+          {% if form.prompt_language_pending %}<p class="meta">Ранее заданный язык ещё не включён. Чтобы включить его, выберите язык в списке и сохраните группу.</p>{% endif %}
+          {% if prompt_fallback_count %}
+            <p class="notice notice-near" data-prompt-fallback-count="{{ prompt_fallback_count }}">Заданий выдано с русскими подсказками из-за недостающих переводов: {{ prompt_fallback_count }}.</p>
+          {% endif %}
+        </div>
+
         <fieldset class="field-group">
           <legend class="field-label">Ученики</legend>
           {% if students %}
