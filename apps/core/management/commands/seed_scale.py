@@ -41,17 +41,26 @@ GROUPS = [
 ]
 PROVIDER = "seed-scale"
 
-MALE_FIRST = ["Александр", "Дмитрий", "Максим", "Артём", "Иван", "Кирилл", "Тимур", "Рустам", "Азиз", "Бобур",
-              "Джасур", "Сардор", "Улугбек", "Шохрух", "Жасур", "Илья", "Егор", "Никита", "Фаррух", "Отабек",
-              "Мирзо", "Эмиль", "Тимофей", "Даниил"]
-FEMALE_FIRST = ["Анна", "Мария", "Алиса", "Дарья", "Полина", "София", "Екатерина", "Малика", "Дилноза", "Нигора",
-                "Зарина", "Мадина", "Сабина", "Феруза", "Гульнора", "Камила", "Лола", "Айгерим", "Виктория", "Ясмина",
-                "Севара", "Ева", "Милана", "Диана"]
-SURNAME_STEMS = ["Котов", "Иванов", "Смирнов", "Петров", "Соколов", "Морозов", "Волков", "Фёдоров", "Кузнецов",
-                 "Попов", "Новиков", "Орлов", "Захаров", "Белов", "Громов", "Сидоров", "Назаров", "Ким",
-                 "Рахимов", "Каримов", "Юсупов", "Ахмедов", "Исмаилов", "Хасанов", "Турсунов", "Усманов",
-                 "Мирзаев", "Абдуллаев", "Саидов", "Шарипов"]
-NO_SUFFIX = {"Ким"}
+# Common Uzbek and Karakalpak names; every surname takes the feminine «-а».
+MALE_FIRST = ["Азиз", "Бобур", "Жасур", "Сардор", "Улугбек", "Шохрух", "Отабек", "Фаррух", "Дилшод", "Санжар",
+              "Темур", "Ислом", "Айдос", "Арслан", "Нурлан", "Бахтияр", "Парахат", "Азамат", "Куаныш", "Алишер",
+              "Мурат", "Досбол", "Рустам", "Байрам"]
+FEMALE_FIRST = ["Малика", "Дилноза", "Нигора", "Зарина", "Мадина", "Севара", "Гулнора", "Феруза", "Камола", "Шахноза",
+                "Нилуфар", "Юлдуз", "Айгуль", "Гулайым", "Айзада", "Перизат", "Гулназ", "Бибинур", "Дилбар", "Арзайым",
+                "Сарбиназ", "Айсулу", "Жулдыз", "Гулбахар"]
+SURNAME_STEMS = ["Рахимов", "Каримов", "Юсупов", "Ахмедов", "Исмаилов", "Хасанов", "Турсунов", "Усманов", "Мирзаев",
+                 "Абдуллаев", "Саидов", "Шарипов", "Назаров", "Эргашев", "Холматов",
+                 "Утепбергенов", "Ешимбетов", "Каипов", "Бекмуратов", "Реймов", "Алламбергенов", "Турдымуратов",
+                 "Сапарбаев", "Есенов", "Жумамуратов", "Палымбетов", "Кутлымуратов", "Досназаров", "Ережепов",
+                 "Байниязов"]
+# The fixture accounts of seed.sql get names too, so every demo screen shows people, not «Ученик А».
+FIXTURE_NAMES = {
+    "student-a@example.test": "Айдос Утепбергенов",
+    "student-b@example.test": "Малика Каримова",
+    TEACHER_EMAIL: "Гулнора Юсупова",
+    MANAGER_EMAIL: "Бахтияр Ешимбетов",
+    "admin@example.test": "Севара Рахимова",
+}
 
 DISTINCT_PROFILES = [
     ("diligent", 0.40, 0.92, 0.99),
@@ -67,7 +76,7 @@ def _full_name(index):
     male = index % 2 == 0
     first = rng.choice(MALE_FIRST if male else FEMALE_FIRST)
     stem = SURNAME_STEMS[(index * 7 + rng.randrange(len(SURNAME_STEMS))) % len(SURNAME_STEMS)]
-    surname = stem if stem in NO_SUFFIX else (stem if male else stem + "а")
+    surname = stem if male else stem + "а"
     return f"{first} {surname}"
 
 
@@ -162,6 +171,10 @@ class Command(BaseCommand):
             if not teacher or not manager:
                 raise CommandError("teacher@example.test / manager@example.test are missing: run load_seed first.")
             teacher_id, manager_id = teacher[0], manager[0]
+            for email, name in FIXTURE_NAMES.items():
+                cursor.execute("update public.profiles set display_name = %s where id = "
+                               "(select id from auth.users where email = %s)", [name, email])
+                Account.objects.filter(email=email).update(display_name=name)
             cursor.execute("select count(*) from public.profiles where id::text like '5ca1e000-%'")
             existing = cursor.fetchone()[0]
             if existing >= STUDENT_COUNT:
@@ -271,7 +284,7 @@ class Command(BaseCommand):
             if stem.endswith("а"):  # a girl's surname; the family stem is the male form
                 stem = stem[:-1]
             mother = rng.random() < 0.6
-            surname = stem if stem in NO_SUFFIX or not mother else stem + "а"
+            surname = stem + "а" if mother else stem
             first = rng.choice(FEMALE_FIRST if mother else MALE_FIRST)
             phone = f"+998 {rng.choice([90, 91, 93, 94, 97, 99])} {rng.randint(100, 999)} {rng.randint(10, 99)} {rng.randint(10, 99)}"
             guardian_id = GUARDIAN_ID.format(index)

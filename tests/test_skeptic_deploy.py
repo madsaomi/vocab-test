@@ -660,18 +660,25 @@ class ProxyAddressTests(StaffFixture):
     def test_login_ip_bucket_is_the_socket_peer_so_a_shared_proxy_address_locks_everyone(self):
         # Consequence of the previous test: behind Railway the peer is always the proxy.
         proxy = {"REMOTE_ADDR": "100.64.0.9"}
-        for index in range(20):
+        for index in range(21):
             response = Client().post(
                 reverse("login"), {"username": f"nobody{index}@example.test", "password": "wrong"},
                 HTTP_X_FORWARDED_FOR=f"203.0.113.{index}", **proxy,
             )
             self.assertEqual(response.status_code, 200)
-        victim = Client()
-        response = victim.post(
-            reverse("login"), {"username": self.student.username, "password": self.password},
-            HTTP_X_FORWARDED_FOR="198.51.100.200", **proxy,
-        )
-        self.assertEqual(response.status_code, 429)
+
+        def login():
+            return Client().post(
+                reverse("login"), {"username": self.student.username, "password": self.password},
+                HTTP_X_FORWARDED_FOR="198.51.100.200", **proxy,
+            ).status_code
+
+        # A class behind one address may mistype more than 20 passwords without locking the others out.
+        self.assertEqual(login(), 302)
+        with connection.cursor() as cursor:
+            for _ in range(200 - 21):
+                cursor.execute("select private.register_login_failure('ip:100.64.0.9')")
+        self.assertEqual(login(), 429)
 
     def test_railway_ip_ignores_forwarded_chain_and_invalid_addresses(self):
         from apps.accounts.login_view import login_ip

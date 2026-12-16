@@ -1,0 +1,39 @@
+# Production image and start script on a disposable database. See README.md.
+name: vocab-real
+services:
+  db:
+    image: postgres:17-alpine
+    environment: {POSTGRES_DB: vocab_django, POSTGRES_USER: vocab, POSTGRES_PASSWORD: local-django-db}
+    cpus: 2
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vocab -d vocab_django"]
+      interval: 2s
+      retries: 30
+  web:
+    image: vocab-real-web
+    build: {context: ../.., dockerfile: Dockerfile.railway}
+    depends_on: {db: {condition: service_healthy}}
+    cpus: ${REAL_WORKERS:-2}
+    mem_limit: 1g
+    ports: ["127.0.0.1:8040:8000"]
+    environment:
+      PORT: "8000"
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ${REAL_SECRET:?set REAL_SECRET to 64 random characters}
+      PRONUNCIATION_SIGNING_SECRET: ${REAL_SECRET}
+      DJANGO_ALLOWED_HOSTS: localhost
+      DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:8040
+      RAILWAY_SERVICE_ID: local-rehearsal  # client address comes from X-Real-IP, as on Railway
+      WEB_CONCURRENCY: ${REAL_WORKERS:-2}
+      OWNER_DATABASE_URL: postgresql://vocab:local-django-db@db:5432/vocab_django
+      APP_DB_PASSWORD: local-rehearsal-app-role
+      DATABASE_URL: postgresql://vocab_app:local-rehearsal-app-role@db:5432/vocab_django
+      TELEGRAM_NOTIFICATIONS_ENABLED: "false"
+      CRON_SECRET: ${REAL_SECRET}
+  # Owner connection, DEBUG on: seeds the database and runs the load client. Not the tested site.
+  tools:
+    image: vocab-django-pilot-web:latest
+    profiles: [tools]
+    working_dir: /app
+    volumes: ["../..:/app", "../../database/seeds/seed.sql:/legacy/seed.sql:ro", "../../database/migrations:/legacy/migrations:ro"]
+    environment: {DJANGO_DEBUG: "1", DJANGO_SECRET_KEY: insecure-local-tools, PGHOST: db, PGDATABASE: vocab_django, PGUSER: vocab, PGPASSWORD: local-django-db, BENCH_DISPOSABLE: "yes", PYTHONPATH: /app, TARGET: web}
