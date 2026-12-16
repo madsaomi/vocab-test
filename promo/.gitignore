@@ -1,0 +1,6 @@
+node_modules/
+out/
+build/
+# Mixkit allows the music in a video, not sharing the file itself
+public/audio/bgm.mp3
+public/audio/film-bgm.mp3
