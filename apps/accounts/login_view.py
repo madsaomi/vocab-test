@@ -12,6 +12,8 @@ from apps.accounts.backends import student_login_account
 from apps.core.validation import PASSWORD_MAX
 
 LOGIN_WINDOW = timedelta(minutes=15)
+IP_FAILURES = 200  # a whole school can share one address
+USER_FAILURES = 5
 LOGIN_BLOCKED_MESSAGE = (
     "Слишком много попыток входа. Подождите 15 минут и попробуйте снова."
 )
@@ -40,11 +42,11 @@ class RateLimitedLoginView(LoginView):
         form = self.get_form()
         username_field = form.fields["username"]
         username = username_field.to_python(request.POST.get("username", "").strip())
-        keys = [(f"ip:{login_ip(request.META)}", 20)]
+        keys = [(f"ip:{login_ip(request.META)}", IP_FAILURES)]
         if username and len(username) <= username_field.max_length and "\x00" not in username:
             login = username.lower()
             alias = student_login_account(login) if "@" not in login else None
-            keys.append((f"user:{alias.username if alias else login}", 5))
+            keys.append((f"user:{alias.username if alias else login}", USER_FAILURES))
 
         with transaction.atomic(), connection.cursor() as cursor:
             # Take locks in the same order for every request and hold them through
