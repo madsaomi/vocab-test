@@ -535,9 +535,10 @@ begin
   end if;
   perform public.advance_review_session(review, 2, 'next');
 
-  -- Review Q3: an unsure recognition allows all four tries and never becomes the student's issue.
+  -- Review Q3: an unsure recognition or a silent recording allows all four tries and never becomes the student's issue.
   for i in 1..4 loop
-    res := public.record_pronunciation_attempt('review', review, 0, 3, 'unavailable', 0.40, 'low_confidence', 'vosk', 'test');
+    res := public.record_pronunciation_attempt('review', review, 0, 3, 'unavailable', null,
+      case when i % 2 = 0 then 'low_confidence' else 'no_speech' end, 'vosk', 'test');
     if (res->>'finalized')::boolean is distinct from (i = 4) or (res->>'attempts_used')::integer <> i then
       raise exception 'Unsure attempt % has an unexpected result: %', i, res;
     end if;

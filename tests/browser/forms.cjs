@@ -150,3 +150,41 @@ test("word list returns focus to the selected card and collapses", async t => {
   assert.equal(await page.locator("[data-deck-card]").last().evaluate(el =>
     el.dataset.active === "1" && el === document.activeElement), true);
 });
+
+test("the reference word plays after a mistake, not after silence, and stops before recording", async t => {
+  const page = await openForm(t, `<div data-pronunciation-step>
+    <p data-pronunciation-status></p><button data-pronunciation-record>Mic</button>
+    <div data-pronunciation-audio-wrap hidden><audio data-pronunciation-audio></audio></div></div>`);
+  await page.evaluate(() => {
+    window.calls = [];
+    HTMLMediaElement.prototype.play = function () {
+      calls.push("play " + this.src);
+      return Promise.reject(new DOMException("Denied", "NotAllowedError"));
+    };
+    HTMLMediaElement.prototype.pause = () => calls.push("pause");
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: { getUserMedia: async () => { calls.push("mic"); return { getTracks: () => [] }; } },
+    });
+    window.MediaRecorder = class {
+      start() { this.state = "recording"; }
+      stop() { this.state = "inactive"; this.ondataavailable({ data: new Blob(["x"]) }); this.onstop(); }
+    };
+    const answers = [{ unsure: true }, {}];
+    window.fetch = async () => new Response(JSON.stringify({ finalized: false, attempts_used: 3 - answers.length,
+      max_attempts: 4, reference_audio: "https://example.test/a.mp3", ...answers.shift() }));
+  });
+  await page.addScriptTag({ path: "static/session.js" });
+  await page.addScriptTag({ path: "static/pronunciation.js" });
+  const mic = page.locator("[data-pronunciation-record]");
+  const attempt = async message => {
+    await mic.click();
+    await page.locator("[data-recording]").waitFor();
+    await mic.click();
+    await page.getByText(message).waitFor();
+  };
+  await attempt(/Не удалось разобрать слово/);
+  assert.deepEqual(await page.evaluate(() => calls), ["pause", "mic"]);
+  await attempt(/Послушайте образец/);
+  assert.deepEqual(await page.evaluate(() => calls.slice(2)), ["pause", "mic", "play https://example.test/a.mp3"]);
+  assert.ok(await page.locator("[data-pronunciation-audio-wrap]").evaluate(el => !el.hidden));
+});

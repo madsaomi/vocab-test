@@ -22,8 +22,9 @@ MAX_AUDIO_BYTES = 2 * 1024 * 1024
 MAX_REQUEST_BYTES = MAX_AUDIO_BYTES + 64 * 1024
 MAX_WAV_BYTES = 44 + 16_000 * 2 * 10
 MAX_PROVIDER_RESPONSE_BYTES = 128 * 1024
-# The database keeps the question open for another try on this reason (migration 0017).
+# The database keeps the question open for another try on these reasons (migrations 0017 and 0018).
 LOW_CONFIDENCE = "low_confidence"
+NO_SPEECH = "no_speech"
 
 
 @dataclass(frozen=True)
@@ -134,7 +135,7 @@ def decide_pronunciation(expected, missing, words, model_version):
         heard.append((item["word"].lower(), min(1, max(0, confidence))))
 
     if not heard:
-        return Outcome("issue", None, "no_speech", "vosk", model_version)
+        return unavailable(NO_SPEECH, model_version=model_version)
 
     best = None
     for start in range(len(heard) - len(expected) + 1):
@@ -159,7 +160,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 def evaluate_vosk(endpoint, entry, audio, mime_type):
     if mime_type == "audio/wav" and len(audio) == 44:
-        return Outcome("issue", None, "no_speech", "vosk", "precheck")
+        return unavailable(NO_SPEECH, model_version="precheck")
     if mime_type != "audio/wav" or not 44 <= len(audio) <= MAX_WAV_BYTES:
         return unavailable("unsupported_audio")
 

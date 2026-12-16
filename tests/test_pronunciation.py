@@ -182,6 +182,11 @@ class PronunciationTests(TestCase):
         self.assertEqual(self.decide("apple", ("apple", 0.6)).status, "correct")
         self.assertEqual(self.decide("apple", ("maple", 0.2)).reason, "different_word")
 
+    def test_silence_is_not_a_pronunciation_issue(self):
+        silent_wav = pronunciation.evaluate_vosk("http://vosk.test", "apple", b"0" * 44, "audio/wav")
+        for outcome in (self.decide("apple"), silent_wav):
+            self.assertEqual((outcome.status, outcome.reason), ("unavailable", "no_speech"))
+
     def test_words_that_sound_the_same_are_accepted(self):
         for entry, heard in (
             ("weather", "whether"), ("red", "read"), ("two", "to"), ("colour", "color"),

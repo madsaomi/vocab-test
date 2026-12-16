@@ -351,10 +351,17 @@
           // Server already finalized the question; reload GET page to display feedback (like Next.js router.refresh).
           window.location.assign(window.location.pathname);
         } else if (result.unsure) {
-          setStatus("Не удалось уверенно разобрать слово. Скажите ещё раз, чуть громче и чётче.", "info");
+          setStatus("Не удалось разобрать слово. Скажите ещё раз, чуть громче и чётче.", "info");
         } else {
           issueRecorded = true;
           setStatus("Попробуйте произнести слово ещё раз", "near");
+          syncUi();
+          if (audioEl && isSafeHttpsUrl(referenceAudio)) {
+            setStatus("Послушайте образец и произнесите слово ещё раз", "near");
+            audioEl.currentTime = 0;
+            // A browser may refuse sound without a tap; the listen button stays on the screen.
+            audioEl.play().catch(function () {});
+          }
         }
       } catch (_err) {
         if (!active) return;
@@ -392,6 +399,8 @@
     async function startRecording() {
       if (permissionPending || submitting || finalized || attemptsUsed >= maxAttempts) return;
       pendingRetry = null;
+      // The microphone must not record the reference word from the speaker.
+      if (audioEl) audioEl.pause();
 
       if (
         typeof navigator === "undefined" ||
