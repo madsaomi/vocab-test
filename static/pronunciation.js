@@ -350,6 +350,8 @@
           syncUi();
           // Server already finalized the question; reload GET page to display feedback (like Next.js router.refresh).
           window.location.assign(window.location.pathname);
+        } else if (result.unsure) {
+          setStatus("Не удалось уверенно разобрать слово. Скажите ещё раз, чуть громче и чётче.", "info");
         } else {
           issueRecorded = true;
           setStatus("Попробуйте произнести слово ещё раз", "near");

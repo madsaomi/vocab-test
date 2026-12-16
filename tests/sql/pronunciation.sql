@@ -501,7 +501,7 @@ begin
   perform public.advance_assignment_followup(target_assignment, 1, 1, 'next');
 
   perform pg_temp.record_signed('followup', target_assignment, 1, 2, 'issue', 0.40, 'vowel_length', 'mock', 'mock-v1');
-  res := public.record_pronunciation_attempt('followup', target_assignment, 1, 2, 'unavailable', 0.20, 'low_confidence', 'mock', 'mock-v1');
+  res := public.record_pronunciation_attempt('followup', target_assignment, 1, 2, 'unavailable', null, 'provider_error', 'mock', 'mock-v1');
   if res->>'final_status' is distinct from 'issue' then
     raise exception 'Retake Q2 unavailable after issue should finalize as issue: %', res;
   end if;
@@ -510,7 +510,7 @@ begin
   insert into public.review_sessions(id, student_id, current_question) values (review, bob, 1);
   insert into public.review_session_questions(
     session_id, question, word_version_id, presented_at, raw_answer, normalized_answer, verdict, answered_at, response_ms
-  ) select review, i, versions[i], now(), 'word' || i, 'word' || i, 'correct', now(), 1500 from generate_series(1, 2) i;
+  ) select review, i, versions[i], now(), 'word' || i, 'word' || i, 'correct', now(), 1500 from generate_series(1, 3) i;
 
   perform pg_temp.record_signed('review', review, 0, 1, 'issue', 0.40, 'stress_misplaced', 'mock', 'mock-v1');
   perform public.advance_review_session(review, 1, 'unavailable');
@@ -532,6 +532,20 @@ begin
     or (select q.pronunciation_status from public.review_session_questions q
         where q.session_id = review and q.question = 2) is distinct from 'issue' then
     raise exception 'Review Q2 unavailable after issue should finalize as issue: %, history %', res, h_status;
+  end if;
+  perform public.advance_review_session(review, 2, 'next');
+
+  -- Review Q3: an unsure recognition allows all four tries and never becomes the student's issue.
+  for i in 1..4 loop
+    res := public.record_pronunciation_attempt('review', review, 0, 3, 'unavailable', 0.40, 'low_confidence', 'vosk', 'test');
+    if (res->>'finalized')::boolean is distinct from (i = 4) or (res->>'attempts_used')::integer <> i then
+      raise exception 'Unsure attempt % has an unexpected result: %', i, res;
+    end if;
+  end loop;
+  select h.pronunciation_status into h_status from public.review_history h
+    where h.student_id = bob and h.source_kind = 'review' and h.source_key = review::text || '/3';
+  if res->>'final_status' is distinct from 'unavailable' or h_status is distinct from 'unavailable' then
+    raise exception 'Review Q3 should finalize as unavailable: %, history %', res, h_status;
   end if;
 end $$;
 

@@ -15,12 +15,15 @@ from django.conf import settings
 from django.http import Http404
 
 from apps.core.db import RateLimited, rpc
+from apps.pronunciation.homophones import sounds_like
 
 ENDPOINT = "/api/sessions/pronunciation"
 MAX_AUDIO_BYTES = 2 * 1024 * 1024
 MAX_REQUEST_BYTES = MAX_AUDIO_BYTES + 64 * 1024
 MAX_WAV_BYTES = 44 + 16_000 * 2 * 10
 MAX_PROVIDER_RESPONSE_BYTES = 128 * 1024
+# The database keeps the question open for another try on this reason (migration 0017).
+LOW_CONFIDENCE = "low_confidence"
 
 
 @dataclass(frozen=True)
@@ -136,7 +139,7 @@ def decide_pronunciation(expected, missing, words, model_version):
     best = None
     for start in range(len(heard) - len(expected) + 1):
         run = heard[start:start + len(expected)]
-        if [word for word, _ in run] == expected:
+        if all(sounds_like(word, target) for (word, _), target in zip(run, expected)):
             score = min(confidence for _, confidence in run)
             best = score if best is None else max(best, score)
 
@@ -145,7 +148,8 @@ def decide_pronunciation(expected, missing, words, model_version):
     confidence = math.floor(best * 1000 + 0.5) / 1000
     if best >= min_confidence():
         return Outcome("correct", confidence, None, "vosk", model_version)
-    return Outcome("issue", confidence, "low_confidence", "vosk", model_version)
+    # SPEC section 6: an unsure recognizer is no reliable assessment, so it is never the student's mistake.
+    return Outcome("unavailable", confidence, LOW_CONFIDENCE, "vosk", model_version)
 
 
 class NoRedirect(HTTPRedirectHandler):

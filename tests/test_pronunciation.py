@@ -13,6 +13,7 @@ from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from apps.pronunciation import service as pronunciation
+from apps.pronunciation.homophones import HOMOPHONE_GROUPS
 from apps.core.db import RateLimited
 from apps.accounts.models import Account
 
@@ -168,6 +169,46 @@ class PronunciationTests(TestCase):
         expected_signature = hmac.digest(secret.encode(), payload.encode(), "sha256").hex()
         self.assertTrue(hmac.compare_digest(attempt["signature"], expected_signature))
         self.assertNotContains(response, "apple")
+
+    def decide(self, entry, *heard):
+        words = [{"word": word, "conf": confidence} for word, confidence in heard]
+        return pronunciation.decide_pronunciation(
+            pronunciation.expected_words(entry), [], words, "test",
+        )
+
+    def test_low_confidence_is_not_a_pronunciation_issue(self):
+        outcome = self.decide("apple", ("apple", 0.59))
+        self.assertEqual((outcome.status, outcome.reason), ("unavailable", "low_confidence"))
+        self.assertEqual(self.decide("apple", ("apple", 0.6)).status, "correct")
+        self.assertEqual(self.decide("apple", ("maple", 0.2)).reason, "different_word")
+
+    def test_words_that_sound_the_same_are_accepted(self):
+        for entry, heard in (
+            ("weather", "whether"), ("red", "read"), ("two", "to"), ("colour", "color"),
+        ):
+            with self.subTest(entry=entry):
+                self.assertEqual(self.decide(entry, (heard, 0.9)).status, "correct")
+        self.assertEqual(self.decide("write a letter", ("right", 0.9), ("a", 0.9), ("letter", 0.9)).status,
+                         "correct")
+        for entry, heard in (("read", "red"), ("ship", "sheep"), ("weather", "water")):
+            with self.subTest(entry=entry):
+                self.assertEqual(self.decide(entry, (heard, 0.9)).reason, "different_word")
+
+    def test_homophone_groups_do_not_overlap(self):
+        words = [word for group in HOMOPHONE_GROUPS for word in group]
+        self.assertEqual(len(words), len(set(words)))
+
+    def test_unsure_result_tells_the_page_to_offer_a_retry(self):
+        self.login()
+        result = dict(self.result, finalized=False, final_status=None)
+        unsure = pronunciation.unavailable("low_confidence")
+        with override_settings(
+            DEBUG=True, PRONUNCIATION_PROVIDER="mock", PRONUNCIATION_SIGNING_SECRET=uuid4().hex,
+        ):
+            with patch("apps.pronunciation.service.evaluate", return_value=unsure):
+                with patch("apps.api.views.rpc", side_effect=[{"attempts_used": 0}, "apple", result]):
+                    response = self.post(audio=self.audio())
+        self.assertEqual(response.json(), {**result, "unsure": True})
 
     def test_tampering_invalidates_the_signature(self):
         outcome = pronunciation.Outcome("issue", 0.45, "pronunciation_issue", "mock", "mock-v1")

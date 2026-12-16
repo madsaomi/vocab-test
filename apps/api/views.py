@@ -296,4 +296,6 @@ async def pronunciation_attempt(request):
 
     if not isinstance(data, dict):
         return _pronunciation_error("recording_failed", 500)
+    if outcome.status == "unavailable" and data.get("finalized") is False:
+        data["unsure"] = True
     return _pronunciation_json(data)
