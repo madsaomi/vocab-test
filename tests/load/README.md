@@ -25,3 +25,20 @@ docker exec mixed-web python -u tests/load/mixed.py
 docker rm -f mixed-web mixed-voice
 docker compose @stack down
 ```
+
+# Полные уроки с обрывами связи на рабочем образе
+
+`compose.real.yaml` запускает образ Railway и `start-web.sh` (DEBUG выключен, роль vocab_app) на отдельной базе, порт 8040. `lesson.py` входит по паролю, проходит весь урок в темпе человека, обрывает 8 % отправок и сверяет каждый ответ с базой. Одновременно открыты отчёты 10 учителей, менеджера и администратора. Нужен образ `vocab-django-pilot-web:latest`.
+
+```powershell
+$env:REAL_SECRET = -join ((1..64) | ForEach-Object { '{0:x}' -f (Get-Random -Maximum 16) })
+$env:REAL_WORKERS = '2'   # процессы и ядра веба
+$real = @('-f','tests/load/compose.real.yaml')
+docker compose @real up -d --build
+docker compose @real run --rm tools python tests/load/lesson.py seed
+docker compose @real run --rm tools python tests/load/lesson.py lesson 0 300 60
+docker compose @real run --rm tools python tests/load/lesson.py class 25
+docker compose @real down -v
+```
+
+Каждый ученик проходит сегодняшний урок один раз. Для повтора берите других учеников (первое число) или пересоздайте базу.

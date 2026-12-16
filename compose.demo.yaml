@@ -1,0 +1,9 @@
+# Demo stand with synthetic Uzbek/Karakalpak names: own database, port 8020, separate from the pilot.
+# docker compose -p vocab-demo -f compose.yaml -f compose.demo.yaml up -d
+services:
+  db:
+    ports: !reset []
+  web:
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py sync_app_secrets && python manage.py load_seed --demo && python manage.py seed_scale && uvicorn config.asgi:application --host 0.0.0.0 --port 8000"]
+    ports: !override
+      - "127.0.0.1:8020:8000"
