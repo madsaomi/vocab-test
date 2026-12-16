@@ -12,9 +12,9 @@
 
 1. Всем трём нужны B2_ID и B2_KEY от backup-monitor для чтения одного бакета и TELEGRAM_BOT_TOKEN от web для личных уведомлений владельцу.
 2. Только restore-check нужен BACKUP_PASSPHRASE от backup. До обновления создайте в B2 отдельный ключ с правом `writeFiles` только для бакета `stanford-vocab-fcec0675-db` и префикса `vocab-restore-start/`. Замените ссылки на ключ загрузки backup в START_ID и START_KEY сервиса restore-check идентификатором и секретом нового ключа. Ключ backup оставьте самому backup. Код отклоняет даже более широкий префикс `vocab-`. Ошибка записи отметки не останавливает восстановление.
-3. Для restore-check соберите отдельный каталог с monitor.py, heartbeat.py, integrity.py, restore.py и restore.Dockerfile под именем Dockerfile. Оставьте команду запуска образа с таймаутом 50 минут. PostgreSQL запускается на локальном сокете. Временные данные удаляются после проверки.
-4. Для обоих наблюдателей подготовьте второй каталог только с monitor.py, heartbeat.py и watch.Dockerfile под именем Dockerfile. Укажите WATCH_MODE по таблице. Сначала обновите restore-check, затем наблюдателей. Убедитесь, что в новом сервисе restore-finish не осталось режима start.
-5. Для каждого сервиса используйте `railway up <каталог> --path-as-root -s <сервис> -e production`. Расписание задаётся в Railway. Dockerfile и railway.json ежедневного монитора к этим задачам не относятся.
+3. Сервисы обновляются сами из ветки main после проверок GitHub. Для всех трёх и для backup-monitor в Railway указаны репозиторий, Root Directory `/services/backup-monitor` и такой же путь в Watch Paths.
+4. Dockerfile Path у каждого свой: `restore.Dockerfile` для restore-check, `watch.Dockerfile` для restore-watch и restore-finish, `Dockerfile` для backup-monitor. Команду запуска образа с таймаутом 50 минут не меняйте. PostgreSQL запускается на локальном сокете. Временные данные удаляются после проверки. Укажите WATCH_MODE по таблице и убедитесь, что в restore-finish не остался режим start.
+5. Расписание, политика перезапуска и Dockerfile Path задаются только в Railway. Не добавляйте в эту папку railway.json: Railway применит его сразу ко всем четырём сервисам и собьёт расписания и сборку.
 
 ## Сверка данных
 
