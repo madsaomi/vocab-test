@@ -117,38 +117,40 @@ def unavailable(reason, provider="vosk", model_version="unknown"):
     return Outcome("unavailable", None, reason, provider, model_version)
 
 
-def decide_pronunciation(expected, missing, words, model_version):
+def contains(words, expected):
+    return any(
+        all(sounds_like(word, target) for word, target in zip(words[start:], expected))
+        for start in range(len(words) - len(expected) + 1)
+    )
+
+
+def decide_pronunciation(expected, missing, alternatives, model_version):
     if not expected:
         return unavailable("invalid_word", model_version=model_version)
     if any(isinstance(word, str) for word in missing):
         return unavailable("word_not_in_model", model_version=model_version)
 
     heard = []
-    for item in words:
-        if not isinstance(item, dict) or not isinstance(item.get("word"), str):
+    for item in alternatives:
+        if not isinstance(item, dict) or not isinstance(item.get("words"), list):
             continue
         confidence = item.get("conf")
-        if type(confidence) not in (int, float):
+        if type(confidence) not in (int, float) or not 0 <= confidence <= 1:
             continue
-        if isinstance(confidence, float) and not math.isfinite(confidence):
-            continue
-        heard.append((item["word"].lower(), min(1, max(0, confidence))))
+        heard.append(([word.lower() for word in item["words"] if isinstance(word, str)], confidence))
 
-    if not heard:
+    likeliest = max(heard, key=lambda item: item[1], default=([], 0))[0]
+    # Vosk hears plain microphone noise as the word "the".
+    if set(likeliest) <= {"the"} and not contains(likeliest, expected):
         return unavailable(NO_SPEECH, model_version=model_version)
 
-    best = None
-    for start in range(len(heard) - len(expected) + 1):
-        run = heard[start:start + len(expected)]
-        if all(sounds_like(word, target) for (word, _), target in zip(run, expected)):
-            score = min(confidence for _, confidence in run)
-            best = score if best is None else max(best, score)
-
-    if best is None:
-        return Outcome("issue", None, "different_word", "vosk", model_version)
-    confidence = math.floor(best * 1000 + 0.5) / 1000
-    if best >= min_confidence():
+    # The recognizer splits its certainty between spellings of one sound (two/to/too), so add them up.
+    score = min(1, sum(confidence for words, confidence in heard if contains(words, expected)))
+    confidence = math.floor(score * 1000 + 0.5) / 1000
+    if score >= min_confidence():
         return Outcome("correct", confidence, None, "vosk", model_version)
+    if not contains(likeliest, expected):
+        return Outcome("issue", None, "different_word", "vosk", model_version)
     # SPEC section 6: an unsure recognizer is no reliable assessment, so it is never the student's mistake.
     return Outcome("unavailable", confidence, LOW_CONFIDENCE, "vosk", model_version)
 
@@ -200,10 +202,10 @@ def evaluate_vosk(endpoint, entry, audio, mime_type):
     if "\0" in model_version:
         return unavailable("invalid_provider_result")
     missing = body.get("missing_from_model")
-    recognized = body.get("words")
-    if not isinstance(missing, list) or not isinstance(recognized, list):
+    alternatives = body.get("alternatives")
+    if not isinstance(missing, list) or not isinstance(alternatives, list):
         return unavailable("invalid_provider_result", model_version=model_version)
-    return decide_pronunciation(words, missing, recognized, model_version)
+    return decide_pronunciation(words, missing, alternatives, model_version)
 
 
 async def evaluate(entry, audio, mime_type, hint=None):

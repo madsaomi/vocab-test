@@ -3,7 +3,7 @@
 # shortcut: a fixed list of common school words, extend it when a new dictionary brings other pairs.
 HOMOPHONE_GROUPS = tuple(tuple(line.split()) for line in """
 ate eight
-be bee
+be bee b
 bear bare
 blew blue
 board bored
@@ -74,7 +74,7 @@ road rode
 role roll
 sail sale
 scene seen
-sea see
+sea see c
 seam seem
 sew so
 side sighed
@@ -87,7 +87,7 @@ stationary stationery
 steal steel
 storey story
 tail tale
-tea tee
+tea tee t
 theater theatre
 their there they're
 threw through

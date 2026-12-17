@@ -171,9 +171,9 @@ class PronunciationTests(TestCase):
         self.assertNotContains(response, "apple")
 
     def decide(self, entry, *heard):
-        words = [{"word": word, "conf": confidence} for word, confidence in heard]
+        alternatives = [{"words": text.split(), "conf": confidence} for text, confidence in heard]
         return pronunciation.decide_pronunciation(
-            pronunciation.expected_words(entry), [], words, "test",
+            pronunciation.expected_words(entry), [], alternatives, "test",
         )
 
     def test_low_confidence_is_not_a_pronunciation_issue(self):
@@ -184,8 +184,10 @@ class PronunciationTests(TestCase):
 
     def test_silence_is_not_a_pronunciation_issue(self):
         silent_wav = pronunciation.evaluate_vosk("http://vosk.test", "apple", b"0" * 44, "audio/wav")
-        for outcome in (self.decide("apple"), silent_wav):
+        for outcome in (self.decide("apple"), self.decide("apple", ("the", 1.0)), silent_wav):
             self.assertEqual((outcome.status, outcome.reason), ("unavailable", "no_speech"))
+        self.assertEqual(self.decide("the", ("the", 1.0)).status, "correct")
+        self.assertEqual(self.decide("apple", ("the map", 1.0)).reason, "different_word")
 
     def test_words_that_sound_the_same_are_accepted(self):
         for entry, heard in (
@@ -193,11 +195,16 @@ class PronunciationTests(TestCase):
         ):
             with self.subTest(entry=entry):
                 self.assertEqual(self.decide(entry, (heard, 0.9)).status, "correct")
-        self.assertEqual(self.decide("write a letter", ("right", 0.9), ("a", 0.9), ("letter", 0.9)).status,
-                         "correct")
+        self.assertEqual(self.decide("write a letter", ("um right a letter", 0.9)).status, "correct")
         for entry, heard in (("read", "red"), ("ship", "sheep"), ("weather", "water")):
             with self.subTest(entry=entry):
                 self.assertEqual(self.decide(entry, (heard, 0.9)).reason, "different_word")
+
+    def test_spellings_of_one_sound_add_up(self):
+        outcome = self.decide("two", ("two", 0.48), ("to", 0.37), ("too", 0.14), ("tue", 0.01))
+        self.assertEqual((outcome.status, outcome.confidence), ("correct", 0.99))
+        outcome = self.decide("ship", ("sheep", 0.55), ("ship", 0.45))
+        self.assertEqual((outcome.status, outcome.reason), ("issue", "different_word"))
 
     def test_homophone_groups_do_not_overlap(self):
         words = [word for group in HOMOPHONE_GROUPS for word in group]
