@@ -43,14 +43,20 @@ def _address(value):
 
 
 def _login_source(meta):
-    # Railway supplies the immediate peer. Never use X-Forwarded-For.
+    # Railway may already resolve the visitor on Cloudflare ingress.
+    # Never use X-Forwarded-For or infer trust from a header's presence.
     peer = _address(meta.get("HTTP_X_REAL_IP")) if settings.RAILWAY_EDGE else None
     if peer is None:
         return meta.get("REMOTE_ADDR", ""), "peer"
     host = meta.get("HTTP_HOST", "").lower().partition(":")[0].rstrip(".")
-    if host in PROXIED_HOSTS and any(peer in network for network in CLOUDFLARE_NETWORKS):
+    if host in PROXIED_HOSTS:
         visitor = _address(meta.get("HTTP_CF_CONNECTING_IP"))
-        if visitor and visitor.is_global and not visitor.is_multicast:
+        if not visitor or not visitor.is_global or visitor.is_multicast:
+            return str(peer), "railway"
+        if visitor == peer:
+            # Diagnostic only. This does not establish proxy identity.
+            return str(peer), "railway-cf-match"
+        if any(peer in network for network in CLOUDFLARE_NETWORKS):
             return str(visitor), "cloudflare"
     return str(peer), "railway"
 

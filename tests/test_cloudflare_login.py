@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase, override_settings
 
-from apps.accounts.login_view import login_ip
+from apps.accounts.login_view import _login_source, login_ip
 
 
 @override_settings(RAILWAY_EDGE=True)
@@ -30,6 +30,12 @@ class CloudflareLoginTests(SimpleTestCase):
         self.assertEqual(login_ip(dict(self.meta, HTTP_HOST="demo.up.railway.app")), "172.64.1.2")
         with self.settings(RAILWAY_EDGE=False):
             self.assertEqual(login_ip(self.meta), "100.64.0.9")
+
+    def test_railway_already_resolved_visitor(self):
+        self.meta["HTTP_X_REAL_IP"] = "8.8.4.4"
+        self.assertEqual(_login_source(self.meta), ("8.8.4.4", "railway-cf-match"))
+        self.meta["HTTP_CF_CONNECTING_IP"] = "8.8.8.8"
+        self.assertEqual(_login_source(self.meta), ("8.8.4.4", "railway"))
 
     def test_reject_unusable_addresses(self):
         for bad in ("", "garbage", "1.2.3.4, 8.8.8.8", "127.0.0.1", "fe80::1%eth0", "::1"):
