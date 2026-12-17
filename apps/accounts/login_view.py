@@ -1,5 +1,5 @@
 from datetime import timedelta
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
 
 from django.conf import settings
 
@@ -19,13 +19,44 @@ LOGIN_BLOCKED_MESSAGE = (
 )
 
 
+# https://www.cloudflare.com/ips/ — review on range changes. Unknown
+# proxies fall back to the Railway peer rather than trusting user input.
+CLOUDFLARE_NETWORKS = tuple(map(ip_network, (
+    "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22",
+    "141.101.64.0/18", "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20",
+    "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+    "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+    "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32",
+    "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32",
+)))
+PROXIED_HOSTS = {"vocabulary-stanford.uz", "www.vocabulary-stanford.uz"}
+
+
+def _address(value):
+    if not value or "%" in value:
+        return None
+    try:
+        address = ip_address(value)
+    except ValueError:
+        return None
+    return getattr(address, "ipv4_mapped", None) or address
+
+
+def _login_source(meta):
+    # Railway supplies the immediate peer. Never use X-Forwarded-For.
+    peer = _address(meta.get("HTTP_X_REAL_IP")) if settings.RAILWAY_EDGE else None
+    if peer is None:
+        return meta.get("REMOTE_ADDR", ""), "peer"
+    host = meta.get("HTTP_HOST", "").lower().partition(":")[0].rstrip(".")
+    if host in PROXIED_HOSTS and any(peer in network for network in CLOUDFLARE_NETWORKS):
+        visitor = _address(meta.get("HTTP_CF_CONNECTING_IP"))
+        if visitor and visitor.is_global and not visitor.is_multicast:
+            return str(visitor), "cloudflare"
+    return str(peer), "railway"
+
+
 def login_ip(meta):
-    if settings.RAILWAY_EDGE:
-        try:
-            return str(ip_address(meta.get("HTTP_X_REAL_IP", "")))
-        except ValueError:
-            pass
-    return meta.get("REMOTE_ADDR", "")
+    return _login_source(meta)[0]
 
 
 class BoundedAuthenticationForm(AuthenticationForm):
@@ -37,6 +68,12 @@ class BoundedAuthenticationForm(AuthenticationForm):
 
 class RateLimitedLoginView(LoginView):
     authentication_form = BoundedAuthenticationForm
+
+    def get(self, request, *args, **kwargs):
+        response = super().get(request, *args, **kwargs)
+        # Deployment check without echoing or logging any visitor address.
+        response["X-Login-IP-Source"] = _login_source(request.META)[1]
+        return response
 
     def post(self, request, *args, **kwargs):
         form = self.get_form()
