@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
 from apps.core.db import RateLimited, StateConflict, rpc
-from apps.pronunciation.service import step_context
+from apps.pronunciation.service import provider_configured, step_context
 from apps.core.validation import InputError, clean_answer, clean_int
 
 TASHKENT_TZ = ZoneInfo("Asia/Tashkent")
@@ -135,6 +135,17 @@ def _invalid_answer_redirect(route, **kwargs):
 
 def _answer_error(request):
     return INVALID_ANSWER_MESSAGE if request.GET.get("notice") == INVALID_ANSWER_NOTICE else None
+
+
+async def _skip_pronunciation(request, phase, name, **params):
+    """While voice is off, take the step of the «continue without assessment» button for the student."""
+    if phase != "pronunciation" or provider_configured():
+        return False
+    try:
+        await rpc(request, name, step="unavailable", written="", **params)
+    except (RateLimited, StateConflict):
+        return False  # The page with the button is shown instead.
+    return True
 
 
 def _display_name(user) -> str:
@@ -731,6 +742,10 @@ async def check(request, assignment_id):
         return redirect("followup", assignment_id=assignment_id)
 
     phase = state.get("phase") if isinstance(state, dict) else None
+    if await _skip_pronunciation(
+        request, phase, "advance_assignment_check", target=str(assignment_id), question=(state or {}).get("question"),
+    ):
+        return redirect("check", assignment_id=assignment_id)
     progress = None
     if isinstance(state, dict) and "question" in state and "total" in state:
         progress = _build_progress(int(state["question"]), int(state["total"]))
@@ -767,6 +782,7 @@ async def check(request, assignment_id):
         "state": state,
         "phase": phase,
         "pronunciation": pronunciation,
+        "voice_on": provider_configured(),
         "progress": progress,
         "close_url": reverse("today"),
         "progress_label": "Ход проверки",
@@ -858,6 +874,11 @@ async def followup(request, assignment_id):
     else:
         round_number = 0
 
+    if await _skip_pronunciation(
+        request, phase, "advance_assignment_followup", target=str(assignment_id), round_number=round_number,
+        question=(state or {}).get("question"),
+    ):
+        return redirect("followup", assignment_id=assignment_id)
     progress = None
     if isinstance(state, dict) and "question" in state and "total" in state:
         progress = _build_progress(int(state["question"]), int(state["total"]))
@@ -1005,6 +1026,10 @@ async def review_session(request, session_id):
         raise Http404("Review session not found")
 
     phase = state.get("phase") if isinstance(state, dict) else None
+    if await _skip_pronunciation(
+        request, phase, "advance_review_session", target=str(session_id), question=(state or {}).get("question"),
+    ):
+        return redirect("review_session", session_id=session_id)
     progress = None
     if isinstance(state, dict) and "question" in state and "total" in state:
         progress = _build_progress(int(state["question"]), int(state["total"]))

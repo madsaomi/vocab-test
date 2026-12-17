@@ -1,7 +1,8 @@
 from django.db import connection
-from django.test import Client
+from django.test import Client, override_settings
 from django.urls import reverse
 
+from apps.pronunciation.service import provider_configured
 from . import test_skeptic_redesign as fixture
 
 
@@ -25,7 +26,7 @@ class LearningReviewJourneyTests(fixture.SkepticBase):
     def drive(self, url, wrong=0, followup=False):
         missed = []
         for _ in range(80):
-            page = self.client.get(url)
+            page = self.client.get(url, follow=True)
             self.assertEqual(page.status_code, 200)
             phase, state = page.context["phase"], page.context["state"]
             if phase == "result":
@@ -47,6 +48,7 @@ class LearningReviewJourneyTests(fixture.SkepticBase):
             elif phase in ("feedback", "correction_feedback"):
                 data["step"] = page.context["next_step"]
             elif phase == "pronunciation":
+                self.assertTrue(provider_configured(), "voice is off, the step must be skipped")
                 data["step"] = "unavailable"
             else:
                 self.fail(f"Unhandled phase {phase}")
@@ -138,6 +140,11 @@ class LearningReviewJourneyTests(fixture.SkepticBase):
         current = self.client.get(session).context["state"]
         self.assertEqual(current["prompt"], "unblocked lantern")
         self.assertEqual(current["total"], 1)
+
+    @override_settings(PRONUNCIATION_PROVIDER="unconfigured")
+    def test_voice_off_skips_the_step_in_check_retake_and_review(self):
+        self.assertNotContains(self.client.get(self.check), "микрофон")
+        self.test_correction_retake_and_timed_independent_review_keep_first_result()
 
     def test_correction_retake_and_timed_independent_review_keep_first_result(self):
         result, missed = self.drive(self.check, wrong=3)

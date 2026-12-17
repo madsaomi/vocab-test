@@ -26,7 +26,7 @@
   {% if report %}
   <nav id="sections" class="report-jumps" aria-label="Разделы отчёта">
     <a href="#assignments">Задания</a>
-    <a href="#pronunciation">Произношение</a>
+    {% if voice_on %}<a href="#pronunciation">Произношение</a>{% endif %}
     <a href="#problems-title">Сложные слова</a>
     <a href="#reviews-title">Повторения</a>
     <a href="#attempts">Попытки</a>
@@ -107,6 +107,7 @@
   </div>
   {% endif %}
 
+  {% if voice_on %}
   <section class="section" id="pronunciation" aria-labelledby="pron-title">
     <div class="section-head">
       <h2 id="pron-title" class="section-title">Произношение</h2>
@@ -143,6 +144,7 @@
     <p class="meta">Замечаний к произношению нет</p>
     {% endif %}
   </section>
+  {% endif %}
 
   <section class="section" aria-labelledby="problems-title">
     <h2 id="problems-title" class="section-title">Проблемные слова{% if problem_words %} ({{ problem_words|length }}){% endif %}</h2>
@@ -288,7 +290,7 @@
             <td class="wrap"><span><span lang="en" class="term">{{ attempt.word }}</span> — {{ attempt.translation }}</span></td>
             <td data-label="Ответ"><span lang="en">{{ attempt.answer }}</span></td>
             <td data-label="Результат">
-              <span class="status tone-{{ attempt.verdict_tone }}">{{ attempt.verdict_label }}</span>{% if attempt.pronunciation_label %}<span class="cell-sub">{{ attempt.pronunciation_label }}</span>{% endif %}
+              <span class="status tone-{{ attempt.verdict_tone }}">{{ attempt.verdict_label }}</span>{% if voice_on and attempt.pronunciation_label %}<span class="cell-sub">{{ attempt.pronunciation_label }}</span>{% endif %}
             </td>
             <td data-label="Источник" data-extra>{{ attempt.source_label }}</td>
             <td class="num" data-label="Время" data-extra><time datetime="{{ attempt.date }}">{{ attempt.date_label }}</time></td>

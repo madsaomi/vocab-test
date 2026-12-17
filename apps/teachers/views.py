@@ -20,6 +20,7 @@ from apps.core.validation import NOTE_MAX, UNIT_MAX, InputError, clean_date, cle
 from apps.accounts.roles import role_required
 from apps.core.staff_ui import kpi, paginate, pct, pct_label, plural, search_rows, sort_rows, list_search, staff_list
 from apps.learning.views import RATE_LIMITED_MESSAGE, RATE_LIMITED_NOTICE
+from apps.pronunciation.service import provider_configured
 
 TASHKENT_TZ = ZoneInfo("Asia/Tashkent")
 
@@ -1099,6 +1100,7 @@ async def student(request, group_id, student_id):
         "focus_summary": focus_summary,
         "focus_events": focus_events,
         "attempts": attempts,
+        "voice_on": provider_configured(),
         "pron_kpis": pron_kpis,
         "pron_words": pron_words,
         "kpis": kpis,

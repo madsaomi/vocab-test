@@ -11,6 +11,10 @@ services:
       network: default
     ports: !reset []
     environment:
+      # Voice is on in the tests; no test calls this address.
+      PRONUNCIATION_PROVIDER: vosk
+      VOSK_SERVICE_URL: http://vosk.invalid
+      VOSK_SERVICE_TOKEN: insecure-test-only-vosk-service-token
       TELEGRAM_NOTIFICATIONS_ENABLED: "false"
       TELEGRAM_BOT_TOKEN: ""
     command: ["sh", "-ec", "python manage.py run_legacy_sql_tests && python manage.py test --noinput"]

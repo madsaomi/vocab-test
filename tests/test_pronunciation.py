@@ -246,6 +246,7 @@ class PronunciationTests(TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.json(), {"error": "pronunciation_signature_rejected"})
 
+    @patch("apps.learning.views.provider_configured", new=lambda: True)
     def test_check_pronunciation_context_does_not_disclose_expected_word_or_audio(self):
         self.login()
         state = {
@@ -278,7 +279,8 @@ class PronunciationTests(TestCase):
     def test_restore_rate_limit_keeps_check_fallback(self):
         self.login()
         state = {"phase": "pronunciation", "question": 1, "total": 2, "prompt": "яблоко"}
-        with patch("apps.learning.views.rpc", return_value=state):
+        # Voice is off here: the automatic skip is rate limited too, so the button must be shown.
+        with patch("apps.learning.views.rpc", side_effect=[state, RateLimited(17)]):
             with patch("apps.pronunciation.service.rpc", side_effect=RateLimited(17)):
                 response = self.client.get(reverse("check", args=[self.session_id]))
         self.assertContains(response, "Слишком много запросов подряд")
