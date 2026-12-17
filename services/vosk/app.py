@@ -9,6 +9,7 @@ import hmac
 import io
 import json
 import logging
+import math
 import os
 import re
 import wave
@@ -21,6 +22,7 @@ from vosk import KaldiRecognizer, Model, SetLogLevel
 SAMPLE_RATE = 16_000
 MAX_SECONDS = 10
 MAX_BYTES = 44 + SAMPLE_RATE * 2 * MAX_SECONDS + 1024  # header slack for extra RIFF chunks
+MAX_ALTERNATIVES = 10
 WORD_PATTERN = re.compile(r"[a-z']+")
 
 MODEL_PATH = os.environ.get("VOSK_MODEL_PATH", "/models/vosk")
@@ -87,13 +89,22 @@ def decode(model: Model, pcm: bytes) -> list[dict]:
     if not pcm:
         return []
     recognizer = KaldiRecognizer(model, SAMPLE_RATE)
-    recognizer.SetWords(True)
-    words = []
-    for offset in range(0, len(pcm), 8000):
-        if recognizer.AcceptWaveform(pcm[offset:offset + 8000]):
-            words.extend(json.loads(recognizer.Result()).get("result", []))
-    words.extend(json.loads(recognizer.FinalResult()).get("result", []))
-    return words
+    recognizer.SetMaxAlternatives(MAX_ALTERNATIVES)
+    recognizer.AcceptWaveform(pcm)  # in one piece, so a pause does not split the alternatives
+    return probabilities(json.loads(recognizer.FinalResult()).get("alternatives", []))
+
+
+def probabilities(alternatives: list[dict]) -> list[dict]:
+    """Turn log scores into shares of 1, the most likely alternative first."""
+    if not alternatives:
+        return []
+    best = max(item["confidence"] for item in alternatives)
+    weights = [math.exp(item["confidence"] - best) for item in alternatives]
+    heard = [
+        {"words": item["text"].split(), "conf": round(weight / sum(weights), 4)}
+        for item, weight in zip(alternatives, weights)
+    ]
+    return sorted(heard, key=lambda item: -item["conf"])
 
 
 @app.get("/healthz")
@@ -126,15 +137,16 @@ async def recognize(
     pcm = read_pcm(bytes(body))
     model: Model = state["model"]
     missing = [token for token in tokens if model.vosk_model_find_word(token) < 0]
-    result = await anyio.to_thread.run_sync(decode, model, pcm, limiter=DECODE_LIMIT)
+    alternatives = await anyio.to_thread.run_sync(decode, model, pcm, limiter=DECODE_LIMIT)
+    # The likeliest words alone: for benchmark.ps1 and for a web version that predates `alternatives`.
     words = [
-        {"word": item["word"], "conf": round(float(item.get("conf", 0.0)), 4)}
-        for item in result
-        if isinstance(item, dict) and isinstance(item.get("word"), str)
+        {"word": word, "conf": round(sum(item["conf"] for item in alternatives if word in item["words"]), 4)}
+        for word in (alternatives[0]["words"] if alternatives else [])
     ]
     return {
         "expected": tokens,
         "missing_from_model": missing,
+        "alternatives": alternatives,
         "words": words,
         "model_version": MODEL_VERSION,
     }
