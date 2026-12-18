@@ -831,4 +831,6 @@ body.student { background: var(--gray-50); }
 .student .s-listen-row { flex-direction: row; flex-wrap: wrap; justify-content: center; }
 .student .s-feedback .s-listen-row { justify-content: flex-start; }
 .student .word-pos { letter-spacing: 0; } /* the heading's tight tracking squeezed "noun" */
-.student .word-ipa { margin-top: -16px; font-size: 17px; color: var(--gray-300); overflow-wrap: anywhere; }
+.student .word-ipa { margin-top: -12px; font-size: 22px; font-weight: 500; color: var(--white); overflow-wrap: anywhere; }
+/* The example is the second thing a beginner reads: as large as the translation, in full black. */
+.student .word-card .example-list { font-size: 20px; font-weight: 500; line-height: 1.4; color: var(--black); }
