@@ -270,7 +270,7 @@ async def _overview_data(request):
         "select content->>'level' as level, content->>'unit' as unit, count(*)::int as words, "
         "min((content->>'day')::int) as first_day, max((content->>'day')::int) as last_day "
         "from (select distinct on (sense_id) content from public.word_versions order by sense_id, version desc) v "
-        "group by 1, 2 order by 1, 2",
+        "group by 1, 2 order by 1, 4, 2",  # units in teaching order: "Unit 10" after "Unit 2"
     )
     imports = await _own_imports_summary(request)
     return {
