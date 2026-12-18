@@ -1,5 +1,6 @@
 from datetime import date, datetime, timedelta
 import difflib
+from hashlib import sha256
 import math
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -10,6 +11,7 @@ from django.contrib.staticfiles import finders
 from django.core.cache import cache
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_safe
@@ -297,6 +299,21 @@ def _safe_https_url(value: object) -> str | None:
     if isinstance(value, str) and value.startswith("https://"):
         return value
     return None
+
+
+# Index the packaged recordings once. Never probe the filesystem during a lesson.
+_BEGINNER_AUDIO = frozenset(
+    path.stem for path in (Path(__file__).resolve().parents[2] / "static" / "beginner").glob("*.mp3")
+)
+
+
+def _listening_audio(word: object, original: object) -> str | None:
+    if isinstance(word, str):
+        normalized = " ".join(word.casefold().replace("’", "'").split())
+        key = sha256(normalized.encode()).hexdigest()[:20]
+        if key in _BEGINNER_AUDIO:
+            return static(f"beginner/{key}.mp3")
+    return _safe_https_url(original)
 
 
 def _decorate_assignment(item: dict) -> dict:
@@ -671,7 +688,9 @@ async def study(request, assignment_id):
                 "example_1": item.get("example_1"),
                 "example_2": item.get("example_2"),
                 "image": _safe_https_url(item.get("image")),
-                "audio": _safe_https_url(item.get("audio")),
+                "audio": _listening_audio(item.get("word"), item.get("audio")),
+                "audio_id": f"word-audio-{item.get('position')}",
+                "ipa": item.get("ipa"),
             })
 
     context = {
@@ -752,7 +771,7 @@ async def check(request, assignment_id):
 
     verdict = state.get("verdict") if isinstance(state, dict) else None
     feedback_audio = (
-        _safe_https_url(state.get("audio"))
+        _listening_audio(state.get("expected"), state.get("audio"))
         if phase == "feedback" and isinstance(state, dict)
         else None
     )
@@ -885,7 +904,7 @@ async def followup(request, assignment_id):
 
     verdict = state.get("verdict") if isinstance(state, dict) else None
     feedback_audio = (
-        _safe_https_url(state.get("audio"))
+        _listening_audio(state.get("expected"), state.get("audio"))
         if phase in ("feedback", "correction_feedback") and isinstance(state, dict)
         else None
     )
@@ -1036,7 +1055,7 @@ async def review_session(request, session_id):
 
     verdict = state.get("verdict") if isinstance(state, dict) else None
     feedback_audio = (
-        _safe_https_url(state.get("audio"))
+        _listening_audio(state.get("expected"), state.get("audio"))
         if phase == "feedback" and isinstance(state, dict)
         else None
     )

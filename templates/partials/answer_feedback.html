@@ -58,13 +58,8 @@
   {% endif %}
 
   {% if feedback_audio %}
-  <div class="s-audio">
-    <button type="button" class="s-listen" data-audio-play="feedback-audio">
-      <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
-      <span>Послушать</span>
-    </button>
+  {% include "partials/listen.html" with audio_id="feedback-audio" %}
     <audio id="feedback-audio" controls preload="none" src="{{ feedback_audio }}" aria-label="Эталонное произношение" class="audio-player"></audio>
-  </div>
   {% endif %}
 
   <form method="post">

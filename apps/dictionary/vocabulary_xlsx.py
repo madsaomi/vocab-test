@@ -35,9 +35,10 @@ _MAX_ROWS = 1000
 _REQUIRED = ["Level", "Unit", "Day", "Word", "Translation", "Word ID", "Sense ID"]
 TEMPLATE = Path(__file__).with_name("Stanford_Dictionary_v2.0.xlsx")
 LANGUAGES = ("RU", "UZ", "KAA")
-V2_REQUIRED = ["Level", "Unit", "Day", "Word", *(f"Translation {lang}" for lang in LANGUAGES), "Part of Speech"]
+# Lessons run in Russian and Karakalpak; Uzbek stays optional until it is taught.
+V2_REQUIRED = ["Level", "Unit", "Day", "Word", "Translation RU", "Translation KAA", "Part of Speech"]
 V2_DETAILS = ["IPA", "Forms", "Synonyms", "Antonyms", "Collocations"]
-V2_HEADERS = V2_REQUIRED + [
+V2_HEADERS = ["Level", "Unit", "Day", "Word", *(f"Translation {lang}" for lang in LANGUAGES), "Part of Speech"] + [
     "Type", "Definition", "Example 1", "Example 2",
     *(f"Alternative Answers {lang}" for lang in ("EN", *LANGUAGES)),
     "CEFR", *V2_DETAILS, "Image", "Audio", "Word ID", "Sense ID", "Version",

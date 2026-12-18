@@ -48,7 +48,7 @@ class AdminPagesTests(TestCase):
         book.active["J2"] = "=literal"
         book.active["J2"].data_type = "s"
         response = self._preview_dictionary(book)
-        for text in ("книга", "kitob", "kitap", "Подтвердить импорт"):
+        for text in ("книга", "kitap", "Подтвердить импорт"):  # Uzbek is hidden while lessons run in RU and KAA
             self.assertContains(response, text)
         for _ in range(2):
             self.assertEqual(self._publish_dictionary(response).context["committed"], 1)

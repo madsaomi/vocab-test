@@ -59,13 +59,15 @@ class DictionaryTemplateTests(SimpleTestCase):
         self.record(1)
         self.sheet["G3"] = " KAA   0 "
         self.record(2)
-        self.sheet["F4"] = None
+        self.sheet["F4"] = None  # Uzbek is optional: lessons run in Russian and Karakalpak.
+        self.sheet["G4"] = None
         self.sheet["H4"] = "typo"
         self.sheet["C4"] = 0
         self.sheet["I4"] = "=1+1"
         errors = " ".join(read_vocabulary(self.save())["errors"])
-        for message in ("Строка 3: Перевод KAA", "Строка 4", "Translation UZ", "Part of Speech", "Day", "Формулы"):
+        for message in ("Строка 3: Перевод KAA", "Строка 4", "Translation KAA", "Part of Speech", "Day", "Формулы"):
             self.assertIn(message, errors)
+        self.assertNotIn("Translation UZ", errors)
 
     def test_helpers_are_checked(self):
         self.book["Инструкция"]["A1"] = "v3"

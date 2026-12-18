@@ -83,7 +83,6 @@
             <th scope="col">Слово</th>
             {% if is_v2 %}
             <th scope="col">Русский</th>
-            <th scope="col">O‘zbekcha</th>
             <th scope="col">Qaraqalpaqsha</th>
             <th scope="col">Часть речи</th>
             {% else %}<th scope="col">Перевод</th>{% endif %}
@@ -111,7 +110,6 @@
             <td lang="en" data-label="Слово"><span class="term">{{ row.word }}</span></td>
             {% if is_v2 %}
             <td data-label="Русский">{{ row.translation }}</td>
-            <td lang="uz" data-label="O‘zbekcha">{{ row.translations.uz.prompt }}</td>
             <td lang="kaa" data-label="Qaraqalpaqsha">{{ row.translations.kaa.prompt }}</td>
             <td lang="en" data-label="Часть речи">{{ row.part_of_speech }}</td>
             {% else %}<td data-label="Перевод">{{ row.translation }}</td>{% endif %}

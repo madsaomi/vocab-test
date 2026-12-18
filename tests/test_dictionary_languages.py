@@ -1,5 +1,11 @@
+from io import BytesIO
+
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, connection, transaction
 from django.urls import reverse
+
+from apps.dictionary.vocabulary_xlsx import TEMPLATE
+from openpyxl import load_workbook
 
 from .test_skeptic_redesign import SkepticBase
 
@@ -50,3 +56,27 @@ class DictionaryLanguagesTests(SkepticBase):
             self.assertTrue(rows)
             for language, prompt, original in rows:
                 self.assertEqual((language, prompt), ("ru", original))
+
+    def test_publish_without_uzbek_keeps_karakalpak_and_transcription(self):
+        book = load_workbook(TEMPLATE)
+        sheet = book["Словарь"]
+        head = {c.value: c.column for c in sheet[1] if c.value}
+        row = {"Level": "Beginner", "Unit": "Unit 1", "Day": 900, "Word": "alphabet",
+               "Translation RU": "алфавит", "Translation KAA": "álipbe", "Part of Speech": "noun", "IPA": "/'ælfəbet/"}
+        for key, value in row.items():
+            sheet.cell(2, head[key], value)
+        stream = BytesIO()
+        book.save(stream)
+        self.login(self.admin)
+        url = reverse("admin_vocabulary")
+        upload = SimpleUploadedFile("beginner.xlsx", stream.getvalue())
+        preview = self.client.post(url, {"action": "preview", "file": upload})
+        import_id = preview.context["import_id"]
+        self.client.post(url, {"action": "publish", "id": import_id})
+        with connection.cursor() as c:
+            c.execute("""
+                select v.content->>'ipa', array_agg(t.language_code order by t.language_code)
+                from public.word_versions v join public.word_version_translations t on t.word_version_id=v.id
+                where v.import_id=%s group by v.id
+            """, [import_id])
+            self.assertEqual(c.fetchall(), [("/'ælfəbet/", ["kaa", "ru"])])

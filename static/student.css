@@ -826,3 +826,9 @@ body.student { background: var(--gray-50); }
   .student .s-dock.s-feedback { position: static; padding: 18px 16px; border-radius: 16px; }
   .student .s-mic { gap: 12px; }
 }
+
+/* Послушать и Медленно рядом; транскрипция прижата к слову. */
+.student .s-listen-row { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+.student .s-feedback .s-listen-row { justify-content: flex-start; }
+.student .word-pos { letter-spacing: 0; } /* the heading's tight tracking squeezed "noun" */
+.student .word-ipa { margin-top: -16px; font-size: 17px; color: var(--gray-300); overflow-wrap: anywhere; }

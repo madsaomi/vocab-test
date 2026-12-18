@@ -104,6 +104,8 @@ def _check_result(rows, touched, errors):
         if sizes[day] == 101:
             errors.append(f"{day[0]}, день {day[1]}: с учётом базы получится больше 100 слов.")
         for lang, translation in row["translations"].items():
+            if not translation["prompt"]:
+                continue  # Uzbek is optional; empty prompts never clash.
             key = (*day, lang, _prompt_key(translation["prompt"], lang.upper()))
             if key in prompts:
                 other = prompts[key]

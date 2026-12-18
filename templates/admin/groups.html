@@ -72,7 +72,6 @@
           <select class="text-input" id="group-prompt-language" name="prompt_language">
             {% if form.prompt_language_pending %}<option value="" selected>Без изменений: русский</option>{% endif %}
             <option value="ru"{% if form.prompt_language == "ru" and not form.prompt_language_pending %} selected{% endif %}>Русский</option>
-            <option value="uz"{% if form.prompt_language == "uz" and not form.prompt_language_pending %} selected{% endif %}>O‘zbekcha</option>
             <option value="kaa"{% if form.prompt_language == "kaa" and not form.prompt_language_pending %} selected{% endif %}>Qaraqalpaqsha</option>
           </select>
           {% if errors.prompt_language %}<p class="field-error">{{ errors.prompt_language }}</p>{% endif %}

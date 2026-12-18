@@ -41,12 +41,8 @@
         <h3 lang="en" class="word-entry-term">
           {{ item.word }}{% if item.part_of_speech %}<span class="word-pos"><span class="sr-only">Часть речи: </span>{{ item.part_of_speech }}</span>{% endif %}
         </h3>
-        {% if item.audio %}
-        <button type="button" class="s-listen" data-audio-play="word-audio-{{ item.position }}">
-          <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
-          <span>Послушать</span>
-        </button>
-        {% endif %}
+        {% if item.ipa %}<p lang="en" class="word-ipa"><span class="sr-only">Транскрипция: </span>{{ item.ipa }}</p>{% endif %}
+        {% if item.audio %}{% include "partials/listen.html" with audio_id=item.audio_id %}{% endif %}
         <p class="word-translation">{{ item.translation }}</p>
       </div>
       {% if item.definition %}
@@ -68,7 +64,7 @@
       >
       {% endif %}
       {% if item.audio %}
-      <audio id="word-audio-{{ item.position }}" controls preload="none" src="{{ item.audio }}" aria-label="Произношение слова «{{ item.word }}»" class="audio-player"></audio>
+      <audio id="{{ item.audio_id }}" controls preload="none" src="{{ item.audio }}" aria-label="Произношение слова «{{ item.word }}»" class="audio-player"></audio>
       {% endif %}
     </article>
     {% endfor %}

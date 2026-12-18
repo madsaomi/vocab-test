@@ -13,7 +13,9 @@
     if (!audio) return;
     event.preventDefault();
     try {
+      audio.pause(); // restart cleanly so the right button lights up
       audio.currentTime = 0;
+      audio.playbackRate = Number(btn.getAttribute("data-rate")) || 1;
       var p = audio.play();
       if (p && typeof p.catch === "function") p.catch(function () {});
     } catch (_err) {
@@ -27,7 +29,9 @@
     Array.prototype.forEach.call(buttons, function (btn) {
       var audio = document.getElementById(btn.getAttribute("data-audio-play"));
       if (!audio) return;
-      audio.addEventListener("play", function () { btn.setAttribute("data-playing", "1"); });
+      audio.addEventListener("play", function () {
+        if (audio.playbackRate === (Number(btn.getAttribute("data-rate")) || 1)) btn.setAttribute("data-playing", "1");
+      });
       audio.addEventListener("ended", function () { btn.removeAttribute("data-playing"); });
       audio.addEventListener("pause", function () { btn.removeAttribute("data-playing"); });
     });
@@ -62,6 +66,7 @@
     }
 
     function show(next) {
+      Array.prototype.forEach.call(root.querySelectorAll("audio"), function (a) { a.pause(); });
       index = Math.max(0, Math.min(cards.length - 1, next));
       Array.prototype.forEach.call(cards, function (card, n) {
         if (n === index) {
