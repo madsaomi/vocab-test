@@ -12,6 +12,16 @@ from . import test_admin
 from .test_provision import provision
 
 
+class ReadableLogin(TestCase):
+    def test_login_comes_from_the_name_and_never_repeats(self):
+        from apps.students.views import readable_login
+        self.assertRegex(readable_login("Азиза Каримова", set()), r"^aziza-k\d{3}$")
+        self.assertRegex(readable_login("Ájiniyaz Qosbaev", set()), r"^ajiniyaz-q\d{3}$")
+        self.assertRegex(readable_login("Ўткир", set()), r"^otkir-\d{3}$")
+        used = {f"aziza-k{n}" for n in range(100, 1000)}
+        self.assertRegex(readable_login("Азиза Каримова", used), r"^s[0-9a-f]{8}$")
+
+
 class StudentManagement(TestCase):
     def setUp(self):
         class Fixture(test_admin.AdminPagesTests):

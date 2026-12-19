@@ -1,5 +1,6 @@
 import re
 import secrets
+import unicodedata
 from io import BytesIO
 from uuid import UUID, uuid4
 
@@ -41,6 +42,33 @@ def read_sheet(upload):
     return [(name, login) for name, login, _ in rows[1:] if name is not None or login is not None]
 
 
+_CYRILLIC = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳәөүңı",
+                     ["a","b","v","g","d","e","yo","zh","z","i","y","k","l","m","n","o","p","r","s","t","u","f","x","ts","ch","sh","sh","","i","","e","yu","ya","o","q","g","h","a","o","u","n","i"]))
+
+
+def _latin(word):
+    word = "".join(_CYRILLIC.get(ch, ch) for ch in word.lower())
+    return re.sub("[^a-z]", "", unicodedata.normalize("NFKD", word))
+
+
+def _login_taken(login):
+    with connection.cursor() as cursor:
+        cursor.execute("select 1 from public.student_port_account where student_login=%s or username=%s", [login, login])
+        return cursor.fetchone() is not None
+
+
+def readable_login(name, used):
+    """aziza-k482 from «Азиза Каримова»: easy to read out, digits keep namesakes apart."""
+    words = [_latin(w) for w in name.split()]
+    words = [w for w in words if w]
+    base = (words[0][:14] + "-" + (words[1][0] if len(words) > 1 else "")) if words else "s"
+    for _ in range(20):
+        login = f"{base}{secrets.randbelow(900) + 100}"
+        if login not in used and not _login_taken(login):
+            return login
+    return "s" + secrets.token_hex(4)  # every short form taken: fall back to the old random login
+
+
 def prepare(rows):
     if not rows:
         raise ValueError("Нет учеников для добавления.")
@@ -49,7 +77,7 @@ def prepare(rows):
     for index, (name, login) in enumerate(rows, 1):
         name = clean_text(name, max_len=120, label=f"Ученик {index}")
         if login is None or login == "":
-            login = "s" + secrets.token_hex(4)
+            login = readable_login(name, used)
         login = clean_text(login, max_len=24, label="Логин").lower()
         if not re.fullmatch("[a-z][a-z0-9-]{3,23}", login):
             raise ValueError(f"Ученик {index}. Логин должен начинаться с латинской буквы и содержать 4–24 латинских буквы, цифры или дефисы.")
