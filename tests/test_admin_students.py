@@ -47,6 +47,7 @@ class StudentManagement(TestCase):
             self.assertIn("no-store", response["Cache-Control"])
             name, login, password = response.context["credentials"][0]
             self.assertEqual(login, "aliya-1")
+            self.assertContains(response, f"Пароль: <code>{password}</code>")  # printable slip
             self.assertNotContains(self.client.get(self.url), password)
             student = Account.objects.get(student_login=login)
             other = Client()

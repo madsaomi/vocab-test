@@ -1472,3 +1472,14 @@ body.auth .site-main { flex-direction: column; justify-content: center; }
   .table.calendar-preview tbody td:nth-child(n+3) { font-size: 14px; color: var(--muted); }
   .table.calendar-preview tr.no-study td:nth-child(n+3) { display: none; }
 }
+
+/* Student passwords print as slips to cut apart; only the slips reach paper. */
+.print-slips { display: none; }
+@media print {
+  body * { visibility: hidden; }
+  .print-slips, .print-slips * { visibility: visible; }
+  .print-slips { display: grid; grid-template-columns: 1fr 1fr; position: absolute; inset: 0 auto auto 0; width: 100%; margin: 0; padding: 0; list-style: none; }
+  .print-slips li { display: flex; flex-direction: column; gap: 4px; padding: 16px; border: 1px dashed #000; break-inside: avoid; font-size: 14px; color: #000; }
+  .print-slips strong { font-size: 16px; }
+  .print-slips code { font-size: 16px; }
+}

@@ -18,7 +18,14 @@
         <tr><td>{{ name }}</td><td data-label="Логин">{{ login }}</td><td data-label="Пароль"><code>{{ password }}</code></td></tr>
       {% endfor %}</tbody>
     </table></div>
-    <a class="btn btn-primary" href="{% url 'admin_students' %}">Готово, скрыть пароли</a>
+    <div class="actions">
+      <button type="button" class="btn btn-secondary" data-print>Распечатать карточки</button>
+      <a class="btn btn-primary" href="{% url 'admin_students' %}">Готово, скрыть пароли</a>
+    </div>
+    <ol class="print-slips">{% for name, login, password in credentials %}
+      <li><strong>{{ name }}</strong><span>Сайт: {{ request.get_host }}</span><span>Логин: <code>{{ login }}</code></span><span>Пароль: <code>{{ password }}</code></span><span>Группа и уровень: ____________________</span></li>
+    {% endfor %}</ol>
+    <script src="{% static 'print.js' %}" defer></script>
   </section>
   {% else %}
   <div class="roster-tools">
