@@ -23,7 +23,7 @@
       <a class="btn btn-primary" href="{% url 'admin_students' %}">Готово, скрыть пароли</a>
     </div>
     <ol class="print-slips">{% for name, login, password in credentials %}
-      <li><strong>{{ name }}</strong><span>Сайт: {{ request.get_host }}</span><span>Логин: <code>{{ login }}</code></span><span>Пароль: <code>{{ password }}</code></span><span>Группа и уровень: ____________________</span></li>
+      <li><strong>{{ name }}</strong><span>Сайт: {{ request.get_host }}</span><span>Логин: <code>{{ login }}</code></span><span>Пароль: <code>{{ password }}</code></span><span>Группа и уровень: {{ slip_group|default:"____________________" }}</span></li>
     {% endfor %}</ol>
     <script src="{% static 'print.js' %}" defer></script>
   </section>
@@ -62,6 +62,11 @@
       <p>На одном листе укажите в A1 «Имя», в B1 «Логин». Пустые логины заполнятся автоматически. При ошибке весь импорт отменится.</p>
       <input type="file" id="sheet" name="file" accept=".xlsx" required>
       <script src="{% static 'file-status.js' %}" defer></script>
+      <label class="field-label" for="import-group">Группа</label>
+      <select class="text-input" id="import-group" name="group">
+        <option value="">Без группы, добавлю позже</option>
+        {% for g in groups %}<option value="{{ g.id }}">{{ g.name }} · {{ g.level }}</option>{% endfor %}
+      </select>
       <button class="btn btn-primary">Загрузить и выдать пароли</button>
     </form>
   </details>

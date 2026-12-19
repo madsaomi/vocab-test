@@ -32,7 +32,7 @@ class StudentManagement(TestCase):
     def setUp(self):
         class Fixture(test_admin.AdminPagesTests):
             password = token_hex(16)
-        fixture = Fixture
+        fixture = self.fixture = Fixture
         with connection.cursor() as cursor:
             self.admin = fixture._create_account(cursor, "owner", "Admin", "admin")
             self.teacher = fixture._create_account(cursor, "staff", "Staff", "teacher")
@@ -99,6 +99,36 @@ class StudentManagement(TestCase):
         book.save(data)
         return self.post({"action": "import",
             "file": SimpleUploadedFile("students.xlsx", data.getvalue())})
+
+    def upload_to_group(self, rows, group):
+        book = Workbook()
+        for row in [("Имя", "Логин"), *rows]:
+            book.active.append(row)
+        data = BytesIO()
+        book.save(data)
+        return self.post({"action": "import", "group": group,
+            "file": SimpleUploadedFile("students.xlsx", data.getvalue())})
+
+    def test_import_into_group_keeps_its_roster(self):
+        from uuid import uuid4
+        with connection.cursor() as cursor:
+            manager = self.fixture._create_account(cursor, "mgr", "Manager", "manager")
+            old = self.fixture._create_account(cursor, "old", "Old", "student")
+            group = uuid4()
+            cursor.execute("insert into public.groups(id, name, level, starts_on, manager_id) "
+                           "values (%s, 'Beginner A', 'Beginner', '2026-12-14', %s)", [group, manager.pk])
+            cursor.execute("insert into public.teacher_groups(teacher_id, group_id) values (%s, %s)", [self.teacher.pk, group])
+            cursor.execute("insert into public.enrollments(group_id, student_id) values (%s, %s)", [group, old.pk])
+        page = self.client.get(self.url)
+        self.assertContains(page, "Beginner A · Beginner")
+        response = self.upload_to_group([("Иван", "ivan"), ("Анна", None)], str(group))
+        self.assertEqual(len(response.context["credentials"]), 2)
+        self.assertContains(response, "Группа и уровень: Beginner A · Beginner")
+        with connection.cursor() as cursor:
+            cursor.execute("select count(*) from public.enrollments where group_id = %s and withdrawn_at is null", [group])
+            self.assertEqual(cursor.fetchone()[0], 3)
+        self.assertContains(self.upload_to_group([("Маша", "masha")], "not-a-group"), "Выберите группу из списка")
+        self.assertFalse(Account.objects.filter(student_login="masha").exists())
 
     def test_import_atomic(self):
         template = self.client.get(self.url, {"template": "xlsx"})

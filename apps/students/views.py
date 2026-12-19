@@ -14,6 +14,7 @@ from django.views.decorators.http import require_http_methods
 from openpyxl import Workbook, load_workbook
 
 from apps.core.admin_helpers import new_password
+from apps.core.db import InvalidInput, query_sync, rpc_sync
 from apps.accounts.roles import role_required
 from apps.core.validation import clean_text
 from apps.dictionary.vocabulary_xlsx import _inspect_archive
@@ -113,7 +114,34 @@ def save(request, actor, sid):
                 "select private.manage_student(%s,%s,%s,%s,%s,%s,%s)",
                 [actor, sid, target, "create" if action == "import" else action, login, name, encoded],
             )
+        if action == "import" and request.POST.get("group"):
+            _add_to_group(actor, sid, request.POST["group"], [target for target, *_ in changes])
     return [(name, login, password) for _, name, login, password in changes if password]
+
+
+def _add_to_group(actor, sid, group, new_students):
+    """Enrol imported students in the chosen group, keeping its roster; runs inside the import."""
+    try:
+        group = str(UUID(group))
+    except ValueError:
+        raise ValueError("Выберите группу из списка.") from None
+    rows = query_sync(
+        actor, sid,
+        "select g.name, g.level, g.starts_on, g.manager_id, "
+        "(select teacher_id from public.teacher_groups t where t.group_id = g.id limit 1) as teacher_id, "
+        "array(select student_id from public.enrollments e where e.group_id = g.id and e.withdrawn_at is null) as roster "
+        "from public.groups g where g.id = %s",
+        [group],
+    )
+    if not rows:
+        raise ValueError("Группа не найдена.")
+    g = rows[0]
+    if not g["teacher_id"] or not g["manager_id"]:
+        raise ValueError("Сначала назначьте группе преподавателя и менеджера в разделе «Группы».")
+    students = [*g["roster"], *new_students]
+    rpc_sync(actor, sid, "save_group", target=(group, "uuid"), creating=False, group_name=g["name"],
+             group_level=g["level"], start_date=(g["starts_on"], "date"), teacher=(g["teacher_id"], "uuid"),
+             manager=(g["manager_id"], "uuid"), students="{" + ",".join(map(str, students)) + "}")
 
 
 STUDENTS = """
@@ -162,6 +190,8 @@ def page_view(request, actor, sid):
                 return redirect("admin_students")
         except IntegrityError:
             error = "Логин уже занят или данные конфликтуют. Изменения не сохранены."
+        except InvalidInput:
+            error = "Не удалось добавить учеников в группу. Изменения не сохранены."
         except ValueError as exc:
             error = str(exc) if request.POST.get("action") in ("create", "import") else "Проверьте выбор ученика."
     nonce = secrets.token_hex(16)
@@ -174,6 +204,9 @@ def page_view(request, actor, sid):
                  or strpos(lower(coalesce(a.student_login,a.username)), lower(%s)) > 0)
             order by a.display_name,a.id""", [q, q])
         page = Paginator(cursor.fetchall(), 30).get_page(request.GET.get("page"))
+    groups = query_sync(actor, sid, "select id, name, level from public.groups order by name")
     return render(request, "admin/students.html", {
-        "students": page, "q": q, "error": error, "credentials": credentials, "submission": nonce,
+        "students": page, "q": q, "error": error, "credentials": credentials, "submission": nonce, "groups": groups,
+        "slip_group": next((f"{g['name']} · {g['level']}" for g in groups
+                            if credentials and str(g["id"]) == request.POST.get("group")), ""),
     })
