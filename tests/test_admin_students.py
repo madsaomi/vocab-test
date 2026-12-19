@@ -21,6 +21,12 @@ class ReadableLogin(TestCase):
         used = {f"aziza-k{n}" for n in range(100, 1000)}
         self.assertRegex(readable_login("Азиза Каримова", used), r"^s[0-9a-f]{8}$")
 
+    def test_password_has_no_look_alikes(self):
+        from apps.core.admin_helpers import new_password
+        passwords = "".join(new_password() for _ in range(200))
+        self.assertEqual(len(passwords), 200 * 14)
+        self.assertFalse(set(passwords) & set("0O1lI_-"))
+
 
 class StudentManagement(TestCase):
     def setUp(self):

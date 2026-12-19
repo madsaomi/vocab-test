@@ -13,6 +13,7 @@ from django.shortcuts import render, redirect
 from django.views.decorators.http import require_http_methods
 from openpyxl import Workbook, load_workbook
 
+from apps.core.admin_helpers import new_password
 from apps.accounts.roles import role_required
 from apps.core.validation import clean_text
 from apps.dictionary.vocabulary_xlsx import _inspect_archive
@@ -84,7 +85,7 @@ def prepare(rows):
         if login in used:
             raise ValueError(f"Логин {login} повторяется в файле.")
         used.add(login)
-        result.append((uuid4(), name, login, secrets.token_urlsafe(12)))
+        result.append((uuid4(), name, login, new_password()))
     return result
 
 
@@ -102,7 +103,7 @@ def save(request, actor, sid):
             row = cursor.fetchone()
         if not row:
             raise Http404
-        changes = [(target, row[1], row[2], secrets.token_urlsafe(12) if action == "reset" else None)]
+        changes = [(target, row[1], row[2], new_password() if action == "reset" else None)]
     else:
         raise Http404
     hashed = [make_password(password) if password else None for _, _, _, password in changes]

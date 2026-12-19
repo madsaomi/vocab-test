@@ -1,7 +1,17 @@
 import re
+import secrets
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from psycopg import Error as PsycopgError
+
+
+# No look-alikes (0/O, 1/l/I) and no symbols: passwords are read off paper.
+PASSWORD_ALPHABET = "23456789abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ"
+
+
+def new_password():
+    """14 characters from 57 letters and digits, about 81 bits."""
+    return "".join(secrets.choice(PASSWORD_ALPHABET) for _ in range(14))
 
 
 TASHKENT = ZoneInfo("Asia/Tashkent")

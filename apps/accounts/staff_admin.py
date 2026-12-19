@@ -11,6 +11,7 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
+from apps.core.admin_helpers import new_password
 from apps.accounts.roles import role_required
 from apps.core.validation import clean_text
 
@@ -56,7 +57,7 @@ def save(request, actor, sid):
     else:
         raise Http404
 
-    password = secrets.token_urlsafe(12) if action in ("create", "reset") else None
+    password = new_password() if action in ("create", "reset") else None
     encoded = make_password(password) if password else None
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute(
