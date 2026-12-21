@@ -133,7 +133,12 @@ class StaffManagement(TestCase):
         page = self.client.get(self.url)
         self.assertContains(page, login)
         self.assertNotContains(page, "staff.invalid")
-        self.assertEqual(self.log_in(Client(), login, password).status_code, 302)
+        staff = Client()
+        self.assertEqual(self.log_in(staff, f" {login.title()} ", f" {password}\n").status_code, 302)  # pasted with spaces
+        new = "Own-pass-2026-x"
+        changed = staff.post(reverse("password"), {"old_password": f" {password}", "new_password1": f"{new} ", "new_password2": new})
+        self.assertEqual(changed.status_code, 302)
+        self.assertEqual(self.log_in(Client(), login, new).status_code, 302)
         students = reverse("admin_students")
 
         def student(value):

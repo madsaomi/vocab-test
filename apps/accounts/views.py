@@ -28,6 +28,7 @@ class AccountPasswordChangeForm(PasswordChangeForm):
         for name in ("old_password", "new_password1", "new_password2"):
             # Rejected while cleaning the field, i.e. before any password hashing.
             self.fields[name].validators.append(MaxLengthValidator(PASSWORD_MAX))
+            self.fields[name].strip = True  # the sign-in form strips too
             self.fields[name].widget.attrs["maxlength"] = str(PASSWORD_MAX)
 
 

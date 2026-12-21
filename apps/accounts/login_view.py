@@ -70,6 +70,7 @@ class BoundedAuthenticationForm(AuthenticationForm):
         super().__init__(*args, **kwargs)
         # Rejected while cleaning the field, i.e. before authenticate() hashes the password.
         self.fields["password"].validators.append(MaxLengthValidator(PASSWORD_MAX))
+        self.fields["password"].strip = True  # a password copied from the PDF or a chat brings a space along
 
 
 class RateLimitedLoginView(LoginView):
