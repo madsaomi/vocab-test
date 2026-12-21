@@ -834,3 +834,18 @@ body.student { background: var(--gray-50); }
 .student .word-ipa { margin-top: -12px; font-size: 22px; font-weight: 500; color: var(--white); overflow-wrap: anywhere; }
 /* The example is the second thing a beginner reads: as large as the translation, in full black. */
 .student .word-card .example-list { font-size: 20px; font-weight: 500; line-height: 1.4; color: var(--black); }
+@media (max-width: 480px) {
+  /* The full name wraps next to the logo instead of being cut off. */
+  .student .site-header-inner { flex-wrap: nowrap; }
+  .student .site-header .brand { flex-shrink: 0; white-space: nowrap; }
+  .student .user-menu { flex-shrink: 1; min-width: 0; }
+  .student .user-menu summary { padding: 0 4px; }
+  .student .user-name { max-width: none; white-space: normal; overflow-wrap: anywhere; text-align: right; font-size: 14px; line-height: 1.2; }
+  /* Both listen buttons stay on one row down to 320px. */
+  .student .s-listen-row { flex-wrap: nowrap; }
+  .student .s-listen { gap: 6px; padding: 0 12px; white-space: nowrap; }
+}
+@media (max-width: 359px) {
+  .student .s-listen { gap: 4px; padding: 0 6px; font-size: 14px; }
+  .student .user-name { font-size: 13px; }
+}
