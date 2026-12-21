@@ -736,7 +736,7 @@ body.student { background: var(--gray-50); }
 /* Question and study cards: black word on yellow; navy for the small text, white would be unreadable on yellow. */
 .student .sheet > .prompt-block, .student .word-card .s-card-head { background: var(--yellow); color: var(--black); }
 .student .sheet > .prompt-block .prompt-hint, .student .sheet > .prompt-block .prompt-context { background: none; color: #12294d; }
-.student .word-card .s-card-head { margin-top: 0; border-radius: 0; }
+.student .word-card .s-card-head { margin-top: -1px; border-radius: 0; } /* overlap: no hairline under the counter */
 .student .word-card .s-card-count {
   margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) -22px;
   padding-top: 20px; border-radius: 21px 21px 0 0; background: var(--yellow); color: #12294d;
@@ -838,6 +838,11 @@ body.student { background: var(--gray-50); }
 .student .word-ipa { margin-top: -12px; font-size: 22px; font-weight: 500; color: #12294d; overflow-wrap: anywhere; }
 /* The example is the second thing a beginner reads: as large as the translation, in full black. */
 .student .word-card .example-list { font-size: 20px; font-weight: 500; line-height: 1.4; color: var(--black); }
+/* Lesson screens: only the word card is yellow; the action and the progress are black. */
+.student .s-dock:not(.s-feedback) .btn-primary, .student .s-dock .s-btn-main { background: var(--black); border-color: var(--black); color: var(--white); }
+.student .s-dock:not(.s-feedback) .btn-primary:hover, .student .s-dock .s-btn-main:hover { background: #2b2b2b; border-color: #2b2b2b; color: var(--white); }
+.student .s-progress::-webkit-progress-value { background: var(--black); }
+.student .s-progress::-moz-progress-bar { background: var(--black); }
 @media (max-width: 480px) {
   /* The full name wraps next to the logo instead of being cut off. */
   .student .site-header-inner { flex-wrap: nowrap; }
