@@ -5,9 +5,16 @@ from django.db import connection
 from apps.accounts.models import Account
 
 
-def student_login_account(login):
+# auth.users needs an email for staff; a login is stored as an address that can never receive mail.
+STAFF_SUFFIX = "@staff.invalid"
+
+
+def login_account(login):
+    """The account behind a login without "@": a student's, else a staff member's."""
     account = Account.objects.filter(student_login=login).first()
-    return account if account and account.roles() == {"student"} else None
+    if account and account.roles() == {"student"}:
+        return account
+    return Account.objects.filter(username=login + STAFF_SUFFIX).first()
 
 
 class AccountBackend(ModelBackend):
@@ -22,7 +29,7 @@ class AccountBackend(ModelBackend):
                 return None
             return super().authenticate(request, username=login, password=password)
 
-        account = student_login_account(login)
+        account = login_account(login)
         if account is None:
             Account().set_password(password)
             return None

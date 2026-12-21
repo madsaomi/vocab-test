@@ -8,7 +8,7 @@ from django.contrib.auth.views import LoginView
 from django.core.validators import MaxLengthValidator
 from django.db import connection, transaction
 
-from apps.accounts.backends import student_login_account
+from apps.accounts.backends import login_account
 from apps.core.validation import PASSWORD_MAX
 
 LOGIN_WINDOW = timedelta(minutes=15)
@@ -88,7 +88,7 @@ class RateLimitedLoginView(LoginView):
         keys = [(f"ip:{login_ip(request.META)}", IP_FAILURES)]
         if username and len(username) <= username_field.max_length and "\x00" not in username:
             login = username.lower()
-            alias = student_login_account(login) if "@" not in login else None
+            alias = login_account(login) if "@" not in login else None
             keys.append((f"user:{alias.username if alias else login}", USER_FAILURES))
 
         with transaction.atomic(), connection.cursor() as cursor:

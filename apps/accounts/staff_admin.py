@@ -3,21 +3,21 @@ from uuid import UUID, uuid4
 
 from asgiref.sync import sync_to_async
 from django.contrib.auth.hashers import make_password
-from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.core.validators import validate_email
 from django.db import IntegrityError, connection, transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from apps.core.admin_helpers import new_password
+from apps.accounts.backends import STAFF_SUFFIX
 from apps.accounts.roles import role_required
 from apps.core.validation import clean_text
+from apps.students.views import clean_login, readable_login
 
 
 STAFF = """
-    select a.id,a.display_name,a.username,r.role,(p.active and a.is_active)
+    select a.id,a.display_name,replace(a.username,'@staff.invalid',''),r.role,(p.active and a.is_active)
     from public.student_port_account a
     join public.profiles p on p.id=a.id
     join public.user_roles r on r.user_id=a.id
@@ -29,19 +29,13 @@ STAFF = """
 
 def save(request, actor, sid):
     action = request.POST.get("action")
-    role = name = email = None
+    role = name = login = None
     if action == "create":
         role = request.POST.get("role")
         if role not in ("teacher", "manager"):
             raise ValueError("Выберите роль сотрудника.")
         name = clean_text(request.POST.get("name"), max_len=120, label="Имя")
-        email = clean_text(request.POST.get("email"), max_len=150, label="Email").lower()
-        try:
-            validate_email(email)
-        except ValidationError:
-            raise ValueError("Укажите корректный email.") from None
-        if "." not in email.rsplit("@", 1)[-1] or email.endswith("@students.invalid"):
-            raise ValueError("Укажите корректный email сотрудника.")
+        login = clean_login(request.POST.get("login") or readable_login(name, ()), "Сотрудник")
         target = uuid4()
     elif action in ("reset", "disable", "enable"):
         try:
@@ -53,7 +47,7 @@ def save(request, actor, sid):
             row = cursor.fetchone()
         if row is None:
             raise Http404
-        _, name, email, _, _ = row
+        _, name, login, _, _ = row
     else:
         raise Http404
 
@@ -62,9 +56,9 @@ def save(request, actor, sid):
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute(
             "select private.manage_staff(%s,%s,%s,%s,%s,%s,%s,%s)",
-            [actor, sid, target, action, role, email, name, encoded],
+            [actor, sid, target, action, role, login + STAFF_SUFFIX, name, encoded],
         )
-    return (name, email, password) if password else None
+    return (name, login, password) if password else None
 
 
 @role_required("admin")
@@ -85,7 +79,7 @@ def page_view(request, actor, sid):
         try:
             credentials = save(request, actor, sid)
         except IntegrityError:
-            error = "Email уже занят или данные конфликтуют. Изменения не сохранены."
+            error = "Логин уже занят или данные конфликтуют. Изменения не сохранены."
         except ValueError as exc:
             error = str(exc)
         else:
