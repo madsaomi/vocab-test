@@ -94,5 +94,10 @@ def page_view(request, actor, sid):
     request.session["staff_forms"] = forms[-9:] + [nonce]
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute(STAFF + " order by a.display_name, a.id")
-        page = Paginator(cursor.fetchall(), 30).get_page(request.GET.get("page"))
-    return render(request, "admin/staff.html", {"staff": page, "error": error, "submission": nonce})
+        rows = cursor.fetchall()
+    show_disabled = "disabled" in request.GET
+    page = Paginator([row for row in rows if row[4] != show_disabled], 30).get_page(request.GET.get("page"))
+    return render(request, "admin/staff.html", {
+        "staff": page, "error": error, "submission": nonce, "show_disabled": show_disabled,
+        "disabled_count": sum(not row[4] for row in rows),
+    })

@@ -108,6 +108,18 @@ class StaffManagement(TestCase):
         self.assertIsNone(response.context.get("credentials"))
         self.assertFalse(Account.objects.filter(username="existing@staff.invalid").exists())
 
+    def test_disabled_staff_leave_the_list(self):
+        self.assertNotContains(self.client.get(self.url), "Отключённые сотрудники")
+        self.post(action="disable", id=self.teacher.pk)
+        page = self.client.get(self.url)
+        self.assertNotContains(page, self.teacher.username)
+        self.assertContains(page, "Отключённые сотрудники: 1")
+        disabled = self.client.get(self.url, {"disabled": ""})
+        self.assertContains(disabled, self.teacher.username)
+        self.assertNotContains(disabled, self.admin.username)
+        self.post(action="enable", id=self.teacher.pk)
+        self.assertContains(self.client.get(self.url), self.teacher.username)
+
     def test_admin_cannot_act_on_itself(self):
         page = self.client.get(self.url)
         self.assertContains(page, "Это вы")
