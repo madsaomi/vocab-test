@@ -31,8 +31,9 @@
         <div class="field-group"><label class="field-label" for="staff-role">Роль</label>
           <select class="text-input" id="staff-role" name="role" required>
             <option value="">Выберите роль</option>
-            <option value="teacher">Учитель</option><option value="manager">Менеджер</option>
-          </select></div>
+            <option value="teacher">Учитель</option><option value="manager">Менеджер</option><option value="admin">Администратор</option>
+          </select>
+          <p class="meta">Администратор видит всех и управляет всеми, включая других администраторов.</p></div>
       </div>
       <button class="btn btn-primary">Создать и показать пароль</button>
     </form>
@@ -41,12 +42,13 @@
     {% for id, name, login, role, active in staff %}
     <details class="roster-row">
       <summary class="roster-line">
-        <span class="roster-person">{{ name }} · {% if role == 'teacher' %}Учитель{% else %}Менеджер{% endif %}</span>
+        <span class="roster-person">{{ name }} · {% if role == 'teacher' %}Учитель{% elif role == 'manager' %}Менеджер{% else %}Администратор{% endif %}</span>
         <span class="roster-login">{{ login }}</span>
         <span class="roster-status{% if active %} is-active{% endif %}">{{ active|yesno:"Активен,Отключён" }}</span>
         <span class="roster-arrow" aria-hidden="true"></span>
       </summary>
       <div class="panel-pad stack">
+        {% if id == request.user.pk %}<p class="meta">Это вы. Свой пароль меняйте через «Сменить пароль».</p>{% else %}
         <p class="meta">Назначения в группах сохраняются. Сброс пароля и отключение завершают действующие сеансы.</p>
         <form method="post" class="stack">
           {% csrf_token %}
@@ -56,9 +58,10 @@
           {% else %}<button class="btn btn-secondary" name="action" value="enable">Включить вход</button>{% endif %}
           <details class="access-reset"><summary>Сбросить пароль</summary><p>Старый пароль перестанет работать.</p><button class="btn btn-primary" name="action" value="reset">Подтвердить сброс</button></details>
         </form>
+        {% endif %}
       </div>
     </details>
-    {% empty %}<p>Пока нет сотрудников с отдельной ролью учителя или менеджера.</p>{% endfor %}
+    {% empty %}<p>Пока нет сотрудников.</p>{% endfor %}
   </section>
   {% if staff.has_other_pages %}
   <nav class="pager" aria-label="Страницы сотрудников">

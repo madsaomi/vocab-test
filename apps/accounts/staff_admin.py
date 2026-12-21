@@ -22,7 +22,7 @@ STAFF = """
     join public.profiles p on p.id=a.id
     join public.user_roles r on r.user_id=a.id
     where not a.is_staff and not a.is_superuser and a.student_login is null
-      and r.role in ('teacher','manager')
+      and r.role in ('teacher','manager','admin')
       and not exists(select 1 from public.user_roles other where other.user_id=a.id and other.role<>r.role)
 """
 
@@ -32,7 +32,7 @@ def save(request, actor, sid):
     role = name = login = None
     if action == "create":
         role = request.POST.get("role")
-        if role not in ("teacher", "manager"):
+        if role not in ("teacher", "manager", "admin"):
             raise ValueError("Выберите роль сотрудника.")
         name = clean_text(request.POST.get("name"), max_len=120, label="Имя")
         login = clean_login(request.POST.get("login") or readable_login(name, ()), "Сотрудник")
@@ -42,6 +42,8 @@ def save(request, actor, sid):
             target = UUID(request.POST.get("id", ""))
         except ValueError:
             raise Http404 from None
+        if target == actor:
+            raise Http404  # locking yourself out could leave no administrator
         with connection.cursor() as cursor:
             cursor.execute(STAFF + " and a.id=%s", [target])
             row = cursor.fetchone()

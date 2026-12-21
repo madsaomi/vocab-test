@@ -37,7 +37,7 @@ class StaffManagement(TestCase):
         with connection.cursor() as cursor:
             cursor.execute("set local session authorization vocab_app")
         try:
-            for role in ("teacher", "manager"):
+            for role in ("teacher", "manager", "admin"):
                 with self.subTest(role=role):
                     email = f"{role}-1"
                     form = self.form(action="create", name=f"New {role}", login=email.upper(), role=role)
@@ -55,7 +55,7 @@ class StaffManagement(TestCase):
                     staff = Client()
                     self.assertEqual(self.log_in(staff, email, password).status_code, 302)
                     self.assertRedirects(staff.get("/"), reverse(f"{role}_overview"), fetch_redirect_response=False)
-                    self.assertEqual(staff.get(self.url).status_code, 404)
+                    self.assertEqual(staff.get(self.url).status_code, 200 if role == "admin" else 404)
                     data = {"id": account.pk}
                     reset = self.post(action="reset", **data)
                     new = reset.context["credentials"][2]
@@ -77,9 +77,9 @@ class StaffManagement(TestCase):
                 where relation_name='staff_account' order by id
             """)
             rows = cursor.fetchall()
-        self.assertEqual([row[1] for row in rows], ["CREATE", "RESET", "DISABLE", "ENABLE"] * 2)
+        self.assertEqual([row[1] for row in rows], ["CREATE", "RESET", "DISABLE", "ENABLE"] * 3)
         for index, (actor, _, subject) in enumerate(rows):
-            email = ("teacher" if index < 4 else "manager") + "-1@staff.invalid"
+            email = ("teacher", "manager", "admin")[index // 4] + "-1@staff.invalid"
             self.assertEqual(str(actor), str(self.admin.pk))
             self.assertJSONEqual(subject, {"id": str(Account.objects.get(username=email).pk)})
 
@@ -94,7 +94,7 @@ class StaffManagement(TestCase):
             self.assertEqual(enforced.post(self.url, {"action": "disable"}).status_code, 403)
         for account in (self.admin, self.student):
             self.assertEqual(self.post(action="reset", id=account.pk).status_code, 404)
-        self.assertContains(self.post(action="create", name="Wrong role", login="test-1", role="admin"), "Выберите роль сотрудника", status_code=200)
+        self.assertContains(self.post(action="create", name="Wrong role", login="test-1", role="student"), "Выберите роль сотрудника", status_code=200)
         self.assertContains(self.client.get(self.url), self.teacher.username)
         with connection.cursor() as cursor:
             cursor.execute("insert into public.user_roles(user_id,role) values(%s,'student')", [self.teacher.pk])
@@ -107,6 +107,13 @@ class StaffManagement(TestCase):
         response = self.post(action="create", name="Duplicate", login="existing", role="teacher")
         self.assertIsNone(response.context.get("credentials"))
         self.assertFalse(Account.objects.filter(username="existing@staff.invalid").exists())
+
+    def test_admin_cannot_act_on_itself(self):
+        page = self.client.get(self.url)
+        self.assertContains(page, "Это вы")
+        self.assertNotContains(page, f'name="id" value="{self.admin.pk}"')
+        for action in ("reset", "disable"):
+            self.assertEqual(self.post(action=action, id=self.admin.pk).status_code, 404)
 
     def test_automatic_login_never_clashes_with_students(self):
         _, login, password = self.post(action="create", name="Азиза Каримова", role="teacher").context["credentials"]
