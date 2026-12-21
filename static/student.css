@@ -731,16 +731,17 @@ body.student { background: var(--gray-50); }
 .student .prompt-block .prompt-hint, .student .score-label {
   background: var(--black); color: var(--yellow); font-size: 16px; font-weight: 600;
 }
-.student .prompt-context, .student .word-pos { color: var(--gray-300); }
-/* Question card: black word on yellow; navy for the small text, white would be unreadable on yellow. */
-.student .sheet > .prompt-block { background: var(--yellow); color: var(--black); }
+.student .prompt-context { color: var(--gray-300); }
+.student .word-pos { color: #12294d; }
+/* Question and study cards: black word on yellow; navy for the small text, white would be unreadable on yellow. */
+.student .sheet > .prompt-block, .student .word-card .s-card-head { background: var(--yellow); color: var(--black); }
 .student .sheet > .prompt-block .prompt-hint, .student .sheet > .prompt-block .prompt-context { background: none; color: #12294d; }
 .student .word-card .s-card-head { margin-top: 0; border-radius: 0; }
 .student .word-card .s-card-count {
   margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) -22px;
-  padding-top: 20px; border-radius: 21px 21px 0 0; background: var(--black); color: white;
+  padding-top: 20px; border-radius: 21px 21px 0 0; background: var(--yellow); color: #12294d;
 }
-.student .s-card-head .word-translation { background: var(--yellow); }
+.student .s-card-head .word-translation { background: none; padding: 0; font-size: 28px; }
 .student .s-listen, .student .s-feedback .btn-primary { box-shadow: none; }
 .student .score-band {
   display: flex; align-self: stretch; justify-content: space-between; align-items: center;
@@ -834,7 +835,7 @@ body.student { background: var(--gray-50); }
 .student .s-listen-row { flex-direction: row; flex-wrap: wrap; justify-content: center; }
 .student .s-feedback .s-listen-row { justify-content: flex-start; }
 .student .word-pos { letter-spacing: 0; } /* the heading's tight tracking squeezed "noun" */
-.student .word-ipa { margin-top: -12px; font-size: 22px; font-weight: 500; color: var(--white); overflow-wrap: anywhere; }
+.student .word-ipa { margin-top: -12px; font-size: 22px; font-weight: 500; color: #12294d; overflow-wrap: anywhere; }
 /* The example is the second thing a beginner reads: as large as the translation, in full black. */
 .student .word-card .example-list { font-size: 20px; font-weight: 500; line-height: 1.4; color: var(--black); }
 @media (max-width: 480px) {
