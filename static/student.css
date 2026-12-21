@@ -732,6 +732,9 @@ body.student { background: var(--gray-50); }
   background: var(--black); color: var(--yellow); font-size: 16px; font-weight: 600;
 }
 .student .prompt-context, .student .word-pos { color: var(--gray-300); }
+/* Question card: black word on yellow; navy for the small text, white would be unreadable on yellow. */
+.student .sheet > .prompt-block { background: var(--yellow); color: var(--black); }
+.student .sheet > .prompt-block .prompt-hint, .student .sheet > .prompt-block .prompt-context { background: none; color: #12294d; }
 .student .word-card .s-card-head { margin-top: 0; border-radius: 0; }
 .student .word-card .s-card-count {
   margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) -22px;
