@@ -45,7 +45,7 @@ V2_HEADERS = ["Level", "Unit", "Day", "Word", *(f"Translation {lang}" for lang i
 ]
 V2_CHOICES = {
     "Level": ("Beginner", "Elementary", "Pre-Intermediate", "Intermediate", "Upper-Intermediate",
-              "Advanced", "Proficiency"),
+              "Advanced", "Proficiency", "German A1"),
     "Part of Speech": ("noun", "verb", "adjective", "adverb", "pronoun", "preposition",
                        "conjunction", "determiner", "interjection", "numeral", "phrase"),
     "Type": ("word", "phrase", "phrasal verb", "idiom", "collocation", "abbreviation"),

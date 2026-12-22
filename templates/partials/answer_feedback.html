@@ -19,25 +19,25 @@
       {% if state.verdict == "correct" %}
       <div class="verdict-pair">
         <dt>Ваш ответ</dt>
-        <dd lang="en" class="verdict-word">{{ state.expected }}</dd>
+        <dd lang="{{ word_lang|default:'en' }}" class="verdict-word">{{ state.expected }}</dd>
       </div>
       {% elif state.verdict == "spelling" %}
       <div class="verdict-pair">
         <dt>Правильное написание</dt>
-        <dd lang="en" class="verdict-word">{% if spelling_diff %}{% for part in spelling_diff.expected %}{% if part.changed %}<mark class="near-mark">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ state.expected }}{% endif %}</dd>
+        <dd lang="{{ word_lang|default:'en' }}" class="verdict-word">{% if spelling_diff %}{% for part in spelling_diff.expected %}{% if part.changed %}<mark class="near-mark">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ state.expected }}{% endif %}</dd>
       </div>
       <div class="verdict-pair">
         <dt>Ваш ответ</dt>
-        <dd lang="en">{% if spelling_diff %}{% for part in spelling_diff.answer %}{% if part.changed %}<mark class="near-mark">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ state.answer }}{% endif %}</dd>
+        <dd lang="{{ word_lang|default:'en' }}">{% if spelling_diff %}{% for part in spelling_diff.answer %}{% if part.changed %}<mark class="near-mark">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ state.answer }}{% endif %}</dd>
       </div>
       {% else %}
       <div class="verdict-pair">
         <dt>Правильный ответ</dt>
-        <dd lang="en" class="verdict-word">{{ state.expected }}</dd>
+        <dd lang="{{ word_lang|default:'en' }}" class="verdict-word">{{ state.expected }}</dd>
       </div>
       <div class="verdict-pair">
         <dt>Ваш ответ</dt>
-        <dd lang="en">{{ state.answer|default:"Пропущено" }}</dd>
+        <dd lang="{{ word_lang|default:'en' }}">{{ state.answer|default:"Пропущено" }}</dd>
       </div>
       {% endif %}
     </dl>
@@ -47,11 +47,11 @@
     <dl class="verdict-details">
       <div class="verdict-pair">
         <dt>Правильное написание</dt>
-        <dd lang="en" class="verdict-word">{% if spelling_diff %}{% for part in spelling_diff.expected %}{% if part.changed %}<mark class="near-mark">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ state.expected }}{% endif %}</dd>
+        <dd lang="{{ word_lang|default:'en' }}" class="verdict-word">{% if spelling_diff %}{% for part in spelling_diff.expected %}{% if part.changed %}<mark class="near-mark">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ state.expected }}{% endif %}</dd>
       </div>
       <div class="verdict-pair">
         <dt>Ваш ответ</dt>
-        <dd lang="en">{% if spelling_diff %}{% for part in spelling_diff.answer %}{% if part.changed %}<mark class="near-mark">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ state.answer|default:"Пропущено" }}{% endif %}</dd>
+        <dd lang="{{ word_lang|default:'en' }}">{% if spelling_diff %}{% for part in spelling_diff.answer %}{% if part.changed %}<mark class="near-mark">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ state.answer|default:"Пропущено" }}{% endif %}</dd>
       </div>
     </dl>
   </div>

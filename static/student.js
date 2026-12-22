@@ -116,9 +116,21 @@
     show(hash ? parseInt(hash[1], 10) - 1 : 0);
   }
 
+  function initLetters() {
+    document.querySelectorAll("[data-letter]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var input = document.getElementById("answer");
+        input.setRangeText(button.getAttribute("data-letter"), input.selectionStart, input.selectionEnd, "end");
+        input.dispatchEvent(new Event("input", { bubbles: true })); // keeps the saved draft in step
+        input.focus();
+      });
+    });
+  }
+
   function init() {
     initAudio();
     initDeck();
+    initLetters();
   }
 
   if (document.readyState === "loading") {

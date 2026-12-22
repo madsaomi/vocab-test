@@ -280,7 +280,7 @@ class PronunciationTests(TestCase):
         self.login()
         state = {"phase": "pronunciation", "question": 1, "total": 2, "prompt": "яблоко"}
         # Voice is off here: the automatic skip is rate limited too, so the button must be shown.
-        with patch("apps.learning.views.rpc", side_effect=[state, RateLimited(17)]):
+        with patch("apps.learning.views.rpc", side_effect=[state, RateLimited(17), "Beginner"]):
             with patch("apps.pronunciation.service.rpc", side_effect=RateLimited(17)):
                 response = self.client.get(reverse("check", args=[self.session_id]))
         self.assertContains(response, "Слишком много запросов подряд")

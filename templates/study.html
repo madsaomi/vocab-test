@@ -38,18 +38,19 @@
     <article id="word-{{ item.position }}" class="word-card" data-deck-card>
       <p class="meta tabular-nums s-card-count">Карточка {{ item.position }} из {{ words|length }}</p>
       <div class="s-card-head">
-        <h3 lang="en" class="word-entry-term">
+        <h3 lang="{{ word_lang }}" class="word-entry-term">
           {{ item.word }}{% if item.part_of_speech %}<span class="word-pos"><span class="sr-only">Часть речи: </span>{{ item.part_of_speech }}</span>{% endif %}
         </h3>
-        {% if item.ipa %}<p lang="en" class="word-ipa"><span class="sr-only">Транскрипция: </span>{{ item.ipa }}</p>{% endif %}
+        {% if item.ipa %}<p lang="{{ word_lang }}" class="word-ipa"><span class="sr-only">Транскрипция: </span>{{ item.ipa }}</p>{% endif %}
+        {% if item.forms %}<p lang="{{ word_lang }}" class="word-forms"><span class="sr-only">Формы: </span>{{ item.forms }}</p>{% endif %}
         {% if item.audio %}{% include "partials/listen.html" with audio_id=item.audio_id %}{% endif %}
         <p class="word-translation">{{ item.translation }}</p>
       </div>
       {% if item.definition %}
-      <p lang="en" class="meta">{{ item.definition }}</p>
+      <p lang="{{ word_lang }}" class="meta">{{ item.definition }}</p>
       {% endif %}
       {% if item.example_1 or item.example_2 %}
-      <ul lang="en" class="example-list">
+      <ul lang="{{ word_lang }}" class="example-list">
         {% if item.example_1 %}<li>{{ item.example_1 }}</li>{% endif %}
         {% if item.example_2 %}<li>{{ item.example_2 }}</li>{% endif %}
       </ul>
@@ -85,7 +86,7 @@
         <tbody>
           {% for item in words %}
           <tr>
-            <td lang="en">
+            <td lang="{{ word_lang }}">
               <a href="#word-{{ item.position }}" class="word-link" data-deck-goto="{{ item.position }}">{{ item.word }}</a>
             </td>
             <td>{{ item.translation }}</td>

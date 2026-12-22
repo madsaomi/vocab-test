@@ -17,7 +17,7 @@
 
   <section class="sheet">
     <div class="prompt-block">
-      <p class="prompt-hint">Скажите по-английски</p>
+      <p class="prompt-hint">Скажите {% if word_lang == 'de' %}по-немецки{% else %}по-английски{% endif %}</p>
       <h1 class="prompt-word">{% firstof pronunciation.prompt state.prompt %}</h1>
       {% firstof pronunciation.context state.context "" as prompt_context %}{% with prompt_context=prompt_context %}
       {% if prompt_context %}

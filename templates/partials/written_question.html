@@ -21,7 +21,7 @@
 
   <section class="sheet">
     <div class="prompt-block">
-      <label for="answer" class="prompt-hint">Напишите по-английски</label>
+      <label for="answer" class="prompt-hint">Напишите {% if word_lang == 'de' %}по-немецки{% else %}по-английски{% endif %}</label>
       <h1 class="prompt-word">{{ state.prompt }}</h1>
       {% if state.context %}
       <p class="prompt-context">{{ state.context }}</p>
@@ -33,7 +33,7 @@
       name="answer"
       type="text"
       class="answer-input"
-      lang="en"
+      lang="{{ word_lang|default:'en' }}"
       inputmode="text"
       autocomplete="off"
       autocapitalize="none"
@@ -44,6 +44,11 @@
       autofocus
       data-answer-guard="answer-paste-hint"
     >
+    {% if word_lang == "de" %}
+    <div class="s-letters" role="group" aria-label="Немецкие буквы">
+      <button type="button" data-letter="ä">ä</button><button type="button" data-letter="ö">ö</button><button type="button" data-letter="ü">ü</button><button type="button" data-letter="ß">ß</button>
+    </div>
+    {% endif %}
     <div class="draft-meta">
       <p class="enter-hint">Enter — проверить</p>
       <div role="status" aria-live="polite" aria-atomic="true">

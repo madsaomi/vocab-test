@@ -836,6 +836,10 @@ body.student { background: var(--gray-50); }
 .student .s-feedback .s-listen-row { justify-content: flex-start; }
 .student .word-pos { letter-spacing: 0; } /* the heading's tight tracking squeezed "noun" */
 .student .word-ipa { margin-top: -12px; font-size: 22px; font-weight: 500; color: #12294d; overflow-wrap: anywhere; }
+.student .word-forms { font-size: 18px; font-weight: 500; color: #12294d; overflow-wrap: anywhere; }
+.student .s-letters { display: flex; justify-content: center; gap: 8px; }
+.student .s-letters button { width: 48px; height: 44px; border: 1px solid var(--gray-300); border-radius: 12px; background: white; color: var(--black); font: inherit; font-size: 20px; font-weight: 600; cursor: pointer; }
+.student .s-letters button:hover { background: var(--gray-100); }
 /* The example is the second thing a beginner reads: as large as the translation, in full black. */
 .student .word-card .example-list { font-size: 20px; font-weight: 500; line-height: 1.4; color: var(--black); }
 /* Home and lesson screens: only the top card is yellow; the action and the progress are black. */

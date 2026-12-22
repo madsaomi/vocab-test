@@ -307,8 +307,13 @@ _BEGINNER_AUDIO = frozenset(
 )
 
 
-def _listening_audio(word: object, original: object) -> str | None:
-    if isinstance(word, str):
+def _word_language(place: object) -> str:
+    """The language being learned, from a level ("German A1") or a unit ("Lektion 3")."""
+    return "de" if str(place or "").startswith(("German", "Lektion")) else "en"
+
+
+def _listening_audio(word: object, original: object, language: str = "en") -> str | None:
+    if isinstance(word, str) and language == "en":  # "orange" must not be read out in English
         normalized = " ".join(word.casefold().replace("’", "'").split())
         key = sha256(normalized.encode()).hexdigest()[:20]
         if key in _BEGINNER_AUDIO:
@@ -677,6 +682,7 @@ async def study(request, assignment_id):
         raise Http404("Assignment not found")
 
     words = []
+    word_lang = _word_language((assignment_data or {}).get("level"))
     if isinstance(assignment_data, dict):
         for item in assignment_data.get("words") or []:
             words.append({
@@ -688,9 +694,10 @@ async def study(request, assignment_id):
                 "example_1": item.get("example_1"),
                 "example_2": item.get("example_2"),
                 "image": _safe_https_url(item.get("image")),
-                "audio": _listening_audio(item.get("word"), item.get("audio")),
+                "audio": _listening_audio(item.get("word"), item.get("audio"), word_lang),
                 "audio_id": f"word-audio-{item.get('position')}",
                 "ipa": item.get("ipa"),
+                "forms": item.get("forms"),
             })
 
     context = {
@@ -699,6 +706,7 @@ async def study(request, assignment_id):
         "assignment_id": assignment_id,
         "assignment": assignment_data,
         "words": words,
+        "word_lang": word_lang,
         "word_count_label": _word_count(len(words)),
         "assessed_elsewhere": assessed_elsewhere,
         "rate_limited": rate_limited,
@@ -765,13 +773,14 @@ async def check(request, assignment_id):
         request, phase, "advance_assignment_check", target=str(assignment_id), question=(state or {}).get("question"),
     ):
         return redirect("check", assignment_id=assignment_id)
+    word_lang = _word_language(state and await rpc(request, "my_assignment_level", target=str(assignment_id)))
     progress = None
     if isinstance(state, dict) and "question" in state and "total" in state:
         progress = _build_progress(int(state["question"]), int(state["total"]))
 
     verdict = state.get("verdict") if isinstance(state, dict) else None
     feedback_audio = (
-        _listening_audio(state.get("expected"), state.get("audio"))
+        _listening_audio(state.get("expected"), state.get("audio"), word_lang)
         if phase == "feedback" and isinstance(state, dict)
         else None
     )
@@ -815,6 +824,7 @@ async def check(request, assignment_id):
         "verdict_label": VERDICT_LABELS.get(verdict, "") if verdict else "",
         "spelling_diff": spelling_diff,
         "feedback_audio": feedback_audio,
+        "word_lang": word_lang,
         "result_ring": result_ring,
     }
     return await sync_to_async(render)(request, "check.html", context)
@@ -898,13 +908,14 @@ async def followup(request, assignment_id):
         question=(state or {}).get("question"),
     ):
         return redirect("followup", assignment_id=assignment_id)
+    word_lang = _word_language(state and await rpc(request, "my_assignment_level", target=str(assignment_id)))
     progress = None
     if isinstance(state, dict) and "question" in state and "total" in state:
         progress = _build_progress(int(state["question"]), int(state["total"]))
 
     verdict = state.get("verdict") if isinstance(state, dict) else None
     feedback_audio = (
-        _listening_audio(state.get("expected"), state.get("audio"))
+        _listening_audio(state.get("expected"), state.get("audio"), word_lang)
         if phase in ("feedback", "correction_feedback") and isinstance(state, dict)
         else None
     )
@@ -961,6 +972,7 @@ async def followup(request, assignment_id):
         "verdict_label": VERDICT_LABELS.get(verdict, "") if verdict else "",
         "spelling_diff": spelling_diff,
         "feedback_audio": feedback_audio,
+        "word_lang": word_lang,
         "result_correct": result_correct,
         "missing_answers": _missing_answers(state, result_correct),
         "has_next_round": has_next_round,
@@ -1049,13 +1061,14 @@ async def review_session(request, session_id):
         request, phase, "advance_review_session", target=str(session_id), question=(state or {}).get("question"),
     ):
         return redirect("review_session", session_id=session_id)
+    word_lang = _word_language((state or {}).get("context"))  # a review mixes groups; its context starts with the unit
     progress = None
     if isinstance(state, dict) and "question" in state and "total" in state:
         progress = _build_progress(int(state["question"]), int(state["total"]))
 
     verdict = state.get("verdict") if isinstance(state, dict) else None
     feedback_audio = (
-        _listening_audio(state.get("expected"), state.get("audio"))
+        _listening_audio(state.get("expected"), state.get("audio"), word_lang)
         if phase == "feedback" and isinstance(state, dict)
         else None
     )
@@ -1088,5 +1101,6 @@ async def review_session(request, session_id):
         "verdict_label": VERDICT_LABELS.get(verdict, "") if verdict else "",
         "spelling_diff": spelling_diff,
         "feedback_audio": feedback_audio,
+        "word_lang": word_lang,
     }
     return await sync_to_async(render)(request, "review.html", context)

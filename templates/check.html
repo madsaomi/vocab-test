@@ -20,7 +20,7 @@
     <section class="sheet">
       {% include "partials/lesson_art.html" %}
       <h1 class="page-title">Проверка слов</h1>
-      <p class="meta">Напишите слово по-английски{% if voice_on %}, затем произнесите его в микрофон{% endif %}.</p>
+      <p class="meta">Напишите слово {% if word_lang == 'de' %}по-немецки, вместе с артиклем{% else %}по-английски{% endif %}{% if voice_on %}, затем произнесите его в микрофон{% endif %}.</p>
     </section>
 
     <div class="s-dock">
