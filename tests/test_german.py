@@ -85,6 +85,13 @@ class GermanLessonTests(TestCase):
             pupil.post(check, {"step": "next", "question": question})
         self.assertEqual(verdicts, {"die Tuer": "correct", "der orange": "incorrect"})
 
+    def test_admin_lists_keep_languages_apart(self):
+        groups = self.client.get(reverse("admin_groups")).context["groups"]
+        self.assertEqual([g["language"] for g in groups], ["Немецкий"])
+        page = self.client.get(reverse("admin_vocabulary"))
+        self.assertContains(page, "Немецкий · German A1")
+        self.assertEqual([u["unit"] for u in page.context["vocabulary"]["levels"][0]["rows"]], ["Lektion 1"])
+
     def test_level_is_only_visible_to_its_student(self):
         pupil = Client()
         pupil.force_login(self.student)

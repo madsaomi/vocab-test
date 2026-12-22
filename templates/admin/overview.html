@@ -58,7 +58,7 @@
         <tbody>
           {% for level in vocabulary.levels %}
           <tr>
-            <td>{{ level.level }}</td>
+            <td>{{ level.language }} · {{ level.level }}</td>
             <td class="num" data-label="Юнитов">{{ level.units }}</td>
             <td class="num" data-label="Слов">{{ level.words }}</td>
             <td data-label="Доля словаря"><span class="cell-bar">{% share_bar level.share %}<span class="cell-bar-num">{{ level.share }}%</span></span></td>

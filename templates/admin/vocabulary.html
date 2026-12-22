@@ -143,30 +143,35 @@
       <p class="meta tabular-nums">Слов всего: {{ vocabulary.total }}</p>
     </div>
     {% if vocabulary.units %}
-    <div class="panel table-wrap">
-      <table class="table">
+    {% for level in vocabulary.levels %}
+    <details class="more">
+      <summary>{{ level.language }} · {{ level.level }} <span class="meta tabular-nums">юнитов: {{ level.units }}, слов: {{ level.words }}</span></summary>
+      <div class="more-body">
+      <div class="panel table-wrap">
+      <table class="table" aria-label="{{ level.language }}, {{ level.level }}">
         <thead>
           <tr>
-            <th scope="col">Уровень</th>
             <th scope="col">Юнит</th>
             <th scope="col" class="num">Дни курса</th>
             <th scope="col" class="num">Слов</th>
-            <th scope="col">Доля словаря</th>
+            <th scope="col">Доля уровня</th>
           </tr>
         </thead>
         <tbody>
-          {% for unit in vocabulary.units %}
+          {% for unit in level.rows %}
           <tr>
-            <td>{{ unit.level }}</td>
-            <td data-label="Юнит">{{ unit.unit }}</td>
+            <td>{{ unit.unit }}</td>
             <td class="num" data-label="Дни курса">{{ unit.days }}</td>
             <td class="num" data-label="Слов">{{ unit.words }}</td>
-            <td data-label="Доля словаря"><span class="cell-bar">{% share_bar unit.share %}<span class="cell-bar-num">{{ unit.share }}%</span></span></td>
+            <td data-label="Доля уровня"><span class="cell-bar">{% share_bar unit.share %}<span class="cell-bar-num">{{ unit.share }}%</span></span></td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
-    </div>
+      </div>
+      </div>
+    </details>
+    {% endfor %}
     {% else %}
     <div class="empty"><p class="empty-title">Словарь пока пуст</p><p class="meta">Загрузите файл XLSX и подтвердите импорт.</p></div>
     {% endif %}

@@ -25,6 +25,10 @@ async def _own_imports_summary(request):
     )
 
 
+def level_language(level):
+    return "Немецкий" if str(level).startswith("German") else "Английский"
+
+
 def _vocabulary_stats(words):
     """Per-level and per-unit tables of the latest word versions."""
     total = sum(row["words"] for row in words)
@@ -34,17 +38,19 @@ def _vocabulary_stats(words):
         level["words"] += row["words"]
         level["units"] += 1
     levels = [
-        {**level, "share": pct(level["words"], total) or 0}
+        {**level, "language": level_language(level["level"]), "share": pct(level["words"], total) or 0}
         for level in by_level.values()
     ]
     units = [
         {
             "level": row["level"], "unit": row["unit"], "words": row["words"],
             "days": (f"{row['first_day']}–{row['last_day']}" if row["first_day"] != row["last_day"] else str(row["first_day"])),
-            "share": pct(row["words"], total) or 0,
+            "share": pct(row["words"], by_level[row["level"]]["words"]) or 0,
         }
         for row in words
     ]
+    for level in levels:
+        level["rows"] = [unit for unit in units if unit["level"] == level["level"]]
     return {"total": total, "levels": levels, "units": units}
 
 

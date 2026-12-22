@@ -14,7 +14,7 @@ from apps.core.validation import GROUP_TITLE_MAX, LEVEL_MAX, REASON_MAX, InputEr
 from apps.accounts.roles import role_required
 from apps.core.staff_ui import kpi, pct, sort_rows
 from apps.learning.views import RATE_LIMITED_MESSAGE, RATE_LIMITED_NOTICE, _bounded_int, _display_name
-from apps.dictionary.views import _own_imports_summary, _vocabulary_stats
+from apps.dictionary.views import _own_imports_summary, _vocabulary_stats, level_language
 from apps.core.admin_helpers import TASHKENT, UUID_RE, _sqlstate, _date_label, _datetime_label
 
 
@@ -163,6 +163,7 @@ def _decorate_groups(data, edit_id):
             "id": group_id,
             "name": group["name"],
             "level": group["level"],
+            "language": level_language(group["level"]),
             "starts_on": group["starts_on"],
             "starts_on_label": _date_label(group["starts_on"]),
             "started": _iso(group["starts_on"]) <= today_iso,
@@ -231,6 +232,7 @@ def _groups_kpis(items, data):
 def _groups_context(request, user, data, form, errors, status="", rate_limited=False):
     edit_id = form["id"] if form.get("mode") == "update" else ""
     items, sort_key, sort_dir = sort_rows(_decorate_groups(data, edit_id), request, GROUP_SORT_KEYS)
+    items.sort(key=lambda g: g["language"])  # stable: the chosen order stays inside each language
     return {
         "student": user,
         "display_name": _display_name(user),

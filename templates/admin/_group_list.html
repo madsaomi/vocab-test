@@ -13,10 +13,13 @@
       {% sort_th "pauses" "Паузы" link_only=True %}
     </div>
   </details>
-  {% for g in groups %}
+  {% regroup groups by language as languages %}
+  {% for language in languages %}
+  <h3 class="group-language">{{ language.grouper }} <span class="meta tabular-nums">групп: {{ language.list|length }}</span></h3>
+  {% for g in language.list %}
   <article class="group-entry{% if g.is_current %} is-selected{% endif %}">
     <div class="group-heading">
-      <h3><a href="{{ g.calendar_url }}" class="link-strong">{{ g.name }}</a></h3>
+      <h4><a href="{{ g.calendar_url }}" class="link-strong">{{ g.name }}</a></h4>
       <span class="status {% if g.started %}tone-ok{% else %}tone-muted{% endif %}">{% if g.started %}Идёт{% else %}До старта{% endif %}</span>
     </div>
     <div class="group-description">{{ g.level }} · Учеников: {{ g.students_count }} · Старт <time datetime="{{ g.starts_on }}">{{ g.starts_on_label }}</time></div>
@@ -32,5 +35,6 @@
       <a href="{{ g.calendar_url }}" class="text-link">Календарь и паузы</a>
     </div>
   </article>
+  {% endfor %}
   {% endfor %}
 </div>
