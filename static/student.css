@@ -840,6 +840,8 @@ body.student { background: var(--gray-50); }
 .student .s-letters { display: flex; justify-content: center; gap: 8px; }
 .student .s-letters button { width: 48px; height: 44px; border: 1px solid var(--gray-300); border-radius: 12px; background: white; color: var(--black); font: inherit; font-size: 20px; font-weight: 600; cursor: pointer; }
 .student .s-letters button:hover { background: var(--gray-100); }
+.student .s-retry { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-radius: 12px; background: var(--bad-soft); color: var(--bad); text-align: center; overflow-wrap: anywhere; }
+.student .s-dock:not(.s-feedback) .btn-primary:disabled { background: var(--gray-300); border-color: var(--gray-300); color: var(--black); cursor: default; }
 /* The example is the second thing a beginner reads: as large as the translation, in full black. */
 .student .word-card .example-list { font-size: 20px; font-weight: 500; line-height: 1.4; color: var(--black); }
 /* Home and lesson screens: only the top card is yellow; the action and the progress are black. */

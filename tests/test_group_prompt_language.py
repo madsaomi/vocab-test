@@ -101,7 +101,8 @@ class GroupPromptLanguageTests(TestCase):
                         cursor.execute("select private.issue_assignments(%s,%s::date+7)",
                                        [self.pupils[lang].pk,self.today])
                     self.assertEqual(self.assigned(lang,3)[1:],("kaa",False))
-                c.post(url,{"step":"write","question":1,"answer":"wrong" if lang=="uz" else "book"})
+                for answer in ("wrong","wrong 2","wrong 3") if lang=="uz" else ("book",):
+                    c.post(url,{"step":"write","question":1,"answer":answer})
                 self.assertEqual(c.get(url).context["state"]["prompt"],prompt)
                 c.post(url,{"step":"unavailable","question":1})
                 self.assertEqual(c.get(url).context["state"]["verdict"],"incorrect" if lang=="uz" else "correct")

@@ -80,10 +80,65 @@ class GermanLessonTests(TestCase):
             self.assertContains(page, 'data-letter="ß"')
             prompt = page.context["state"]["prompt"]
             answer = "die Tuer" if "дверь" in prompt else "der orange"
-            pupil.post(check, {"step": "write", "question": question, "answer": answer})
+            for _ in range(1 if answer == "die Tuer" else 3):
+                pupil.post(check, {"step": "write", "question": question, "answer": answer})
+                answer += "" if answer == "die Tuer" else "x"
             verdicts[answer] = pupil.get(check, follow=True).context["state"]["verdict"]
             pupil.post(check, {"step": "next", "question": question})
-        self.assertEqual(verdicts, {"die Tuer": "correct", "der orange": "incorrect"})
+        self.assertEqual(verdicts, {"die Tuer": "correct", "der orangexxx": "incorrect"})
+
+    def test_wrong_answer_can_be_tried_again_without_seeing_the_word(self):
+        pupil = Client()
+        pupil.force_login(self.student)
+        check = pupil.get("/").context["main_task"]["item"]["primary"]["href"].replace("study", "check")
+        pupil.post(check, {"step": "start", "question": 0})
+        state = pupil.get(check).context["state"]
+        right = "die Tür" if "дверь" in state["prompt"] else "orange"
+
+        def write(answer):
+            pupil.post(check, {"step": "write", "question": 1, "answer": answer})
+            return pupil.get(check, follow=True)
+
+        page = write("wrong")
+        self.assertContains(page, "Неверно, попробуйте ещё раз")
+        self.assertContains(page, "осталось 2 попытки")
+        self.assertNotContains(page, right)
+        self.assertContains(write("WRONG "), "осталось 2 попытки")  # a double click costs nothing
+        self.assertContains(write("wrong again"), "последняя попытка")
+        self.assertEqual(write(right).context["state"]["verdict"], "correct")
+        with connection.cursor() as cursor:
+            cursor.execute("select first_answer, raw_answer, attempts from public.assignment_check_questions where question=1")
+            self.assertEqual(cursor.fetchone(), ("wrong", right, 2))
+            cursor.execute("select group_id from public.assignments")
+            group, = cursor.fetchone()
+            cursor.execute("select first_correct, first_total from private.teacher_report_assignments(%s,null,current_date-30,current_date+1,null,null)", [group])
+            self.assertEqual(cursor.fetchone()[0], 0)  # right only from the third try
+        pupil.post(check, {"step": "next", "question": 1})
+        pupil.post(check, {"step": "skip", "question": 2})
+        self.assertEqual(pupil.get(check, follow=True).context["state"]["phase"], "feedback")
+
+    @override_settings(CHECK_DELAY_MINUTES=10)
+    def test_check_opens_ten_minutes_after_the_cards(self):
+        pupil = Client()
+        pupil.force_login(self.student)
+        item = pupil.get("/").context["main_task"]["item"]
+        self.assertIsNone(item["secondary"])
+        study = item["primary"]["href"]
+        check = study.replace("study", "check")
+        self.assertRedirects(pupil.get(check), study)
+        self.assertRedirects(pupil.post(study), check)
+        waiting = pupil.get(check)
+        self.assertTrue(590 < waiting.context["wait_seconds"] <= 600)
+        self.assertContains(waiting, "Проверка откроется через")
+        pupil.post(check, {"step": "start", "question": 0})  # a forged start is ignored
+        self.assertEqual(pupil.get(check).context["phase"], "ready")
+        self.assertEqual(pupil.get("/").context["main_task"]["item"]["primary"]["label"], "Проверка через 10 мин")
+        with connection.cursor() as cursor:
+            cursor.execute("update public.assignments set studied_at=studied_at - interval '10 minutes'")
+        pupil.post(study)  # reading the cards again does not restart the pause
+        self.assertEqual(pupil.get("/").context["main_task"]["item"]["primary"]["label"], "Начать проверку")
+        pupil.post(check, {"step": "start", "question": 0})
+        self.assertEqual(pupil.get(check).context["phase"], "question")
 
     def test_admin_lists_keep_languages_apart(self):
         groups = self.client.get(reverse("admin_groups")).context["groups"]

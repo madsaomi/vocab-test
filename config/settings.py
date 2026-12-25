@@ -215,6 +215,8 @@ LOGGING = {
 }
 
 PRONUNCIATION_PROVIDER = os.environ.get("PRONUNCIATION_PROVIDER", "unconfigured")
+# Minutes between finishing the word cards and the check; 0 turns the pause off.
+CHECK_DELAY_MINUTES = int(os.environ.get("CHECK_DELAY_MINUTES", "10"))
 PRONUNCIATION_SIGNING_SECRET = os.environ.get("PRONUNCIATION_SIGNING_SECRET", "")
 PRONUNCIATION_MIN_CONFIDENCE = os.environ.get("PRONUNCIATION_MIN_CONFIDENCE", "0.6")
 VOSK_SERVICE_URL = os.environ.get("VOSK_SERVICE_URL", "")

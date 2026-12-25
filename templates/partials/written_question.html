@@ -27,6 +27,12 @@
       <p class="prompt-context">{{ state.context }}</p>
       {% endif %}
     </div>
+    {% if state.attempts %}
+    <div class="s-retry" role="alert">
+      <strong>Неверно, попробуйте ещё раз</strong>
+      <span>Вы написали: <span lang="{{ word_lang|default:'en' }}">{{ state.last_answer }}</span> · {% if state.attempts == 1 %}осталось 2 попытки{% else %}последняя попытка{% endif %}</span>
+    </div>
+    {% endif %}
     <input
       id="answer"
       placeholder="Введите слово"

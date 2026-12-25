@@ -40,9 +40,11 @@ class LearningReviewJourneyTests(fixture.SkepticBase):
                 data.update(step="start_retake", question=0)
             elif phase in ("question", "correction_question"):
                 answer = fixture.WORDS[state["prompt"]]
-                if phase == "question" and len(missed) < wrong:
-                    missed.append(answer)
-                    answer = "unrecognized"
+                tries = state.get("attempts") or 0
+                if phase == "question" and (tries or len(missed) < wrong):
+                    if not tries:
+                        missed.append(answer)
+                    answer = f"unrecognized {tries}"  # three different misses use up the tries
                 self.assertNotIn("expected", state)
                 data.update(step=page.context["write_step"], answer=answer)
             elif phase in ("feedback", "correction_feedback"):

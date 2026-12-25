@@ -221,7 +221,8 @@ class StudentAnswerInputTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(urlsplit(response["Location"]).query, "")
         saved = self.read_check(self.student, session, self.assignment_id)
-        self.assertNotEqual((saved["phase"], saved["question"]), ("question", question))
+        # A wrong word is accepted as a try and the question stays open.
+        self.assertEqual((saved["question"], saved["attempts"], saved["last_answer"]), (question, 1, answer))
 
     def test_answer_of_exactly_250_characters_is_accepted(self):
         self.assert_accepted("a" * 250)

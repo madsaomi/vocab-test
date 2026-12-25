@@ -67,8 +67,8 @@
     </div>
     </div>
     <ol class="steps" aria-label="Этапы задания">
-      <li class="{% if item.assessment_started or item.assessment_finished %}is-done{% else %}is-current{% endif %}">Изучение</li>
-      <li class="{% if item.assessment_finished %}is-done{% elif item.assessment_started %}is-current{% endif %}">Проверка</li>
+      <li class="{% if item.studied %}is-done{% else %}is-current{% endif %}">Изучение</li>
+      <li class="{% if item.assessment_finished %}is-done{% elif item.studied %}is-current{% endif %}">Проверка</li>
       <li class="{% if item.assessment_finished %}is-done{% endif %}">Произношение</li>
     </ol>
     <div class="actions">

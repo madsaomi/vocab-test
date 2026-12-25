@@ -17,4 +17,6 @@ services:
       VOSK_SERVICE_TOKEN: insecure-test-only-vosk-service-token
       TELEGRAM_NOTIFICATIONS_ENABLED: "false"
       TELEGRAM_BOT_TOKEN: ""
+      # Most tests start a check at once; test_study_break turns the pause on.
+      CHECK_DELAY_MINUTES: "0"
     command: ["sh", "-ec", "python manage.py run_legacy_sql_tests && python manage.py test --noinput"]

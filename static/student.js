@@ -127,7 +127,20 @@
     });
   }
 
+  function initWait() {
+    var label = document.querySelector("[data-wait-seconds]");
+    if (!label) return;
+    // An end time, not a counter: phones pause timers while the screen is off.
+    var end = Date.now() + parseInt(label.getAttribute("data-wait-seconds"), 10) * 1000;
+    var timer = setInterval(function () {
+      var left = Math.ceil((end - Date.now()) / 1000);
+      if (left <= 0) { clearInterval(timer); window.location.reload(); return; }
+      label.textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+    }, 1000);
+  }
+
   function init() {
+    initWait();
     initAudio();
     initDeck();
     initLetters();

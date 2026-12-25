@@ -257,13 +257,14 @@ class StudentPagesTests(TestCase):
             before,
         )
 
-    def test_study_rejects_post(self):
+    def test_study_post_finishes_only_own_cards(self):
         self.login()
-        for url in (self.study_url, self.other_study_url):
+        for url, finished in ((self.study_url, True), (self.other_study_url, False)):
             with self.subTest(url=url):
-                response = self.client.post(url)
-                self.assertEqual(response.status_code, 405)
-                self.assertEqual(response.headers["Allow"], "GET")
+                self.assertEqual(self.client.post(url).status_code, 302)
+                with connection.cursor() as cursor:
+                    cursor.execute("select studied_at is not null from public.assignments where id=%s", [url.split("/")[2]])
+                    self.assertEqual(cursor.fetchone()[0], finished)
 
     def test_first_submit_control_in_answer_form_answers_the_question(self):
         self.login()

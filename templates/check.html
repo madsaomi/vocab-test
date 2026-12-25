@@ -21,6 +21,7 @@
       {% include "partials/lesson_art.html" %}
       <h1 class="page-title">Проверка слов</h1>
       <p class="meta">Напишите слово {% if word_lang == 'de' %}по-немецки, вместе с артиклем{% else %}по-английски{% endif %}{% if voice_on %}, затем произнесите его в микрофон{% endif %}.</p>
+      {% if wait_seconds %}<p class="meta">Сделайте перерыв: так видно, что слова действительно запомнились.</p>{% endif %}
     </section>
 
     <div class="s-dock">
@@ -28,7 +29,11 @@
       <form method="post">
         {% csrf_token %}
         <input type="hidden" name="question" value="0">
+        {% if wait_seconds %}
+        <button type="submit" name="step" value="start" class="btn btn-primary btn-full" disabled>Проверка откроется через <span class="tabular-nums" data-wait-seconds="{{ wait_seconds }}">{{ wait_label }}</span></button>
+        {% else %}
         <button type="submit" name="step" value="start" class="btn btn-primary btn-full">Начать проверку</button>
+        {% endif %}
       </form>
       <a href="{% url 'study' assignment_id %}" class="btn btn-ghost btn-full">Вернуться к изучению</a>
       </div>

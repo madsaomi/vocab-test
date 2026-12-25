@@ -573,13 +573,17 @@ class StudentSessionFlowTests(SkepticBase):
                 # miss as spelling only for words of at least five letters.
                 if idx < len(plan) - 1 and plan[idx] == "near" and len(expected) < 5:
                     plan[idx], plan[idx + 1] = plan[idx + 1], plan[idx]
+                tries = state.get("attempts") or 0
+                if tries:
+                    idx -= 1  # the same word again: keep failing it until the answer is shown
                 mode = plan[idx] if idx < len(plan) else "right"
                 idx += 1
                 wstep = resp.context["write_step"]
                 if mode == "skip":
                     self.client.post(url, {**base, "step": resp.context["skip_step"]})
                 else:
-                    answer = {"right": expected, "wrong": "zzzz", "near": expected[:-1] + ("x" if expected[-1] != "x" else "y")}[mode]
+                    answer = {"right": expected, "wrong": "zzzz" + "z" * tries,
+                              "near": expected[:-1] + ("x" if expected[-1] != "x" else "y") * (1 + tries)}[mode]
                     self.client.post(url, {**base, "step": wstep, "answer": answer})
             elif phase == "pronunciation":
                 self.client.post(url, {**base, "step": "unavailable"})
@@ -601,7 +605,7 @@ class StudentSessionFlowTests(SkepticBase):
         self.assertEqual(resp.status_code, 200)
         for en in WORDS.values():
             self.assertContains(resp, en)
-        self.assertContains(resp, reverse("check", args=[aid]))
+        self.assertContains(resp, "Слова изучены, к проверке")
         d = html_of(resp)
         self.assertLessEqual(len(d.primaries), 1, d.primaries)
 

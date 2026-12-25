@@ -6,6 +6,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from asgiref.sync import sync_to_async
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.staticfiles import finders
 from django.core.cache import cache
@@ -321,11 +322,30 @@ def _listening_audio(word: object, original: object, language: str = "en") -> st
     return _safe_https_url(original)
 
 
+def _seconds_until_check(studied_at: object) -> int | None:
+    """Seconds before the check opens (0 when open), None while the cards are not finished."""
+    if not settings.CHECK_DELAY_MINUTES:
+        return 0
+    if not studied_at:
+        return None
+    if isinstance(studied_at, str):
+        studied_at = datetime.fromisoformat(studied_at)
+    opens = studied_at + timedelta(minutes=settings.CHECK_DELAY_MINUTES)
+    return max(0, math.ceil((opens - timezone.now()).total_seconds()))
+
+
+async def _check_wait(request, assignment_id) -> int | None:
+    if not settings.CHECK_DELAY_MINUTES:
+        return 0
+    return _seconds_until_check(await rpc(request, "my_assignment_studied_at", target=str(assignment_id)))
+
+
 def _decorate_assignment(item: dict) -> dict:
     assignment_id = item["id"]
     started = bool(item.get("assessment_started"))
     finished = bool(item.get("assessment_finished"))
     followup_state = item.get("followup_state")
+    studied = started or finished
     word_total = int(item.get("word_count") or 0)
 
     if finished:
@@ -358,6 +378,15 @@ def _decorate_assignment(item: dict) -> dict:
             "href": reverse("check", args=[assignment_id]),
             "label": "Начать проверку",
         }
+        wait = _seconds_until_check(item.get("studied_at"))
+        if wait is None:
+            secondary = None  # the check opens only after the cards
+        elif item.get("studied_at"):
+            studied = True
+            status_label = "Слова изучены"
+            primary, secondary = secondary, {**primary, "label": "Повторить слова"}
+            if wait:
+                primary["label"] = f"Проверка через {math.ceil(wait / 60)} мин"
 
     short_date = _format_short_date(item.get("date", ""))
     deadline_at = item.get("deadline") or item.get("deadline_at")
@@ -374,6 +403,7 @@ def _decorate_assignment(item: dict) -> dict:
         "group": item.get("group", ""),
         "word_count": word_total,
         "word_count_label": _word_count(word_total),
+        "studied": studied,
         "assessment_started": started,
         "assessment_finished": finished,
         "followup_state": followup_state,
@@ -661,9 +691,12 @@ async def assignment_redirect(request, assignment_id):
 
 
 @login_required
-@require_GET
+@require_http_methods(["GET", "POST"])
 async def study(request, assignment_id):
     user = await request.auser()
+    if request.method == "POST":  # the last card: the pause before the check starts now
+        await rpc(request, "finish_study", target=str(assignment_id))
+        return redirect("check", assignment_id=assignment_id)
     assessed_elsewhere = False
     rate_limited = request.GET.get("notice") == RATE_LIMITED_NOTICE
     assignment_data = None
@@ -728,6 +761,8 @@ async def check(request, assignment_id):
         question = _bounded_int(request.POST.get("question", "0"))
         if question is None:
             return redirect("check", assignment_id=assignment_id)
+        if step == "start" and await _check_wait(request, assignment_id) != 0:
+            return redirect("check", assignment_id=assignment_id)
 
         rpc_step = "write" if step == "skip" else step
         if step == "skip":
@@ -769,6 +804,11 @@ async def check(request, assignment_id):
         return redirect("followup", assignment_id=assignment_id)
 
     phase = state.get("phase") if isinstance(state, dict) else None
+    wait_seconds = 0
+    if phase == "ready":
+        wait_seconds = await _check_wait(request, assignment_id)
+        if wait_seconds is None:
+            return redirect("study", assignment_id=assignment_id)
     if await _skip_pronunciation(
         request, phase, "advance_assignment_check", target=str(assignment_id), question=(state or {}).get("question"),
     ):
@@ -814,6 +854,8 @@ async def check(request, assignment_id):
         "progress": progress,
         "close_url": reverse("today"),
         "progress_label": "Ход проверки",
+        "wait_seconds": wait_seconds,
+        "wait_label": f"{wait_seconds // 60}:{wait_seconds % 60:02d}",
         "missing_answers": _missing_answers(state, state.get("correct")) if state else None,
         "include_round": False,
         "write_step": "write",
