@@ -29,8 +29,12 @@
     </div>
     {% if state.attempts %}
     <div class="s-retry" role="alert">
-      <strong>Неверно, попробуйте ещё раз</strong>
-      <span>Вы написали: <span lang="{{ word_lang|default:'en' }}">{{ state.last_answer }}</span> · {% if state.attempts == 1 %}осталось 2 попытки{% else %}последняя попытка{% endif %}</span>
+      <p class="s-retry-title">Неверно, попробуйте ещё раз</p>
+      <s lang="{{ word_lang|default:'en' }}">{{ state.last_answer }}</s>
+      <div class="s-tries">
+        <span aria-hidden="true"><i class="is-used"></i><i{% if state.attempts > 1 %} class="is-used"{% endif %}></i><i></i></span>
+        <p>{% if state.attempts == 1 %}осталось 2 попытки{% else %}последняя попытка{% endif %}</p>
+      </div>
     </div>
     {% endif %}
     <input
